@@ -1,0 +1,755 @@
+{
+  "version": 1,
+  "tileSize": 16,
+  "palette": "DB32",
+  "paletteHexes": [
+    "#000000",
+    "#222034",
+    "#323c39",
+    "#3f3f74",
+    "#45283c",
+    "#595652",
+    "#696a6a",
+    "#847e87",
+    "#9badb7",
+    "#ffffff",
+    "#cbdbfc",
+    "#fbf236",
+    "#d9a066",
+    "#df7126",
+    "#6abe30",
+    "#37946e",
+    "#4b692f",
+    "#99e550",
+    "#5b6ee1",
+    "#639bff",
+    "#5fcde4",
+    "#306082",
+    "#ac3232",
+    "#d95763",
+    "#76428a",
+    "#8f563b",
+    "#663931",
+    "#524b24",
+    "#8a6f30",
+    "#8f974a",
+    "#eec39a",
+    "#d77bba"
+  ],
+  "atlas": {
+    "image": "public/assets/tiles/atlas.png",
+    "json": "public/assets/tiles/atlas.json",
+    "width": 128,
+    "height": 128
+  },
+  "sprites": {
+    "air_void": {
+      "id": 0,
+      "category": "terrain",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "soil_loam": {
+      "id": 1,
+      "category": "terrain",
+      "frame": {
+        "x": 16,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "soil_silt": {
+      "id": 2,
+      "category": "terrain",
+      "frame": {
+        "x": 32,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "grass_surface": {
+      "id": 3,
+      "category": "terrain",
+      "frame": {
+        "x": 48,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "river_ford": {
+      "id": 4,
+      "category": "terrain",
+      "frame": {
+        "x": 64,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "river_deep": {
+      "id": 5,
+      "category": "terrain",
+      "frame": {
+        "x": 80,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "stone_wall_sedimentary": {
+      "id": 6,
+      "category": "terrain",
+      "frame": {
+        "x": 96,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "stone_floor_sedimentary": {
+      "id": 7,
+      "category": "terrain",
+      "frame": {
+        "x": 112,
+        "y": 0,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "stone_wall_granite": {
+      "id": 8,
+      "category": "terrain",
+      "frame": {
+        "x": 0,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "stone_floor_granite": {
+      "id": 9,
+      "category": "terrain",
+      "frame": {
+        "x": 16,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "ore_copper": {
+      "id": 10,
+      "category": "terrain",
+      "frame": {
+        "x": 32,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "ore_iron": {
+      "id": 11,
+      "category": "terrain",
+      "frame": {
+        "x": 48,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "ore_gold": {
+      "id": 12,
+      "category": "terrain",
+      "frame": {
+        "x": 64,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "gem_cluster": {
+      "id": 13,
+      "category": "terrain",
+      "frame": {
+        "x": 80,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "bedrock": {
+      "id": 14,
+      "category": "terrain",
+      "frame": {
+        "x": 96,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "ramp_up": {
+      "id": 15,
+      "category": "structure",
+      "frame": {
+        "x": 112,
+        "y": 16,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "stair_up": {
+      "id": 16,
+      "category": "structure",
+      "frame": {
+        "x": 0,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "stair_down": {
+      "id": 17,
+      "category": "structure",
+      "frame": {
+        "x": 16,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "stair_up_down": {
+      "id": 18,
+      "category": "structure",
+      "frame": {
+        "x": 32,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "wall_constructed": {
+      "id": 19,
+      "category": "structure",
+      "frame": {
+        "x": 48,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-dungeon (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "floor_constructed": {
+      "id": 20,
+      "category": "structure",
+      "frame": {
+        "x": 64,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-dungeon (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "door_wood": {
+      "id": 21,
+      "category": "structure",
+      "frame": {
+        "x": 80,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-town (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "tree_oak_trunk": {
+      "id": 22,
+      "category": "flora",
+      "frame": {
+        "x": 96,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "tree_oak_canopy": {
+      "id": 23,
+      "category": "flora",
+      "frame": {
+        "x": 112,
+        "y": 32,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-town (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "tree_pine_trunk": {
+      "id": 24,
+      "category": "flora",
+      "frame": {
+        "x": 0,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "tree_pine_canopy": {
+      "id": 25,
+      "category": "flora",
+      "frame": {
+        "x": 16,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-town (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "shrub_berry": {
+      "id": 26,
+      "category": "flora",
+      "frame": {
+        "x": 32,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "workshop_woodwright_0": {
+      "id": 27,
+      "category": "workshop",
+      "frame": {
+        "x": 48,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_woodwright_1": {
+      "id": 28,
+      "category": "workshop",
+      "frame": {
+        "x": 64,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_woodwright_2": {
+      "id": 29,
+      "category": "workshop",
+      "frame": {
+        "x": 80,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_woodwright_3": {
+      "id": 30,
+      "category": "workshop",
+      "frame": {
+        "x": 96,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_woodwright_4": {
+      "id": 31,
+      "category": "workshop",
+      "frame": {
+        "x": 112,
+        "y": 48,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_woodwright_5": {
+      "id": 32,
+      "category": "workshop",
+      "frame": {
+        "x": 0,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_woodwright_6": {
+      "id": 33,
+      "category": "workshop",
+      "frame": {
+        "x": 16,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_woodwright_7": {
+      "id": 34,
+      "category": "workshop",
+      "frame": {
+        "x": 32,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_woodwright_8": {
+      "id": 35,
+      "category": "workshop",
+      "frame": {
+        "x": 48,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_stonecutter_0": {
+      "id": 36,
+      "category": "workshop",
+      "frame": {
+        "x": 64,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_stonecutter_1": {
+      "id": 37,
+      "category": "workshop",
+      "frame": {
+        "x": 80,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_stonecutter_2": {
+      "id": 38,
+      "category": "workshop",
+      "frame": {
+        "x": 96,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_stonecutter_3": {
+      "id": 39,
+      "category": "workshop",
+      "frame": {
+        "x": 112,
+        "y": 64,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_stonecutter_4": {
+      "id": 40,
+      "category": "workshop",
+      "frame": {
+        "x": 0,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_stonecutter_5": {
+      "id": 41,
+      "category": "workshop",
+      "frame": {
+        "x": 16,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_stonecutter_6": {
+      "id": 42,
+      "category": "workshop",
+      "frame": {
+        "x": 32,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_stonecutter_7": {
+      "id": 43,
+      "category": "workshop",
+      "frame": {
+        "x": 48,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "workshop_stonecutter_8": {
+      "id": 44,
+      "category": "workshop",
+      "frame": {
+        "x": 64,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    },
+    "furniture_cask": {
+      "id": 45,
+      "category": "furniture",
+      "frame": {
+        "x": 80,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-dungeon (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "furniture_crate": {
+      "id": 46,
+      "category": "furniture",
+      "frame": {
+        "x": 96,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-dungeon (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "furniture_bunk": {
+      "id": 47,
+      "category": "furniture",
+      "frame": {
+        "x": 112,
+        "y": 80,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "furniture_table": {
+      "id": 48,
+      "category": "furniture",
+      "frame": {
+        "x": 0,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-dungeon (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "stockpile_wood": {
+      "id": 49,
+      "category": "stockpile",
+      "frame": {
+        "x": 16,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "stockpile_stone": {
+      "id": 50,
+      "category": "stockpile",
+      "frame": {
+        "x": 32,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-caves-dungeons (roguelikeDungeon_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "stockpile_food": {
+      "id": 51,
+      "category": "stockpile",
+      "frame": {
+        "x": 48,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/roguelike-rpg-pack (roguelikeSheet_transparent.png)",
+      "license": "CC0 1.0"
+    },
+    "settler_miner": {
+      "id": 52,
+      "category": "entity",
+      "frame": {
+        "x": 64,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-dungeon (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "settler_woodwright": {
+      "id": 53,
+      "category": "entity",
+      "frame": {
+        "x": 80,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-dungeon (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "settler_stonecutter": {
+      "id": 54,
+      "category": "entity",
+      "frame": {
+        "x": 96,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-dungeon (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "designation_dig": {
+      "id": 55,
+      "category": "overlay",
+      "frame": {
+        "x": 112,
+        "y": 96,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-dungeon (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "cursor_select": {
+      "id": 56,
+      "category": "overlay",
+      "frame": {
+        "x": 0,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-dungeon (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "badge_pick": {
+      "id": 57,
+      "category": "overlay",
+      "frame": {
+        "x": 16,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "source": "kenney/tiny-town (tilemap_packed.png)",
+      "license": "CC0 1.0"
+    },
+    "badge_idle": {
+      "id": 58,
+      "category": "overlay",
+      "frame": {
+        "x": 32,
+        "y": 112,
+        "w": 16,
+        "h": 16
+      },
+      "source": "pocket-fortress/assets/scripts/pack_atlas.py (procedural DB32)",
+      "license": "Project Original (MIT/CC0)"
+    }
+  }
+}
