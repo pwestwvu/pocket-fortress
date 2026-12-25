@@ -39,124 +39,125 @@
     <!-- Stonecutter's Yard 3x3 -->
     <rect x="208" y="96" width="48" height="48" fill="#696a6a" stroke="#cbdbfc" stroke-width="1.5"/>
     <rect x="218" y="106" width="28" height="28" fill="#9badb7"/>
-    <!-- Inspected Settler Korgan -->
+    <!-- Inspected Settler Bramwell -->
     <rect x="224" y="192" width="16" height="16" fill="#df7126" stroke="#fbf236" stroke-width="2"/>
     <circle cx="232" cy="200" r="14" fill="none" stroke="#5fcde4" stroke-width="1.5" stroke-dasharray="3,2"/>
-    <text x="232" y="224" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="bold">Korgan</text>
+    <text x="232" y="224" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="bold">Bramwell</text>
     <rect x="111" y="44" width="386" height="325" fill="url(#tileGridL)" fill-opacity="0.35"/>
   </g>
 
-  <!-- Top Bar (44pt: x=47..797, y=0..44) -->
+  <!-- Top Bar (44pt: x=47..797, y=0..44, >=8pt gaps) -->
   <rect x="47" y="0" width="750" height="44" fill="#222034" stroke="#595652" stroke-width="1"/>
   <rect x="52" y="0" width="44" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
   <rect x="68" y="14" width="4" height="16" fill="#ffffff"/>
   <rect x="76" y="14" width="4" height="16" fill="#ffffff"/>
 
-  <rect x="102" y="0" width="44" height="44" rx="5" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
-  <text x="124" y="26" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">2x</text>
+  <rect x="104" y="0" width="44" height="44" rx="5" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
+  <text x="126" y="26" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">2x</text>
 
-  <rect x="154" y="4" width="210" height="36" rx="5" fill="#323c39" stroke="#595652" stroke-width="1"/>
+  <rect x="156" y="4" width="206" height="36" rx="5" fill="#323c39" stroke="#595652" stroke-width="1"/>
   <text x="259" y="26" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Yr 1 · Thawmarch 14 · Spr</text>
 
-  <rect x="372" y="4" width="254" height="36" rx="5" fill="#323c39" stroke="#595652" stroke-width="1"/>
-  <text x="499" y="26" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="10">Pop 7  ·  Food 42  ·  Drink 38</text>
+  <rect x="370" y="4" width="254" height="36" rx="5" fill="#323c39" stroke="#595652" stroke-width="1"/>
+  <text x="497" y="26" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="10">Pop 7  ·  Food 42  ·  Drink 38</text>
 
-  <rect x="634" y="0" width="48" height="44" rx="5" fill="#45283c" stroke="#df7126" stroke-width="1"/>
-  <text x="658" y="26" text-anchor="middle" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Alrt2</text>
+  <rect x="632" y="0" width="48" height="44" rx="5" fill="#45283c" stroke="#df7126" stroke-width="1"/>
+  <text x="656" y="26" text-anchor="middle" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Alrt2</text>
 
-  <rect x="690" y="0" width="48" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-  <text x="714" y="26" text-anchor="middle" fill="#6abe30" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Mute</text>
+  <rect x="688" y="0" width="48" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <text x="712" y="26" text-anchor="middle" fill="#6abe30" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Mute</text>
 
-  <rect x="746" y="0" width="46" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-  <text x="769" y="26" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Menu</text>
+  <rect x="744" y="0" width="48" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <text x="768" y="26" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Menu</text>
 
-  <!-- Left Compact Scrollable Mode Rail (64pt wide: x=47..111, y=44..369) -->
+  <!-- Left Compact Scrollable Mode Rail (64pt wide: x=47..111, y=44..369; 5 unclipped pills + scroll pill, 8pt gaps) -->
   <rect x="47" y="44" width="64" height="325" fill="#222034" stroke="#595652" stroke-width="1"/>
   <g clip-path="url(#leftRailClip)">
-    <rect x="52" y="48" width="54" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="79" y="74" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Look</text>
+    <rect x="52" y="54" width="54" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+    <text x="79" y="80" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Look</text>
 
-    <rect x="52" y="96" width="54" height="44" rx="5" fill="#3f3f74" stroke="#fbf236" stroke-width="2"/>
-    <text x="79" y="122" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Dig</text>
+    <rect x="52" y="106" width="54" height="44" rx="5" fill="#3f3f74" stroke="#fbf236" stroke-width="2"/>
+    <text x="79" y="132" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Dig</text>
 
-    <rect x="52" y="144" width="54" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="79" y="170" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Build</text>
+    <rect x="52" y="158" width="54" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+    <text x="79" y="184" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Build</text>
 
-    <rect x="52" y="192" width="54" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="79" y="218" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Zone</text>
+    <rect x="52" y="210" width="54" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+    <text x="79" y="236" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Zone</text>
 
-    <rect x="52" y="240" width="54" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="79" y="266" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Stockpile</text>
+    <rect x="52" y="262" width="54" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+    <text x="79" y="288" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Stockpile</text>
 
-    <rect x="52" y="288" width="54" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="79" y="314" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Orders</text>
-
-    <rect x="52" y="336" width="54" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="79" y="357" text-anchor="middle" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="8">Military</text>
+    <rect x="52" y="314" width="54" height="44" rx="5" fill="#306082" stroke="#5fcde4" stroke-width="1"/>
+    <polygon points="79,332 73,324 85,324" fill="#ffffff"/>
+    <text x="79" y="347" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="bold">More +2</text>
   </g>
 
-  <!-- Z-Rail Shifted Left of 300pt Open Side Panel (x=441..493, y=56..358) -->
-  <rect x="441" y="56" width="52" height="302" rx="8" fill="#222034" fill-opacity="0.94" stroke="#9badb7" stroke-width="1.5"/>
-  <rect x="445" y="62" width="44" height="44" rx="5" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
-  <polygon points="467,76 458,90 476,90" fill="#ffffff"/>
-  <rect x="463" y="114" width="8" height="130" rx="4" fill="#595652"/>
-  <rect x="445" y="156" width="44" height="44" rx="5" fill="#306082" stroke="#5fcde4" stroke-width="1.5"/>
-  <text x="467" y="182" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">Z -2</text>
-  <rect x="445" y="252" width="44" height="44" rx="5" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
-  <polygon points="467,280 458,266 476,266" fill="#ffffff"/>
-  <rect x="445" y="302" width="44" height="44" rx="5" fill="#323c39" stroke="#6abe30" stroke-width="1"/>
-  <text x="467" y="328" text-anchor="middle" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Z0</text>
+  <!-- Z-Rail Shifted Left of 300pt Open Side Panel (x=441..493, y=52..354, >=8pt gaps) -->
+  <rect x="441" y="52" width="52" height="302" rx="8" fill="#222034" fill-opacity="0.94" stroke="#9badb7" stroke-width="1.5"/>
+  <rect x="445" y="58" width="44" height="44" rx="5" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
+  <polygon points="467,72 458,86 476,86" fill="#ffffff"/>
+  <rect x="463" y="110" width="8" height="128" rx="4" fill="#595652"/>
+  <rect x="445" y="152" width="44" height="44" rx="5" fill="#306082" stroke="#5fcde4" stroke-width="1.5"/>
+  <text x="467" y="178" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">Z -2</text>
+  <rect x="445" y="246" width="44" height="44" rx="5" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
+  <polygon points="467,274 458,260 476,260" fill="#ffffff"/>
+  <rect x="445" y="298" width="44" height="44" rx="5" fill="#323c39" stroke="#6abe30" stroke-width="1"/>
+  <text x="467" y="324" text-anchor="middle" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Z0</text>
 
-  <!-- Callout showing Z-rail shift -->
+  <!-- Callouts for Scrollable Rail & Z-Rail Shift -->
+  <rect x="122" y="298" width="292" height="22" rx="4" fill="#000000" fill-opacity="0.82" stroke="#5fcde4" stroke-width="1"/>
+  <text x="268" y="313" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Scrollable 7-Mode Rail (Orders · Military)</text>
+
   <rect x="122" y="330" width="308" height="24" rx="4" fill="#000000" fill-opacity="0.82" stroke="#5fcde4" stroke-width="1"/>
   <text x="276" y="346" text-anchor="middle" fill="#5fcde4" font-family="ui-monospace, Menlo, monospace" font-size="9">Z-Rail (x=441..493) shifts left of 300pt panel</text>
 
   <!-- 300pt Right Inspect Side Panel (x=497..797, y=44..369) -->
   <rect x="497" y="44" width="300" height="325" fill="#222034" stroke="#639bff" stroke-width="1.5"/>
-  <rect x="497" y="44" width="300" height="48" fill="#3f3f74"/>
-  <text x="510" y="65" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">Korgan Flintbeard</text>
-  <text x="510" y="81" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Proficient Miner (5) · Z -2</text>
-  <rect x="749" y="46" width="44" height="44" rx="5" fill="#ac3232"/>
-  <line x1="763" y1="60" x2="779" y2="76" stroke="#ffffff" stroke-width="2"/>
-  <line x1="779" y1="60" x2="763" y2="76" stroke="#ffffff" stroke-width="2"/>
+  <rect x="497" y="44" width="300" height="56" fill="#3f3f74"/>
+  <text x="510" y="68" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">Bramwell Flintbeard</text>
+  <text x="510" y="85" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Proficient Miner (5) · Z -2</text>
+  <rect x="745" y="52" width="44" height="44" rx="5" fill="#ac3232"/>
+  <line x1="759" y1="66" x2="775" y2="82" stroke="#ffffff" stroke-width="2"/>
+  <line x1="775" y1="66" x2="759" y2="82" stroke="#ffffff" stroke-width="2"/>
 
   <!-- Needs Bars -->
-  <text x="510" y="112" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">NEEDS</text>
-  <text x="510" y="130" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Thirst</text>
-  <rect x="570" y="120" width="210" height="12" rx="3" fill="#323c39"/>
-  <rect x="570" y="120" width="152" height="12" rx="3" fill="#639bff"/>
+  <text x="510" y="114" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">NEEDS</text>
+  <text x="510" y="132" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Thirst</text>
+  <rect x="570" y="122" width="210" height="12" rx="3" fill="#323c39"/>
+  <rect x="570" y="122" width="152" height="12" rx="3" fill="#639bff"/>
 
   <text x="510" y="150" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Hunger</text>
   <rect x="570" y="140" width="210" height="12" rx="3" fill="#323c39"/>
   <rect x="570" y="140" width="174" height="12" rx="3" fill="#6abe30"/>
 
-  <text x="510" y="170" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Sleep</text>
-  <rect x="570" y="160" width="210" height="12" rx="3" fill="#323c39"/>
-  <rect x="570" y="160" width="118" height="12" rx="3" fill="#d9a066"/>
+  <text x="510" y="168" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Sleep</text>
+  <rect x="570" y="158" width="210" height="12" rx="3" fill="#323c39"/>
+  <rect x="570" y="158" width="118" height="12" rx="3" fill="#d9a066"/>
 
   <!-- Wounds & Gear Card -->
-  <rect x="509" y="186" width="276" height="60" rx="6" fill="#45283c" stroke="#d95763" stroke-width="1"/>
-  <text x="520" y="204" fill="#d95763" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Wounds: L.Arm Cut (Sutured)</text>
-  <text x="520" y="220" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="9">Blood: 92/100 · Recovery 2d</text>
-  <text x="520" y="236" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Gear: Red Copper Pick (Neat)</text>
+  <rect x="509" y="184" width="276" height="58" rx="6" fill="#45283c" stroke="#d95763" stroke-width="1"/>
+  <text x="520" y="201" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Wounds: L.Arm Cut (Sutured)</text>
+  <text x="520" y="217" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="9">Blood: 92/100 · Recovery 2d</text>
+  <text x="520" y="233" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Gear: Red Copper Pick (Neat)</text>
 
   <!-- Task -->
-  <rect x="509" y="256" width="276" height="44" rx="6" fill="#323c39" stroke="#595652" stroke-width="1"/>
-  <text x="520" y="274" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Task: Mine Specklegranite</text>
-  <text x="520" y="290" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Stress: +1,200 (Calm) · Happy</text>
+  <rect x="509" y="252" width="276" height="44" rx="6" fill="#323c39" stroke="#595652" stroke-width="1"/>
+  <text x="520" y="270" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Task: Mine Specklegranite</text>
+  <text x="520" y="286" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Stress: +1,200 (Calm) · Happy</text>
 
-  <!-- 4 Action Buttons (>=44x44pt) -->
-  <rect x="509" y="314" width="63" height="44" rx="5" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
-  <text x="540" y="340" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Follow</text>
+  <!-- 4 Action Buttons (>=44x44pt, 8pt horizontal gaps) -->
+  <rect x="509" y="308" width="63" height="44" rx="5" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
+  <text x="540.5" y="334" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Follow</text>
 
-  <rect x="580" y="314" width="63" height="44" rx="5" fill="#3f3f74" stroke="#9badb7" stroke-width="1"/>
-  <text x="611" y="340" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Labors</text>
+  <rect x="580" y="308" width="63" height="44" rx="5" fill="#3f3f74" stroke="#9badb7" stroke-width="1"/>
+  <text x="611.5" y="334" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Labors</text>
 
-  <rect x="651" y="314" width="63" height="44" rx="5" fill="#3f3f74" stroke="#9badb7" stroke-width="1"/>
-  <text x="682" y="340" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Gear</text>
+  <rect x="651" y="308" width="63" height="44" rx="5" fill="#3f3f74" stroke="#9badb7" stroke-width="1"/>
+  <text x="682.5" y="334" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Gear</text>
 
-  <rect x="722" y="314" width="63" height="44" rx="5" fill="#45283c" stroke="#df7126" stroke-width="1"/>
-  <text x="753" y="340" text-anchor="middle" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Draft</text>
+  <rect x="722" y="308" width="63" height="44" rx="5" fill="#45283c" stroke="#df7126" stroke-width="1"/>
+  <text x="753.5" y="334" text-anchor="middle" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Draft</text>
 
   <!-- Bottom Safe Inset (21pt: y=369..390) -->
   <rect x="47" y="369" width="750" height="21" fill="#000000"/>

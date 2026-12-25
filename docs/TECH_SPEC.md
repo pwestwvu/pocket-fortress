@@ -33,9 +33,9 @@ Every command is typed in `src/shared/protocol.ts` and labeled by milestone acti
 | 4 | `SET_SPEED` | `{ type: 'SET_SPEED'; speed: 0 \| 1 \| 2 \| 4 }` | M0 / M1 |
 | 5 | `STEP_TICKS` | `{ type: 'STEP_TICKS'; count: number }` *(deterministic test stepping)* | M0 / M1 |
 | 6 | `SET_VIEW_Z` | `{ type: 'SET_VIEW_Z'; z: number }` | M0 / M1 |
-| 7 | `ISSUE_DESIGNATION` | `{ type: 'ISSUE_DESIGNATION'; tool: Exclude<ToolMode, 'look'>; rect: TileRect; z: number; subTool?: string; priority?: 1\|2\|3\|4\|5\|6\|7 }` | M0 Dig preview / M3 full |
+| 7 | `ISSUE_DESIGNATION` | `{ type: 'ISSUE_DESIGNATION'; tool: 'dig' \| 'build' \| 'zone' \| 'stockpile'; rect: TileRect; z: number; subTool?: string; priority?: 1\|2\|3\|4\|5\|6\|7 }` | M0 Dig preview / M3 full |
 | 8 | `PLACE_BUILDING` | `{ type: 'PLACE_BUILDING'; kind: string; x: number; y: number; z: number; materialFilter?: number }` | M3 / M4 |
-| 9 | `QUEUE_WORKSHOP_ORDER` | `{ type: 'QUEUE_WORKSHOP_ORDER'; workshopId: number; recipeId: string; repeat?: boolean; suspend?: boolean; standingRule?: unknown }` | M4 |
+| 9 | `QUEUE_WORKSHOP_ORDER` | `{ type: 'QUEUE_WORKSHOP_ORDER'; workshopId: number; recipeId: string; repeat?: boolean; suspend?: boolean; standingRule?: unknown }` *(used by `Orders` mode)* | M4 |
 | 10 | `SET_STOCKPILE_FILTER` | `{ type: 'SET_STOCKPILE_FILTER'; zoneId: number; preset?: string; categoriesMask: number; maxCasks?: number; maxCrates?: number; giveWorkshopIds?: number[]; takeFromIds?: number[] }` | M3 |
 | 11 | `SET_LABOR_LOCK` | `{ type: 'SET_LABOR_LOCK'; unitId: number; laborId: string; lock: 'auto' \| 'on' \| 'off' }` | M3 |
 | 12 | `MILITARY_COMMAND` | `{ type: 'MILITARY_COMMAND'; action: 'create_squad' \| 'set_uniform' \| 'set_schedule' \| 'station' \| 'patrol' \| 'attack' \| 'toggle_alert'; squadId?: number; payload?: unknown }` | M5 |
@@ -47,21 +47,23 @@ Every command is typed in `src/shared/protocol.ts` and labeled by milestone acti
 | 18 | `LOAD_SAVE` | `{ type: 'LOAD_SAVE'; buffer: ArrayBuffer }` *(`buffer` transferred zero-copy)* | M1 |
 
 ### 1.3 `WorkerOutMessage` Union (`Worker -> Main`)
-- **`READY`**: `{ type: 'READY'; protocolVersion: 1; mapWidth: number; mapHeight: number; mapDepth: number; defaultZ: number }`
+- **`READY`**: `{ type: 'READY'; protocolVersion: 1; mapWidth: number; mapHeight: number; mapDepth: number; defaultZ: number }` *(where `defaultZ` is a raw `WorldGrid` index `0..mapDepth - 1`)*
+- **`WORLD_GENERATED`**: `{ type: 'WORLD_GENERATED'; width: 33; height: 33; gridBuffer: ArrayBuffer; chronicle: WorldChronicle }` *(response to `GENERATE_WORLD`; `gridBuffer` is transferred zero-copy and stores per-cell elevation, temperature, rainfall, drainage, savagery, biome, river, and faction ownership for the 2D `<canvas>` Site Picker)*
+- **`EMBARK_REJECTED`**: `{ type: 'EMBARK_REJECTED'; reasonCode: 'NO_VALID_LAND'; message: string }` *(response when `SELECT_EMBARK` targets a 100% Ocean/Peak footprint; valid `SELECT_EMBARK` initializes the `96×96×40` map and emits `READY` + initial `FRAME_DELTA`)*
 - **`FRAME_DELTA`**: `{ type: 'FRAME_DELTA'; tick: number; chunks: DirtyChunkDiff[]; entities: EntityDelta; snapshot?: UiSnapshot }`
 - **`SAVE_EXPORT`**: `{ type: 'SAVE_EXPORT'; slotId: string; compressedBuffer: ArrayBuffer }` *(`compressedBuffer` transferred)*
 - **`ERROR`**: `{ type: 'ERROR'; message: string }`
 
 #### A. `DirtyChunkDiff` Binary Layout (`CHUNK_SIZE = 32`, `CHUNK_TILES = 1,024`)
-A `96×96` z-slice partitions into `3 × 3 = 9` chunks (`cx, cy in 0..2`). Each diff transfers ownership of `buffer: ArrayBuffer`:
+A `96×96` z-slice partitions into `3 × 3 = 9` chunks (`cx, cy in 0..2`). Each diff transfers ownership of `buffer: ArrayBuffer`. To preserve exact wire size while communicating tile geometry, every `u16` entry in the `material` field (both `FullChunk` and `SparseCells`) carries a packed **`visualTileCode: u16 = ((shape & 0x0F) << 12) | (materialId & 0x0FFF)`** (4-bit `shape` `0..12` + 12-bit `materialId` `0..4095`), giving `ChunkCache` / `ChunkMeshManager` full access to `OPEN_SPACE`, `FLOOR`, `WALL`, `RAMP`, `STAIR_*`, `FORTIFICATION`, `TREE_*`, `RIVER_*`, and `CONSTRUCTED_FLOOR` without altering the wire budget:
 - **`ChunkDiffMode.FullChunk = 0`** (**`5,120` bytes** per chunk; all fields 2-byte aligned):
-  - Bytes `0..2047`: `material: Uint16Array(1024)`
+  - Bytes `0..2047`: `material: Uint16Array(1024)` *(packed `visualTileCode`)*
   - Bytes `2048..3071`: `flags: Uint8Array(1024)`
   - Bytes `3072..5119`: `overlay: Uint16Array(1024)`
   - Bandwidth: `1` z-level (`9` chunks) = **`46,080 B`** (`~45 KB`); `[activeZ - 1, activeZ]` initial sync = **`92,160 B`** (`~90 KB`).
 - **`ChunkDiffMode.SparseCells = 1`** (**`8 * cellCount` bytes**; `8` bytes per dirty cell):
   - Bytes `0..1`: `localIdx: u16` (`ly * 32 + lx`)
-  - Bytes `2..3`: `material: u16`
+  - Bytes `2..3`: `material: u16` *(packed `visualTileCode`)*
   - Byte `4`: `flags: u8`
   - Byte `5`: `pad: u8`
   - Bytes `6..7`: `overlay: u16`
@@ -85,7 +87,9 @@ Little-endian `16`-byte stride inside `recordsBuffer: ArrayBuffer` (transferred)
 - **Bandwidth**: `200` visible settlers, wildlife, raiders, and active items occupy **`3,200 B`** per delta.
 
 #### C. `UiSnapshot` (`<= 5 Hz` or Immediate State Transition)
-JSON payload containing `{ tick, calendarLabel, speed, paused, pauseReason, activeZ, minZ, maxZ, population, idleCount, foodCount, drinkCount, alerts, inspected, perf: { lastTickMs, avgTickMs } }`.
+JSON payload containing `{ tick, calendarLabel, speed, paused, pauseReason, activeZ, surfaceZ, minZ, maxZ, population, idleCount, foodCount, drinkCount, alerts, inspected, perf: { lastTickMs, avgTickMs } }`.
+
+- **`surfaceZ` & Signed Display-Depth Contract**: All `WorldGrid` z-indices (`0..39`, where `z = 0` is `Bedrock` and `surfaceZ` is the embark surface reference, typically `22..32` in full worlds or `3` in the M0 diorama) and all `SimCommand` / `WorkerOutMessage` coordinates (`READY.defaultZ`, `SET_VIEW_Z { z }`, `INSPECT_AT { z }`, `ISSUE_DESIGNATION { z }`, `PLACE_BUILDING { z }`, `CONTEXT_ACTION { z }`, `EntityDelta.z`, `UiSnapshot.activeZ / surfaceZ / minZ / maxZ`) strictly carry **raw `WorldGrid` indices**. HUD components format relative depth for display as **`displayZ = z - surfaceZ`** (e.g., `Z 0` at `surfaceZ`, `Z -2` two levels below surface), and tapping `⌂ Z0` dispatches `SET_VIEW_Z { z: surfaceZ }`.
 
 ---
 
@@ -110,7 +114,7 @@ Indexed linearly by `idx = z * 9216 + y * 96 + x`, storing **7 exact typed-array
 - `src/sim/engine.ts` contains **zero** imports from `WorkerGlobalScope`, DOM APIs, or PixiJS so `Vitest` executes deterministic multi-season simulations directly in Node.js (`tests/unit/`).
 - PRNG uses `Mulberry32` / `SplitMix32` (`src/shared/rng.ts`) seeded identically across browser Worker and Node tests.
 - Fixed tick rate: `10 Hz` (`100 ms/tick`, `120 ticks/day`) with **`< 8 ms`** single-tick ceiling at `96×96×40` default map size.
-- M0 delivers a deterministic multi-Z diorama (`z = 0..4`) proving transferable `DirtyChunkDiff` + `EntityDelta` streaming and touch controls; **M1** scales `SimEngine` to the full `96×96×40` voxel grid.
+- M0 delivers a deterministic multi-Z diorama (`z = 0..4`, `surfaceZ = 3`, `defaultZ = 3`) proving transferable `DirtyChunkDiff` + `EntityDelta` streaming and touch controls; **M1** scales `SimEngine` to the full `96×96×40` voxel grid (`surfaceZ` typically `22..32`), preserving raw `WorldGrid` indices across the Worker boundary and formatting `displayZ = z - surfaceZ` exclusively in the HUD.
 
 ---
 

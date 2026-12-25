@@ -248,7 +248,7 @@ Every coordinate `(x, y, z)` in the `96 × 96 × 40` grid stores:
 - **13 Categories**: `Food`, `Wood`, `Stone`, `Bars & Blocks`, `Gems`, `Finished Goods`, `Furniture`, `Weapons`, `Armor`, `Ammo`, `Leather`, `Cloth & Thread`, `Refuse & Corpses`.
 - **5 Consolidation Containers & Hauling Gear**:
   1. **Storage Cask** (wood): Holds up to `60` meal units, `1` brewed drink stack (`5–25` drinks), or raw crops/seed sacks.
-  2. **Stone Vat** (stone): Watertight stone equivalent to `Storage Cask`.
+  2. **Stone Vat** (stone): Sealed stone vessel equivalent to `Storage Cask`.
   3. **Goods Crate**: Consolidates `10–30` non-bulky items on `1` stockpile tile.
   4. **Woven Sack**: Holds seeds, flour, crystal sugar, and plant dyes.
   5. **Handcart**: Assigned to *Stone* and *Wood* stockpiles; haulers push `1–3` heavy boulders/logs at normal walk speed instead of `35%` encumbered speed.
@@ -283,10 +283,10 @@ Every `3×3` workshop defines a fixed passability mask (distinctly highlighted d
 | **Stonecutter's Yard** | `1` Boulder (`Masonry`) | `1` Boulder -> `4 Dressed Blocks`, `Doorway`, `Dining Table`, `Infirmary Table`, `Carved Seat`, `Storage Chest`, `Gear Cabinet`, `Burial Stone`, `Armor Pedestal`, `Weapon Rack`, `Stone Statue`. |
 | **Artisan's Bench** | `1` Log/Stone (`Crafting & Tailoring`) | `Trinket / Carved Mug / Figurine` (`1` log/stone/bone); `Stone Vat` (`1` stone); `10 Bolts` (`1` wood/bone); `Bone Armor` (`1–3` bone -> `Bone Helm`, `Bone Gauntlets`, `Bone Greaves`); `Process Fiber` (`1` Spindlewort/Flaxreed -> `Spool of Thread` + seeds); `Weave Cloth` (`1` thread -> `Woven Cloth`); `Dye Cloth` (`1` Woven Cloth + `1` Azure/Golden Dye -> `Dyed Cloth` value boost); `Sew Garments/Sack` (`1` cloth -> `Padded Tunic`, `Trousers`, `Boots`, `Woven Sack`); `Cut Gem` (`1` rough gem -> `Cut Gem`); `Encrust Item` (`1` cut gem + finished good). |
 | **Brewery Vat** | `1` Log/Stone (`Brewing`) | `1` Brewable Crop/Fruit Stack (`N` units) + `1` Empty `Storage Cask` or `Stone Vat` -> `5×N` units `Brewed Drink` + `N` recovered Seeds/Spores. |
-| **Hearth Kitchen** | `1` Log/Stone (`Cooking`) | `Mill Plant` (`1` Cavern Rye/Goldstalk/Honeybulb/Indigocap/Saffronpetal -> `1` Flour/Crystal Sugar/Dye + `1` Seed/Spore); `Prepare Greens/Syrup` (`1` Stonefern/Honeybulb -> `1` Stonefern Greens/Sweet Syrup + `1` Seed); `Cook Simple Ration` (`2` stacks -> `10` meals); `Cook Hearty Stew` (`3` stacks -> `15` meals); `Cook Feast Platter` (`4` stacks -> `20` meals). **Cooking destroys seeds**; default permissions set `Glowcap` and `Spindlewort` to `Brew = On, Cook = Off`. |
+| **Hearth Kitchen** | `1` Log/Stone (`Cooking`) | `Mill Plant` (`1` Cavern Rye/Goldstalk/Honeybulb/Indigocap/Saffronpetal -> `1` Flour/Crystal Sugar/Dye + `1` Seed/Spore); `Prepare Greens/Syrup` (`1` Stonefern/Honeybulb -> `1` Stonefern Greens/Sweet Syrup + `1` Seed); `Cook Simple Ration` (`2` food stacks — crops, meat, or rendered `Fat` — -> `10` meals); `Cook Hearty Stew` (`3` stacks -> `15` meals); `Cook Feast Platter` (`4` stacks -> `20` meals). **Cooking destroys seeds**; default permissions set `Glowcap` and `Spindlewort` to `Brew = On, Cook = Off`. |
 | **Butcher's Block** | `1` Log/Stone (`Butchering & Tanning`) | `1` Wild Animal Carcass -> `N` Meat stacks + `N` Fat + `1` Raw Hide + `N` Bones + `1` Skull + Scraps (Refuse). |
 | **Currier's Tannery** | `1` Log/Stone (`Butchering & Tanning`) | `Cure Hide` (`1` Raw Hide -> `1` Tanned Hide, auto-queued if enabled); `Leather Gear` (`1–2` Tanned Hide -> `Leather Jerkin`, `Leather Leggings`, `Leather Cap`, `Boots`, `Quiver`, `Backpack`, `Leather Flask`). |
-| **Bloomery Smithy** | `1` Smith's Anvil + `3` Stone/Logs (`Smithing & Smelting`) | *(Fuel-fired; zero magma/temperature)*: `Burn Charcoal` (`1` Log -> `2` Fuel, `0` input fuel); `Refine Coke` (`1` Coal/Lignite + `1` Fuel -> `3` Fuel); `Smelt Ore` (`1` Ore + `1` Fuel -> `4` Ingots); `Alloy Bronze` (`1` Red Copper Ore + `1` Tinstone Ore + `1` Fuel -> `8` Cast Bronze Ingots, or `1+1` Ingots -> `2` Cast Bronze Ingots); `Smelt Steel` (`1` Forged Iron Ingot + `1` Flux Stone + `2` Fuel -> `2` Hardened Steel Ingots); `Melt Item` (`1` metal item + `1` Fuel -> `1–2` Ingots); `Forge Tools/Arms/Armor` (`1–3` Ingots + `1` Fuel -> `Mining Pick`, `Felling Axe`, `Broadaxe`, `Shortsword`, `Longspear`, `War Mace`, `Crag Hammer`, `Metal Crossbow`, `10 Metal Bolts`, `Chain Hauberk`, `Chain Leggings`, `Plate Cuirass`, `Plate Greaves`, `Helm`, `Gauntlets`, `Greave Boots`, `Smith's Anvil`, Metal Furniture). |
+| **Bloomery Smithy** | `1` Smith's Anvil + `3` Stone/Logs (`Smithing & Smelting`) | *(Fuel-fired; zero magma/temperature)*: `Burn Charcoal` (`1` Log -> `2` Fuel, `0` input fuel); `Refine Coke` (`1` Coal/Lignite + `1` Fuel -> `3` Fuel); `Smelt Ore` (`1` Ore + `1` Fuel -> `4` Ingots); `Alloy Bronze` (`1` Red Copper Ore + `1` Tinstone Ore + `1` Fuel -> `8` Cast Bronze Ingots, or `1+1` Ingots -> `2` Cast Bronze Ingots); `Smelt Steel` (`1` Forged Iron Ingot + `1` Flux Stone + `2` Fuel -> `2` Hardened Steel Ingots); `Melt Item` (`1` metal item + `1` Fuel -> `1–2` Ingots); `Forge Tools/Arms/Armor` (`1–3` Ingots + `1` Fuel -> `Mining Pick`, `Broadaxe`, `Shortsword`, `Longspear`, `War Mace`, `Crag Hammer`, `Metal Crossbow`, `10 Metal Bolts`, `Chain Hauberk`, `Chain Leggings`, `Plate Cuirass`, `Plate Greaves`, `Helm`, `Gauntlets`, `Greave Boots`, `Smith's Anvil`, Metal Furniture). |
 
 *(Plus `5×5` **Trade Post** built from `3` Wood/Stone for seasonal caravan barter.)*
 
@@ -304,9 +304,9 @@ Every `3×3` workshop defines a fixed passability mask (distinctly highlighted d
 | `55+` (`33%` chance; else Exquisite) | **Mastercraft** | `×2.0` | `×2.0` | Creator happy thought + colony announcement |
 | Strange Mood Creation | **Legendary Relic** | `×3.0` | `×12.0+` | Named, indestructible heirloom |
 
-### 7.3 Furniture, `10` Rooms/Zones & `8` Room Grades
+### 7.3 Furniture, `9` Rooms/Zones (+ `Refuse Dump` & `Farm Plot`) & `8` Room Grades
 - **Two-Step Placement**: Craft furniture at workshop -> place blueprint via `Build` -> settler hauls item and installs (`10 ticks`).
-- **10 Rooms & Zones**: `Bedroom`, `Dormitory`, `Dining Hall`, `Meeting Hall`, `Barracks`, `Infirmary`, `Tomb`, `Gather Zone`, `Refuse Dump`, `Safe Zone`.
+- **9 Rooms & Zones**: `Bedroom`, `Dormitory`, `Dining Hall`, `Meeting Hall`, `Barracks`, `Infirmary`, `Tomb`, `Gather Zone`, `Safe Zone` *(plus **`Refuse Dump`** under Stockpiles/Logistics and **`Farm Plot`** placed via the `Zone` toolbar tab, §7.4)*.
 - **Room Scoring**: `roomValue = sum(floorValue) + sum(enclosingWallValue) + sum(furnitureValue)`. Shared overlapping floor tiles inflict a **`-75%` (`×0.25`)** value penalty on all overlapping rooms; unenclosed rooms incur a `-50%` penalty.
 - **8 Room Quality Grades**: `Sparse (< 50)`, `Plain (50–99)`, `Modest (100–249)`, `Tidy (250–499)`, `Fine (500–999)`, `Grand (1,000–1,999)`, `Splendid (2,000–4,999)`, `Magnificent (5,000+)`.
 
@@ -319,7 +319,7 @@ Every `3×3` workshop defines a fixed passability mask (distinctly highlighted d
 ## 8. Needs, Thoughts, Stress, Breakdowns & Strange Moods
 
 ### 8.1 Scaled Needs (`+1 / tick` at `120 ticks/day`)
-- **Thirst**: `2,000` idle seek -> `2,500` flashing *Thirsty* -> `3,500` unhappy thought + job interrupt -> `5,000` *Dehydrated* -> `7,500` death. Consuming `Brewed Drink` reduces thirst by `-5,000` (min `0`). Without brewed drink (`> 2,500` sober or emergency riverbank sip), settlers suffer `-25%` speed (`Sober` penalty) + negative thought.
+- **Thirst**: `2,000` idle seek -> `2,500` flashing *Thirsty* -> `3,500` unhappy thought + job interrupt -> `5,000` *Dehydrated* -> `7,500` death. Consuming `Brewed Drink` reduces thirst by `-5,000` (min `0`). If zero `Brewed Drink` casks remain, severely thirsty settlers (`thirst >= 3,500`) auto-seek an accessible `RIVER_FORD` bank tile (if present on the map) as a fallback survival action (`-3,500` thirst, zero fluid-volume physics or bucket hauling), suffering the `-25%` `Sober` speed penalty and an unhappy thought; without brewed drink (`> 2,500` sober), settlers incur the same `-25%` `Sober` speed penalty + negative thought.
 - **Hunger**: `4,000` idle seek -> `5,000` flashing *Hungry* -> `6,500` unhappy thought + job interrupt -> `7,500` *Starving* -> `10,000` death. Eating resets `-5,000` (prefers prepared meals at a `Dining Table`, gaining positive thoughts from variety).
 - **Sleep**: `5,000` idle seek -> `5,760` flashing *Drowsy* -> `6,500` *Tired* thought -> `15,000` *Very Drowsy* -> `16,000` *Exhausted* (`-30%` speed; soldiers collapse unconscious) -> `20,000` severe stress spike. Sleeping in a `Timber Bunk` drains `-35/tick`.
 - **Clothing Wear**: Garments degrade `+1` wear tier every `10` years (faster in combat); `Tattered (XX)` or missing torso/leg/foot wear causes persistent negative thoughts.
@@ -349,7 +349,7 @@ Every `3×3` workshop defines a fixed passability mask (distinctly highlighted d
 - **Combat Log**: Rolling event buffer (`tick, attacker, defender, weapon, hitZone, defenseResult, woundApplied`) rendered as scannable mobile cards.
 
 ### 9.2 Military Squads & Ashfang Raids
-- **Squads**: Up to `4` squads (`1–10` settlers each; `2–10` recommended for paired sparring), Uniform presets (`Light Skirmisher`, `Heavy Infantry`, `Marksman`, `Custom`), Orders (`Off Duty`, `Train` in Barracks with `3×` XP Sparring, `Station`, `Patrol`, `Attack`), and `Safe Zone` alert recall.
+- **Squads**: Up to `4` squads (`1–10` settlers each; `2–10` recommended for paired sparring), Uniform presets (`Light Skirmisher`, `Heavy Infantry`, `Marksman`, `Custom`; active soldiers carry a `Leather Flask` filled with `Brewed Drink` when stationed or patrolling so they stay hydrated without breaking formation), Orders (`Off Duty`, `Train` in Barracks with `3×` XP Sparring, `Station`, `Patrol`, `Attack`), and `Safe Zone` alert recall.
 - **Raider Escalation**:
   - **Scout / Snatcher** (`Pop >= 12` or `Created Wealth >= 5,000 mk`): `1–3` stealth *Gnarlkin Scouts* creep toward exposed stockpiles/settlers.
   - **Ambush Raid** (`Pop >= 20` or `Wealth >= 15,000 mk`): `4–8` *Gnarlkin Marauders & Bolters*.

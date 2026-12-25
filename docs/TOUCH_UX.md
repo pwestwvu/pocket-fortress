@@ -108,7 +108,7 @@ Live orientation changes smoothly re-anchor HUD panels without resetting the sel
 |                                     |⌂ | |  ▼ 44x44, ⌂ Z0 snap)
 |                                     +--+ |
 +------------------------------------------+  y = 650 (optional Confirm Bar 52pt)
-| [Mine][Chan][Ramp][Stair][Chop][Gather]  |  Sub-Tool Flyout (48 pt)
+| [Mine][Chan][Ramp][Stair][Chop]  [› +3]     |  Sub-Tool Flyout (48 pt H-Scroll)
 +------------------------------------------+  y = 754
 | [Look][Dig*][Build][Zone][Pile][Ord][Mil]|  Bottom Mode Toolbar (56 pt)
 +------------------------------------------+  y = 810
@@ -118,20 +118,20 @@ Live orientation changes smoothly re-anchor HUD panels without resetting the sel
 
 ### 3.2 Landscape Layout (`844 × 390 pt` Base — Wireframe: `landscape-hud.svg`)
 - `44 pt` Top Bar spanning `[x = 47..797]` inside left/right safe areas.
-- `64 pt` Left Compact Scrollable Mode Rail (`x = 47..111`, `y = 44..369`) containing `>= 44 × 44 pt` vertical mode pills.
+- `64 pt` Left Compact Scrollable Mode Rail (`x = 47..111`, `y = 44..369`, `325 pt` tall) displays `5` unclipped `54 × 44 pt` mode pills (`Look`..`Stockpile`) plus an unclipped `44 pt` `▼ +2` scroll indicator / vertical `touch-action: pan-y` scroll (`8 pt` vertical gaps) to reach `Orders` and `Military` without clipping any button mid-pill.
 - **`300 pt` Right Inspect Side Panel** (`x = 497..797`) opens docked inside the right safe edge; when open, the `52 pt` Z-Rail smoothly shifts left from `[x = 745..797]` to **`[x = 441..493]`** so controls never overlap.
 
 ```text
 +----+--------------------------------------------------------------+----+
-| S  | [||][1x] Yr1 Thaw14 Spr | Pop:7 | F:42 D:38 | [2] [Mute] [=] | S  | y=0..44
+| S  | [||][2x] Yr1 Thaw14 Spr | Pop:7 | F:42 D:38 | [2] [Mute] [=] | S  | y=0..44
 | A  +------+------------------------------------+-------+----------+ A  |
 | F  | Look |                                    | [▲]   | INSPECT  | F  |
-| E  | Dig* |        PixiJS WebGL2 Canvas        | |Z|   | Korgan   | E  |
+| E  | Dig* |        PixiJS WebGL2 Canvas        | |Z|   | Bramwell | E  |
 |    | Build|     (Z-2 Stone Hall + Z-3 Dim)     | Z-2   | Needs..  |    |
 | 47 | Zone |                                    | [▼]   | Wounds.. | 47 | y=44..369
 | pt | Pile |      (Z-Rail shifts to x=441..493  | [⌂Z0] | [Follow] | pt |
-|    | Ord  |       when 300pt panel is open)    |       | [Labors] |    |
-|    | Mil  |                                    |       | [Gear]   |    |
+|    | [▼+2]|       when 300pt panel is open)    |       | [Labors] |    |
+|    | (Scr)|                                    |       | [Gear]   |    |
 +----+------+------------------------------------+-------+----------+----+
 |                  Bottom Safe Inset (21 pt Home Bar)                    | y=369..390
 +------------------------------------------------------------------------+
@@ -156,7 +156,7 @@ Live orientation changes smoothly re-anchor HUD panels without resetting the sel
 ```text
 +------------------------------------------+
 |             [ ==== ]  (Drag Handle)      |
-|  Korgan Flintbeard · Miner          [✕]  |  44x44 close button
+|  Bramwell Flintbeard · Miner        [✕]  |  44x44 close button
 |  Task: Mining Specklegranite (Z-2)       |
 |  Thirst ██████░░  Hunger ███████░        |  35% Peek (~295 pt)
 |  L.Arm: Cut (Sutured) · Broadaxe (Neat)  |
@@ -189,10 +189,11 @@ Live orientation changes smoothly re-anchor HUD panels without resetting the sel
    - Left cluster: Pause/Play `[|| / ▶]` (`44×44`), Speed cycle `[1× | 2× | 4×]` (`44×44`), Date/Season pill (`Yr 1 · Thawmarch 14 · Spr`), Population (`7`).
    - Right cluster: Food (`42`) & Drink (`38`) counters (pulsing Coral Red `#d95763` when `< 10`), Alerts bell badge (`2` -> opens event log), Audio Mute toggle (`44×44`), Menu (`☰` `44×44` -> Saves / Settings / Help / Credits & Licenses).
 2. **Right-Edge Z-Slider + `▲ / ▼` + `⌂ Z0`**:
-   - `▲` Up 1 Z-level (`44×44`), vertical scrub track (`140–180 pt` portrait / `110 pt` landscape, `44 pt` touch width, live `Z 0` / `Z -4` pill), `▼` Down 1 Z-level (`44×44`), and `⌂ Z0` quick surface snap (`44×44` hitbox).
+   - `▲` Up 1 Z-level (`44×44`), vertical scrub track (`140–180 pt` portrait / `110–128 pt` landscape, `44 pt` touch width, live `Z 0` / `Z -4` pill), `▼` Down 1 Z-level (`44×44`), and `⌂ Z0` quick surface snap (`44×44` hitbox), all separated by `>= 8 pt` gaps.
+   - **Coordinate Display Contract**: Internal `WorldGrid` z-indices run `0..39` (`0 = Bedrock`, `UiSnapshot.surfaceZ` = embark surface, e.g., `24` or M0 diorama `3`). The Z-Rail formats relative depth as **`displayZ = z - surfaceZ`** (`Z 0`, `Z -2`), and tapping **`⌂ Z0`** dispatches `SET_VIEW_Z { z: surfaceZ }` using the raw `WorldGrid` index.
 3. **7-Mode Toolbar + Sub-Tool Flyout (`48 pt`)**:
-   - Modes: `Look`, `Dig`, `Build`, `Zone`, `Stockpile`, `Orders`, `Military` (`#fbf236` Bright Gold active indicator).
-   - Contextual `48 pt` sub-tool flyout opens above bottom bar (portrait) or beside left rail (landscape). Example (`Dig`): `Mine`, `Channel`, `Ramp`, `Stairs`, `Chop`, `Gather`, `Smooth`, `Cancel`. Tapping an already active mode toggles the flyout; switching modes discards unconfirmed marquees.
+   - Modes: `Look`, `Dig`, `Build`, `Zone`, `Stockpile`, `Orders`, `Military` (`#fbf236` Bright Gold active indicator). In landscape (`325 pt` rail height), the Left Mode Rail scrolls vertically (`5` visible `>= 44 pt` pills + `▼ +2` scroll button for `Orders · Military`).
+   - Contextual `48 pt` sub-tool flyout opens above bottom bar (portrait) or beside left rail (landscape) with horizontal `pan-x` scrolling (`>= 8 pt` pill gaps + `› +3` scroll cue in narrow portrait). Example (`Dig`): `Mine`, `Channel`, `Ramp`, `Stairs`, `Chop`, `Gather`, `Smooth`, `Cancel`. Tapping an already active mode toggles the flyout; switching modes discards unconfirmed marquees.
 4. **Confirm Bar & `96×96 pt` Magnifier Loupe**:
    - Floating `52 pt` Confirm Bar: `[✓ Apply (N)]` (`>= 110×44 pt`, Emerald `#6abe30`), `[✎ Resize]` (`92×44 pt`, Indigo `#3f3f74`), `[✕ Cancel]` (`44×44 pt`, Crimson `#ac3232`). Keeps 2-finger camera inspection active prior to tapping `✓`.
 5. **Tap Inspect Bottom Sheet (Portrait `35%/65%`) & Side Panel (`300 pt` Landscape)**:

@@ -31,9 +31,9 @@
     <rect x="224" y="384" width="32" height="32" fill="#d95763" fill-opacity="0.65" stroke="#ac3232" stroke-width="1.5"/>
     <text x="224" y="404" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="bold">INVALID</text>
 
-    <!-- Marquee dimension badge -->
-    <rect x="64" y="292" width="184" height="22" rx="4" fill="#000000" stroke="#fbf236" stroke-width="1"/>
-    <text x="156" y="307" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">6 x 4 (24 tiles · 22 valid)</text>
+    <!-- Marquee dimension badge (positioned >= 12pt below marquee, completely clear of Loupe) -->
+    <rect x="44" y="460" width="188" height="22" rx="4" fill="#000000" stroke="#fbf236" stroke-width="1"/>
+    <text x="138" y="475" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">6 x 4 (24 tiles · 22 valid)</text>
 
     <!-- Finger contact circle at bottom-right corner -->
     <circle cx="256" cy="448" r="14" fill="#5fcde4" fill-opacity="0.3" stroke="#5fcde4" stroke-width="2"/>
@@ -63,24 +63,24 @@
     <text x="277" y="221" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Flips +72pt below near top safe</text>
 
     <!-- Camera unlock callout -->
-    <rect x="18" y="486" width="354" height="24" rx="4" fill="#000000" fill-opacity="0.85" stroke="#639bff" stroke-width="1"/>
-    <text x="195" y="502" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">2-finger pinch/pan remains active before Apply</text>
+    <rect x="18" y="498" width="354" height="24" rx="4" fill="#000000" fill-opacity="0.85" stroke="#639bff" stroke-width="1"/>
+    <text x="195" y="514" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">2-finger pinch/pan remains active before Apply</text>
 
-    <!-- Docked 52pt Confirm Bar (y=702..754) -->
+    <!-- Non-interactive Confirm Bar Annotation Pill -->
+    <rect x="115" y="672" width="160" height="22" rx="11" fill="#222034" stroke="#d9a066" stroke-width="1"/>
+    <text x="195" y="687" text-anchor="middle" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Confirm Bar (52pt)</text>
+
+    <!-- Docked 52pt Confirm Bar (y=702..754, 16pt gaps between 3 action buttons) -->
     <rect x="0" y="702" width="390" height="52" fill="#323c39" stroke="#d9a066" stroke-width="1.5"/>
-    <rect x="14" y="706" width="124" height="44" rx="6" fill="#6abe30" stroke="#99e550" stroke-width="1"/>
-    <text x="76" y="732" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">Apply (22)</text>
+    <rect x="16" y="706" width="174" height="44" rx="6" fill="#6abe30" stroke="#99e550" stroke-width="1"/>
+    <text x="103" y="732" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">Apply (22)</text>
 
-    <rect x="150" y="706" width="92" height="44" rx="6" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
-    <text x="196" y="732" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="bold">Resize</text>
+    <rect x="206" y="706" width="108" height="44" rx="6" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
+    <text x="260" y="732" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="bold">Resize</text>
 
     <rect x="330" y="706" width="44" height="44" rx="6" fill="#ac3232" stroke="#d95763" stroke-width="1"/>
     <line x1="344" y1="720" x2="360" y2="736" stroke="#ffffff" stroke-width="2"/>
     <line x1="360" y1="720" x2="344" y2="736" stroke="#ffffff" stroke-width="2"/>
-
-    <rect x="252" y="706" width="70" height="44" rx="6" fill="#222034" stroke="#595652" stroke-width="1"/>
-    <text x="287" y="726" text-anchor="middle" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="8">Confirm</text>
-    <text x="287" y="738" text-anchor="middle" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="8">52pt Bar</text>
 
     <!-- Bottom Toolbar & Home Safe -->
     <rect x="0" y="754" width="390" height="56" fill="#222034" stroke="#595652" stroke-width="1"/>
@@ -102,38 +102,43 @@
     <rect x="0" y="95" width="390" height="715" fill="#4b692f"/>
     <rect x="0" y="95" width="390" height="715" fill="url(#gridC)" fill-opacity="0.5"/>
 
+    <!-- 65% Expanded Snap Guide (true ~550pt: y=260..810, drawn under opaque Context Menu) -->
+    <rect x="6" y="260" width="378" height="550" rx="10" fill="#222034" fill-opacity="0.38" stroke="#9badb7" stroke-width="1.5" stroke-dasharray="6,4"/>
+    <rect x="14" y="268" width="112" height="22" rx="4" fill="#222034" stroke="#9badb7" stroke-width="1"/>
+    <text x="70" y="283" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">65% Snap 550pt</text>
+
     <!-- Long-Press Radial Progress Ring (150ms -> 450ms) -->
-    <circle cx="88" cy="184" r="22" fill="#000000" fill-opacity="0.5" stroke="#595652" stroke-width="3"/>
-    <path d="M 88 162 A 22 22 0 1 1 68 193" fill="none" stroke="#5fcde4" stroke-width="4"/>
-    <circle cx="88" cy="184" r="5" fill="#fbf236"/>
-    <text x="88" y="222" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">450ms Ring</text>
+    <circle cx="70" cy="172" r="22" fill="#000000" fill-opacity="0.5" stroke="#595652" stroke-width="3"/>
+    <path d="M 70 150 A 22 22 0 1 1 50 181" fill="none" stroke="#5fcde4" stroke-width="4"/>
+    <circle cx="70" cy="172" r="5" fill="#fbf236"/>
+    <text x="70" y="210" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">450ms Ring</text>
 
-    <!-- Context Menu Popover (5 rows x 44pt) -->
-    <rect x="132" y="114" width="236" height="244" rx="8" fill="#222034" stroke="#d9a066" stroke-width="1.5"/>
-    <rect x="140" y="122" width="220" height="44" rx="4" fill="#3f3f74"/>
-    <text x="154" y="148" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="bold">Inspect Tile / Unit</text>
+    <!-- Context Menu Popover (5 rows x 44pt, 8pt vertical gaps) -->
+    <rect x="136" y="102" width="236" height="268" rx="8" fill="#222034" stroke="#d9a066" stroke-width="1.5"/>
+    <rect x="144" y="110" width="220" height="44" rx="4" fill="#3f3f74"/>
+    <text x="158" y="136" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="bold">Inspect Tile / Unit</text>
 
-    <rect x="140" y="168" width="220" height="44" rx="4" fill="#323c39"/>
-    <text x="154" y="194" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Prioritize Job (1-7)</text>
+    <rect x="144" y="162" width="220" height="44" rx="4" fill="#323c39"/>
+    <text x="158" y="188" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Prioritize Job (1-7)</text>
 
-    <rect x="140" y="214" width="220" height="44" rx="4" fill="#323c39"/>
-    <text x="154" y="240" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Forbid / Claim Item</text>
+    <rect x="144" y="214" width="220" height="44" rx="4" fill="#323c39"/>
+    <text x="158" y="240" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Forbid / Claim Item</text>
 
-    <rect x="140" y="260" width="220" height="44" rx="4" fill="#323c39"/>
-    <text x="154" y="286" fill="#d95763" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Cancel Designation</text>
+    <rect x="144" y="266" width="220" height="44" rx="4" fill="#ac3232"/>
+    <text x="158" y="292" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10.5" font-weight="bold">Cancel Designation</text>
 
-    <rect x="140" y="306" width="220" height="44" rx="4" fill="#323c39"/>
-    <text x="154" y="332" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Center Camera Here</text>
+    <rect x="144" y="318" width="220" height="44" rx="4" fill="#323c39"/>
+    <text x="158" y="344" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="10.5">Center Camera Here</text>
 
-    <!-- 65% Expanded Snap Guide (~550pt up from y=810 -> y=260, drawn as dashed outline at y=366..515) -->
-    <rect x="6" y="372" width="378" height="142" rx="10" fill="#222034" fill-opacity="0.38" stroke="#9badb7" stroke-width="1.5" stroke-dasharray="6,4"/>
-    <text x="195" y="394" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">65% Expanded Snap (~550pt): Thoughts, Skills, Bio</text>
+    <!-- 65% Expanded Snap annotation cleanly between Context Menu (y=370) and Peek Sheet (y=515) -->
+    <rect x="16" y="424" width="358" height="30" rx="6" fill="#222034" stroke="#9badb7" stroke-width="1"/>
+    <text x="195" y="443" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">65% Expanded (~550pt · y=260..810): Thoughts, Skills, Bio</text>
 
     <!-- 35% Peek Inspect Bottom Sheet (y=515..810, ~295pt) -->
     <rect x="0" y="515" width="390" height="295" rx="14" fill="#222034" stroke="#639bff" stroke-width="2"/>
     <!-- Drag Handle -->
     <rect x="165" y="523" width="60" height="5" rx="2.5" fill="#9badb7"/>
-    <text x="16" y="546" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="bold">Korgan Flintbeard · Miner</text>
+    <text x="16" y="546" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="11.5" font-weight="bold">Bramwell Flintbeard · Miner</text>
     <text x="16" y="562" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9">35% Peek (~295pt) · Mining Z-2</text>
 
     <!-- 44x44 Close Button -->
@@ -151,7 +156,7 @@
     <rect x="256" y="583" width="104" height="10" rx="2" fill="#6abe30"/>
 
     <rect x="16" y="608" width="358" height="44" rx="6" fill="#45283c" stroke="#d95763" stroke-width="1"/>
-    <text x="28" y="627" fill="#d95763" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Wound: L.Arm Cut (Sutured · Bandaged)</text>
+    <text x="28" y="627" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Wound: L.Arm Cut (Sutured · Bandaged)</text>
     <text x="28" y="643" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="9">Gear: Red Copper Pick (Neat), Tunic</text>
 
     <!-- 4 Action Buttons (44x44+ each) -->
@@ -168,9 +173,10 @@
     <text x="333" y="692" text-anchor="middle" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Draft</text>
 
     <rect x="16" y="724" width="358" height="72" rx="6" fill="#323c39" stroke="#595652" stroke-width="1"/>
-    <text x="28" y="744" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="9">+ Slept in Fine Bedroom (+400)</text>
-    <text x="28" y="762" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">+ Drank Glowcap Ale (+250)</text>
-    <text x="28" y="780" fill="#d95763" font-family="ui-monospace, Menlo, monospace" font-size="9">- Wounded in skirmish (-300)</text>
+    <text x="28" y="741" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="9">+ Slept in Fine Bedroom (+400)</text>
+    <text x="28" y="758" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">+ Drank Glowcap Ale (+250)</text>
+    <rect x="24" y="766" width="218" height="22" rx="4" fill="#ac3232"/>
+    <text x="32" y="781" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">- Wounded in skirmish (-300)</text>
 
     <!-- Home Safe -->
     <rect x="0" y="810" width="390" height="34" fill="#000000"/>

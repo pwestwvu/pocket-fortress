@@ -10,81 +10,81 @@
     <rect x="0" y="0" width="400" height="346" rx="8" fill="#222034" stroke="#639bff" stroke-width="1.5"/>
     <rect x="0" y="0" width="400" height="48" rx="8" fill="#3f3f74"/>
     <text x="12" y="29" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">1. Settler x Labor Matrix</text>
-    <rect x="220" y="2" width="126" height="44" rx="5" fill="#6abe30"/>
-    <text x="283" y="28" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Auto-Assign ON</text>
+    <rect x="212" y="2" width="128" height="44" rx="5" fill="#6abe30"/>
+    <text x="276" y="28" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Auto-Assign ON</text>
     <rect x="352" y="2" width="44" height="44" rx="5" fill="#ac3232"/>
     <text x="374" y="29" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="bold">X</text>
 
-    <!-- Column headers (130pt sticky left + 44pt labor columns) -->
-    <rect x="8" y="56" width="130" height="32" rx="4" fill="#323c39"/>
-    <text x="73" y="76" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Settler (Sticky)</text>
+    <!-- Column headers (124pt sticky left + 44pt labor columns, 8pt gaps) -->
+    <rect x="8" y="56" width="124" height="32" rx="4" fill="#323c39"/>
+    <text x="70" y="76" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Settler (Sticky)</text>
 
-    <rect x="144" y="56" width="44" height="32" rx="4" fill="#323c39"/>
-    <text x="166" y="76" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Mine</text>
-    <rect x="194" y="56" width="44" height="32" rx="4" fill="#323c39"/>
-    <text x="216" y="76" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Wood</text>
+    <rect x="140" y="56" width="44" height="32" rx="4" fill="#323c39"/>
+    <text x="162" y="76" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Mine</text>
+    <rect x="192" y="56" width="44" height="32" rx="4" fill="#323c39"/>
+    <text x="214" y="76" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Wood</text>
     <rect x="244" y="56" width="44" height="32" rx="4" fill="#323c39"/>
     <text x="266" y="76" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Farm</text>
-    <rect x="294" y="56" width="44" height="32" rx="4" fill="#323c39"/>
-    <text x="316" y="76" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Brew</text>
-    <rect x="344" y="56" width="44" height="32" rx="4" fill="#323c39"/>
-    <text x="366" y="76" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Smth</text>
+    <rect x="296" y="56" width="44" height="32" rx="4" fill="#323c39"/>
+    <text x="318" y="76" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Brew</text>
+    <rect x="348" y="56" width="44" height="32" rx="4" fill="#323c39"/>
+    <text x="370" y="76" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Smth</text>
 
-    <!-- Row 1: Korgan -->
-    <rect x="8" y="96" width="130" height="44" rx="4" fill="#323c39" stroke="#595652" stroke-width="1"/>
-    <text x="16" y="114" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Korgan</text>
-    <text x="16" y="130" fill="#6abe30" font-family="ui-monospace, Menlo, monospace" font-size="8">[Auto] · Miner 5</text>
-    <rect x="144" y="96" width="44" height="44" rx="4" fill="#6abe30"/>
-    <text x="166" y="122" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">OK 5</text>
-    <rect x="194" y="96" width="44" height="44" rx="4" fill="#ac3232"/>
-    <text x="216" y="122" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">NO 0</text>
+    <!-- Row 1: Bramwell -->
+    <rect x="8" y="96" width="124" height="44" rx="4" fill="#323c39" stroke="#595652" stroke-width="1"/>
+    <text x="14" y="114" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Bramwell</text>
+    <text x="14" y="130" fill="#6abe30" font-family="ui-monospace, Menlo, monospace" font-size="8">[Auto] · Miner 5</text>
+    <rect x="140" y="96" width="44" height="44" rx="4" fill="#6abe30"/>
+    <text x="162" y="122" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">OK 5</text>
+    <rect x="192" y="96" width="44" height="44" rx="4" fill="#ac3232"/>
+    <text x="214" y="122" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">NO 0</text>
     <rect x="244" y="96" width="44" height="44" rx="4" fill="#3f3f74"/>
     <text x="266" y="122" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 1</text>
-    <rect x="294" y="96" width="44" height="44" rx="4" fill="#3f3f74"/>
-    <text x="316" y="122" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 0</text>
-    <rect x="344" y="96" width="44" height="44" rx="4" fill="#3f3f74"/>
-    <text x="366" y="122" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 2</text>
+    <rect x="296" y="96" width="44" height="44" rx="4" fill="#3f3f74"/>
+    <text x="318" y="122" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 0</text>
+    <rect x="348" y="96" width="44" height="44" rx="4" fill="#3f3f74"/>
+    <text x="370" y="122" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 2</text>
 
     <!-- Row 2: Brynna -->
-    <rect x="8" y="148" width="130" height="44" rx="4" fill="#323c39" stroke="#595652" stroke-width="1"/>
-    <text x="16" y="166" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Brynna</text>
-    <text x="16" y="182" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="8">[Auto] · Grower 5</text>
-    <rect x="144" y="148" width="44" height="44" rx="4" fill="#3f3f74"/>
-    <text x="166" y="174" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 0</text>
-    <rect x="194" y="148" width="44" height="44" rx="4" fill="#3f3f74"/>
-    <text x="216" y="174" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 1</text>
+    <rect x="8" y="148" width="124" height="44" rx="4" fill="#323c39" stroke="#595652" stroke-width="1"/>
+    <text x="14" y="166" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Brynna</text>
+    <text x="14" y="182" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="8">[Auto] · Grower 5</text>
+    <rect x="140" y="148" width="44" height="44" rx="4" fill="#3f3f74"/>
+    <text x="162" y="174" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 0</text>
+    <rect x="192" y="148" width="44" height="44" rx="4" fill="#3f3f74"/>
+    <text x="214" y="174" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 1</text>
     <rect x="244" y="148" width="44" height="44" rx="4" fill="#6abe30"/>
     <text x="266" y="174" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">OK 5</text>
-    <rect x="294" y="148" width="44" height="44" rx="4" fill="#6abe30"/>
-    <text x="316" y="174" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">OK 2</text>
-    <rect x="344" y="148" width="44" height="44" rx="4" fill="#ac3232"/>
-    <text x="366" y="174" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">NO 0</text>
+    <rect x="296" y="148" width="44" height="44" rx="4" fill="#6abe30"/>
+    <text x="318" y="174" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">OK 2</text>
+    <rect x="348" y="148" width="44" height="44" rx="4" fill="#ac3232"/>
+    <text x="370" y="174" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">NO 0</text>
 
     <!-- Row 3: Tovin -->
-    <rect x="8" y="200" width="130" height="44" rx="4" fill="#323c39" stroke="#595652" stroke-width="1"/>
-    <text x="16" y="218" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Tovin</text>
-    <text x="16" y="234" fill="#d9a066" font-family="ui-monospace, Menlo, monospace" font-size="8">[Auto] · Smith 3</text>
-    <rect x="144" y="200" width="44" height="44" rx="4" fill="#3f3f74"/>
-    <text x="166" y="226" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 1</text>
-    <rect x="194" y="200" width="44" height="44" rx="4" fill="#3f3f74"/>
-    <text x="216" y="226" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 0</text>
+    <rect x="8" y="200" width="124" height="44" rx="4" fill="#323c39" stroke="#595652" stroke-width="1"/>
+    <text x="14" y="218" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Tovin</text>
+    <text x="14" y="234" fill="#d9a066" font-family="ui-monospace, Menlo, monospace" font-size="8">[Auto] · Smith 3</text>
+    <rect x="140" y="200" width="44" height="44" rx="4" fill="#3f3f74"/>
+    <text x="162" y="226" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 1</text>
+    <rect x="192" y="200" width="44" height="44" rx="4" fill="#3f3f74"/>
+    <text x="214" y="226" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 0</text>
     <rect x="244" y="200" width="44" height="44" rx="4" fill="#3f3f74"/>
     <text x="266" y="226" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 0</text>
-    <rect x="294" y="200" width="44" height="44" rx="4" fill="#3f3f74"/>
-    <text x="316" y="226" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 1</text>
-    <rect x="344" y="200" width="44" height="44" rx="4" fill="#6abe30"/>
-    <text x="366" y="226" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">OK 3</text>
+    <rect x="296" y="200" width="44" height="44" rx="4" fill="#3f3f74"/>
+    <text x="318" y="226" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">* 1</text>
+    <rect x="348" y="200" width="44" height="44" rx="4" fill="#6abe30"/>
+    <text x="370" y="226" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">OK 3</text>
 
-    <!-- Quick Row Presets (44pt) -->
+    <!-- Quick Row Presets (44pt, 8pt horizontal gaps) -->
     <text x="10" y="266" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Cycle Cell: * Auto -&gt; OK Locked On -&gt; NO Locked Off (18 Labors)</text>
-    <rect x="8" y="282" width="72" height="44" rx="5" fill="#3f3f74"/>
-    <text x="44" y="308" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">Miner</text>
-    <rect x="86" y="282" width="72" height="44" rx="5" fill="#3f3f74"/>
-    <text x="122" y="308" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">Farmer</text>
-    <rect x="164" y="282" width="72" height="44" rx="5" fill="#3f3f74"/>
-    <text x="200" y="308" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">Crafter</text>
-    <rect x="242" y="282" width="72" height="44" rx="5" fill="#3f3f74"/>
-    <text x="278" y="308" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">Soldier</text>
+    <rect x="8" y="282" width="70" height="44" rx="5" fill="#3f3f74"/>
+    <text x="43" y="308" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">Miner</text>
+    <rect x="86" y="282" width="70" height="44" rx="5" fill="#3f3f74"/>
+    <text x="121" y="308" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">Farmer</text>
+    <rect x="164" y="282" width="70" height="44" rx="5" fill="#3f3f74"/>
+    <text x="199" y="308" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">Crafter</text>
+    <rect x="242" y="282" width="70" height="44" rx="5" fill="#3f3f74"/>
+    <text x="277" y="308" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">Soldier</text>
     <rect x="320" y="282" width="72" height="44" rx="5" fill="#323c39" stroke="#6abe30" stroke-width="1"/>
     <text x="356" y="308" text-anchor="middle" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="8.5">AllAuto</text>
   </g>
@@ -97,24 +97,24 @@
     <rect x="352" y="2" width="44" height="44" rx="5" fill="#ac3232"/>
     <text x="374" y="29" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="bold">X</text>
 
-    <!-- Chips (44pt) -->
+    <!-- Chips (44pt, 8pt horizontal gaps) -->
     <rect x="8" y="56" width="54" height="44" rx="5" fill="#3f3f74"/>
     <text x="35" y="82" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">All</text>
-    <rect x="68" y="56" width="58" height="44" rx="5" fill="#323c39"/>
-    <text x="97" y="82" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">None</text>
-    <rect x="132" y="56" width="84" height="44" rx="5" fill="#37946e"/>
-    <text x="174" y="82" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Food</text>
-    <rect x="222" y="56" width="84" height="44" rx="5" fill="#323c39"/>
-    <text x="264" y="82" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Wood</text>
-    <rect x="312" y="56" width="80" height="44" rx="5" fill="#323c39"/>
-    <text x="352" y="82" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Refuse</text>
+    <rect x="70" y="56" width="60" height="44" rx="5" fill="#323c39"/>
+    <text x="100" y="82" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">None</text>
+    <rect x="138" y="56" width="80" height="44" rx="5" fill="#37946e"/>
+    <text x="178" y="82" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Food</text>
+    <rect x="226" y="56" width="80" height="44" rx="5" fill="#323c39"/>
+    <text x="266" y="82" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Wood</text>
+    <rect x="314" y="56" width="78" height="44" rx="5" fill="#323c39"/>
+    <text x="353" y="82" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Refuse</text>
 
-    <!-- 48pt Accordion Rows -->
-    <rect x="8" y="108" width="384" height="48" rx="6" fill="#323c39" stroke="#6abe30" stroke-width="1"/>
-    <text x="20" y="136" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">[OK] Food (Drinks, Meals, Crops)</text>
+    <!-- 46pt Accordion Rows (8pt vertical gap) -->
+    <rect x="8" y="108" width="384" height="46" rx="6" fill="#323c39" stroke="#6abe30" stroke-width="1"/>
+    <text x="20" y="135" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">[OK] Food (Drinks, Meals, Crops)</text>
 
-    <rect x="8" y="162" width="384" height="48" rx="6" fill="#323c39" stroke="#d9a066" stroke-width="1"/>
-    <text x="20" y="190" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="10">[Partial] Bars &amp; Blocks (Stone/Ingots)</text>
+    <rect x="8" y="162" width="384" height="46" rx="6" fill="#323c39" stroke="#d9a066" stroke-width="1"/>
+    <text x="20" y="189" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="10">[Partial] Bars &amp; Blocks (Stone/Ingots)</text>
 
     <!-- Max Casks / Max Crates Steppers (44x44) -->
     <text x="12" y="232" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Max Casks</text>
@@ -131,7 +131,7 @@
     <rect x="296" y="240" width="44" height="44" rx="5" fill="#3f3f74"/>
     <text x="318" y="267" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="14" font-weight="bold">+</text>
 
-    <!-- Give / Take Workshop Links (44pt) -->
+    <!-- Give / Take Workshop Links (44pt, 8pt gap) -->
     <rect x="8" y="294" width="188" height="44" rx="5" fill="#323c39" stroke="#5fcde4" stroke-width="1"/>
     <text x="102" y="320" text-anchor="middle" fill="#5fcde4" font-family="ui-monospace, Menlo, monospace" font-size="9">Give -&gt; Brewery Vat</text>
     <rect x="204" y="294" width="188" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
@@ -146,18 +146,18 @@
     <rect x="352" y="2" width="44" height="44" rx="5" fill="#ac3232"/>
     <text x="374" y="29" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="bold">X</text>
 
-    <!-- 2 Tabs (44pt) -->
-    <rect x="8" y="54" width="188" height="44" rx="6" fill="#3f3f74" stroke="#fbf236" stroke-width="1.5"/>
-    <text x="102" y="80" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Workshops (8 Types)</text>
-    <rect x="204" y="54" width="188" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="298" y="80" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Standing Orders</text>
+    <!-- 2 Tabs (44pt, 8pt gap) -->
+    <rect x="8" y="56" width="188" height="44" rx="6" fill="#3f3f74" stroke="#fbf236" stroke-width="1.5"/>
+    <text x="102" y="82" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Workshops (8 Types)</text>
+    <rect x="204" y="56" width="188" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+    <text x="298" y="82" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Standing Orders</text>
 
-    <!-- Workshop Queue Row (44pt) -->
-    <rect x="8" y="108" width="384" height="44" rx="6" fill="#323c39" stroke="#d9a066" stroke-width="1"/>
-    <text x="18" y="128" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Brewery Vat #1: Glowcap Ale</text>
-    <text x="18" y="144" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="8.5">14 Glowcaps · 6 Casks avail</text>
-    <rect x="296" y="108" width="48" height="44" rx="4" fill="#3f3f74"/>
-    <text x="320" y="134" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Rpt</text>
+    <!-- Workshop Queue Row (44pt, >=8pt gaps between info, Rpt, and X) -->
+    <rect x="8" y="108" width="276" height="44" rx="6" fill="#323c39" stroke="#d9a066" stroke-width="1"/>
+    <text x="16" y="128" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Brewery Vat #1: Glowcap Ale</text>
+    <text x="16" y="144" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="8.5">14 Glowcaps · 6 Casks avail</text>
+    <rect x="292" y="108" width="48" height="44" rx="4" fill="#3f3f74"/>
+    <text x="316" y="134" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Rpt</text>
     <rect x="348" y="108" width="44" height="44" rx="4" fill="#ac3232"/>
     <text x="370" y="134" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5">X</text>
 
@@ -188,32 +188,32 @@
     <rect x="0" y="0" width="400" height="346" rx="8" fill="#222034" stroke="#ac3232" stroke-width="1.5"/>
     <rect x="0" y="0" width="400" height="48" rx="8" fill="#45283c"/>
     <text x="12" y="29" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">4. Military (2/4 Squads)</text>
-    <rect x="236" y="2" width="110" height="44" rx="5" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
-    <text x="291" y="28" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">+ New Squad</text>
+    <rect x="232" y="2" width="110" height="44" rx="5" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
+    <text x="287" y="28" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">+ New Squad</text>
     <rect x="352" y="2" width="44" height="44" rx="5" fill="#ac3232"/>
     <text x="374" y="29" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="bold">X</text>
 
-    <!-- Roster Rows (44pt) -->
+    <!-- Roster Rows (44pt, 8pt vertical gap) -->
     <rect x="8" y="56" width="384" height="44" rx="5" fill="#323c39" stroke="#6abe30" stroke-width="1"/>
-    <text x="18" y="76" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">[OK] Durnik Stonefist (Squad 1 Leader)</text>
+    <text x="18" y="76" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">[OK] Haldor Stonefist (Squad 1 Leader)</text>
     <text x="18" y="92" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Axe 4 · Shield 3 · Calm · Steel Mail</text>
 
-    <rect x="8" y="106" width="384" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="18" y="126" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">[OK] Hilda Deepforge (Marksman)</text>
-    <text x="18" y="142" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Crossbow 4 · Dodge 2 · 30 Bolts</text>
+    <rect x="8" y="108" width="384" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+    <text x="18" y="128" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">[OK] Hilda Deepforge (Marksman)</text>
+    <text x="18" y="144" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Crossbow 4 · Dodge 2 · 30 Bolts</text>
 
-    <!-- Uniform Presets (44pt) -->
+    <!-- Uniform Presets (44pt, 8pt horizontal gaps) -->
     <text x="10" y="170" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Uniform Preset:</text>
-    <rect x="8" y="178" width="94" height="44" rx="5" fill="#323c39"/>
-    <text x="55" y="204" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Skirmisher</text>
-    <rect x="108" y="178" width="94" height="44" rx="5" fill="#3f3f74" stroke="#fbf236" stroke-width="1.5"/>
-    <text x="155" y="204" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Heavy Inf</text>
-    <rect x="208" y="178" width="94" height="44" rx="5" fill="#323c39"/>
-    <text x="255" y="204" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Marksman</text>
-    <rect x="308" y="178" width="84" height="44" rx="5" fill="#323c39"/>
-    <text x="350" y="204" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Custom</text>
+    <rect x="8" y="178" width="90" height="44" rx="5" fill="#323c39"/>
+    <text x="53" y="204" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Skirmisher</text>
+    <rect x="106" y="178" width="90" height="44" rx="5" fill="#3f3f74" stroke="#fbf236" stroke-width="1.5"/>
+    <text x="151" y="204" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Heavy Inf</text>
+    <rect x="204" y="178" width="90" height="44" rx="5" fill="#323c39"/>
+    <text x="249" y="204" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Marksman</text>
+    <rect x="302" y="178" width="90" height="44" rx="5" fill="#323c39"/>
+    <text x="347" y="204" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Custom</text>
 
-    <!-- Schedule & Map Orders (44pt) -->
+    <!-- Schedule & Map Orders (44pt, 8pt gaps) -->
     <rect x="8" y="232" width="122" height="44" rx="5" fill="#6abe30"/>
     <text x="69" y="258" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Train (3x XP)</text>
     <rect x="138" y="232" width="122" height="44" rx="5" fill="#323c39"/>
@@ -235,29 +235,29 @@
     <rect x="352" y="2" width="44" height="44" rx="5" fill="#ac3232"/>
     <text x="374" y="29" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="bold">X</text>
 
-    <!-- Segmented Tabs (44pt) -->
-    <rect x="8" y="54" width="188" height="44" rx="6" fill="#3f3f74" stroke="#fbf236" stroke-width="1.5"/>
-    <text x="102" y="80" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Caravan Goods (18)</text>
-    <rect x="204" y="54" width="188" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="298" y="80" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Fortress Offer (9)</text>
+    <!-- Segmented Tabs (44pt, 8pt gap) -->
+    <rect x="8" y="56" width="188" height="44" rx="6" fill="#3f3f74" stroke="#fbf236" stroke-width="1.5"/>
+    <text x="102" y="82" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Caravan Goods (18)</text>
+    <rect x="204" y="56" width="188" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+    <text x="298" y="82" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Fortress Offer (9)</text>
 
     <!-- Boughkin Taboo Warning -->
-    <rect x="8" y="106" width="384" height="36" rx="5" fill="#45283c" stroke="#d95763" stroke-width="1"/>
-    <text x="200" y="128" text-anchor="middle" fill="#d95763" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Taboo: Boughkin refuse wood/charcoal/bone/leather</text>
+    <rect x="8" y="108" width="384" height="34" rx="5" fill="#45283c" stroke="#d95763" stroke-width="1"/>
+    <text x="200" y="129" text-anchor="middle" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Taboo: Boughkin refuse wood/charcoal/bone/leather</text>
 
-    <!-- Goods Rows (44pt) -->
+    <!-- Goods Rows (44pt, 8pt gap) -->
     <rect x="8" y="150" width="384" height="44" rx="5" fill="#323c39"/>
     <text x="18" y="176" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5">[OK] Sunplum Seeds x10</text>
     <text x="380" y="176" text-anchor="end" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">160 mk</text>
 
-    <rect x="8" y="200" width="384" height="44" rx="5" fill="#323c39"/>
-    <text x="18" y="226" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5">[OK] Stone Figurine (Exquisite)</text>
-    <text x="380" y="226" text-anchor="end" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">240 mk</text>
+    <rect x="8" y="202" width="384" height="44" rx="5" fill="#323c39"/>
+    <text x="18" y="228" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5">[OK] Stone Figurine (Exquisite)</text>
+    <text x="380" y="228" text-anchor="end" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">240 mk</text>
 
     <!-- Balance & Mood Footer -->
-    <text x="12" y="264" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Offer: 420 mk vs Req: 310 mk (+35%) · Mood: Pleased</text>
+    <text x="12" y="266" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Offer: 420 mk vs Req: 310 mk (+35%) · Mood: Pleased</text>
 
-    <!-- Barter Action Row (44pt) -->
+    <!-- Barter Action Row (44pt, 8pt gaps) -->
     <rect x="8" y="278" width="144" height="44" rx="6" fill="#6abe30"/>
     <text x="80" y="304" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Propose Trade</text>
     <rect x="160" y="278" width="112" height="44" rx="6" fill="#3f3f74"/>
@@ -275,40 +275,40 @@
     <text x="374" y="29" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="bold">X</text>
 
     <!-- Safari Isolation Banner -->
-    <rect x="8" y="54" width="384" height="34" rx="5" fill="#45283c" stroke="#df7126" stroke-width="1"/>
-    <text x="200" y="75" text-anchor="middle" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Safari: Add to Home Screen to protect IndexedDB</text>
+    <rect x="8" y="56" width="384" height="32" rx="5" fill="#45283c" stroke="#df7126" stroke-width="1"/>
+    <text x="200" y="76" text-anchor="middle" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Safari: Add to Home Screen to protect IndexedDB</text>
 
-    <!-- Save Slots (44pt rows & 44pt buttons) -->
-    <rect x="8" y="96" width="384" height="44" rx="5" fill="#323c39"/>
+    <!-- Save Slots (44pt rows & 44pt buttons, >=8pt gaps) -->
+    <rect x="8" y="96" width="308" height="44" rx="5" fill="#323c39"/>
     <text x="18" y="122" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Autosave · Yr 1 Thaw14</text>
     <rect x="324" y="96" width="68" height="44" rx="4" fill="#3f3f74"/>
     <text x="358" y="122" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">Load</text>
 
-    <rect x="8" y="146" width="384" height="44" rx="5" fill="#323c39"/>
-    <text x="18" y="172" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Slot 1 · Ironspur</text>
-    <rect x="208" y="146" width="56" height="44" rx="4" fill="#6abe30"/>
-    <text x="236" y="172" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Save</text>
-    <rect x="270" y="146" width="56" height="44" rx="4" fill="#3f3f74"/>
-    <text x="298" y="172" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Load</text>
-    <rect x="332" y="146" width="60" height="44" rx="4" fill="#ac3232"/>
-    <text x="362" y="172" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Del</text>
+    <rect x="8" y="148" width="194" height="44" rx="5" fill="#323c39"/>
+    <text x="18" y="174" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Slot 1 · Ironspur</text>
+    <rect x="210" y="148" width="54" height="44" rx="4" fill="#6abe30"/>
+    <text x="237" y="174" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Save</text>
+    <rect x="272" y="148" width="54" height="44" rx="4" fill="#3f3f74"/>
+    <text x="299" y="174" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Load</text>
+    <rect x="334" y="148" width="58" height="44" rx="4" fill="#ac3232"/>
+    <text x="363" y="174" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Del</text>
 
-    <!-- Export / Import .pfsave (44pt) -->
+    <!-- Export / Import .pfsave (44pt, 8pt gap) -->
     <rect x="8" y="200" width="188" height="44" rx="6" fill="#306082" stroke="#5fcde4" stroke-width="1"/>
     <text x="102" y="226" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Export .pfsave</text>
     <rect x="204" y="200" width="188" height="44" rx="6" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
     <text x="298" y="226" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Import .pfsave</text>
 
-    <!-- Settings Chips (44pt) -->
-    <rect x="8" y="256" width="90" height="44" rx="5" fill="#323c39" stroke="#6abe30" stroke-width="1"/>
-    <text x="53" y="282" text-anchor="middle" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Loupe ON</text>
-    <rect x="104" y="256" width="94" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="151" y="282" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">SilentSw</text>
-    <rect x="204" y="256" width="94" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="251" y="282" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">AutoPause</text>
-    <rect x="304" y="256" width="88" height="44" rx="5" fill="#3f3f74"/>
-    <text x="348" y="282" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8">Licenses</text>
+    <!-- Settings Chips (44pt, 8pt gaps) -->
+    <rect x="8" y="252" width="90" height="44" rx="5" fill="#323c39" stroke="#6abe30" stroke-width="1"/>
+    <text x="53" y="278" text-anchor="middle" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="8.5">Loupe ON</text>
+    <rect x="106" y="252" width="90" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+    <text x="151" y="278" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">SilentSw</text>
+    <rect x="204" y="252" width="90" height="44" rx="5" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+    <text x="249" y="278" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">AutoPause</text>
+    <rect x="302" y="252" width="90" height="44" rx="5" fill="#3f3f74"/>
+    <text x="347" y="278" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8">Licenses</text>
 
-    <text x="200" y="320" text-anchor="middle" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="8">Slots 1-3 + Autosave · Master/SFX/Music Sliders</text>
+    <text x="200" y="318" text-anchor="middle" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="8">Slots 1-3 + Autosave · Master/SFX/Music Sliders</text>
   </g>
 </svg>

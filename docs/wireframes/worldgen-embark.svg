@@ -22,7 +22,7 @@
     <!-- World Name & Seed Input (font-size >= 16px) -->
     <text x="16" y="122" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">World Name &amp; Seed (font-size &gt;= 16px)</text>
     <rect x="16" y="132" width="298" height="48" rx="6" fill="#000000" stroke="#639bff" stroke-width="1.5"/>
-    <text x="28" y="162" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="16">Ashenvale-4091</text>
+    <text x="28" y="162" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="16">Cindervale-4091</text>
     <rect x="322" y="134" width="52" height="44" rx="6" fill="#3f3f74" stroke="#5fcde4" stroke-width="1"/>
     <text x="348" y="160" text-anchor="middle" fill="#5fcde4" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Dice</text>
 
@@ -66,25 +66,25 @@
     <text x="36" y="557" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">1 Valley River Town</text>
 
     <rect x="198" y="528" width="162" height="36" rx="4" fill="#45283c" stroke="#d95763" stroke-width="1"/>
-    <text x="206" y="544" fill="#d95763" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Ashfang Horde</text>
+    <text x="206" y="544" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Ashfang Horde</text>
     <text x="206" y="557" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="8">1 Stronghold · Hostile</text>
 
     <!-- Historical Annals -->
-    <text x="28" y="586" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Historical Annals:</text>
-    <rect x="28" y="596" width="332" height="44" rx="4" fill="#222034"/>
-    <text x="36" y="613" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Yr 12 · Guildmaster Uthgar Stonehelm</text>
-    <text x="36" y="628" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Founded Ironspur Outpost; forged Duskedge</text>
+    <text x="28" y="581" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Historical Annals:</text>
+    <rect x="28" y="588" width="332" height="40" rx="4" fill="#222034"/>
+    <text x="36" y="603" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Yr 12 · Guildmaster Torvald Stonehelm</text>
+    <text x="36" y="618" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Founded Ironspur Outpost; forged Duskedge</text>
 
-    <rect x="28" y="646" width="332" height="44" rx="4" fill="#222034"/>
-    <text x="36" y="663" fill="#d95763" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Yr 74 · Battle of Redcleft Gorge</text>
-    <text x="36" y="678" fill="#cbdbfc" fill-opacity="0.95" font-family="ui-monospace, Menlo, monospace" font-size="8">War-chief Kragtooth clashed vs Craghold</text>
+    <rect x="28" y="634" width="332" height="40" rx="4" fill="#222034"/>
+    <text x="36" y="649" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Yr 74 · Battle of Redcleft Gorge</text>
+    <text x="36" y="664" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">War-chief Kragtooth clashed vs Craghold</text>
 
-    <rect x="28" y="696" width="332" height="44" rx="4" fill="#222034"/>
-    <text x="36" y="713" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Yr 89 · Woodland Accord</text>
-    <text x="36" y="728" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Boughkin &amp; Sunreach open trade route</text>
+    <rect x="28" y="680" width="332" height="40" rx="4" fill="#222034"/>
+    <text x="36" y="695" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Yr 89 · Woodland Accord</text>
+    <text x="36" y="710" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Boughkin &amp; Sunreach open trade route</text>
 
-    <rect x="28" y="746" width="332" height="36" rx="4" fill="#3f3f74"/>
-    <text x="194" y="768" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Proceed to Embark Site Picker -&gt;</text>
+    <rect x="28" y="736" width="332" height="44" rx="6" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
+    <text x="194" y="762" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9.5" font-weight="bold">Proceed to Embark Site Picker -&gt;</text>
 
     <!-- Home Safe -->
     <rect x="0" y="810" width="390" height="34" fill="#000000"/>
@@ -127,13 +127,14 @@
       <circle cx="248" cy="256" r="6" fill="#d9a066" stroke="#000000" stroke-width="1.5"/>
       <circle cx="104" cy="306" r="6" fill="#ac3232" stroke="#000000" stroke-width="1.5"/>
 
-      <!-- 2x2 / 3x3 Valid Embark Cursor (Bright Gold) -->
+      <!-- 2x2 / 3x3 Valid Embark Cursor (Bright Gold) with high-contrast #222034 badge -->
       <rect x="176" y="196" width="32" height="32" fill="#fbf236" fill-opacity="0.28" stroke="#fbf236" stroke-width="2.5"/>
-      <text x="192" y="190" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">96x96x40</text>
+      <rect x="163" y="177" width="58" height="16" rx="3" fill="#222034" stroke="#fbf236" stroke-width="1"/>
+      <text x="192" y="188" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">96x96x40</text>
 
       <!-- Ocean/Peak Hard-Block Callout -->
       <rect x="22" y="346" width="212" height="54" rx="6" fill="#45283c" fill-opacity="0.94" stroke="#ac3232" stroke-width="1.5"/>
-      <text x="32" y="366" fill="#d95763" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Ocean / Peak-Only Block:</text>
+      <text x="32" y="366" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="8.5" font-weight="bold">Ocean / Peak-Only Block:</text>
       <text x="32" y="382" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8">"No valid valley for camp"</text>
     </g>
     <rect x="16" y="102" width="358" height="310" rx="8" fill="none" stroke="#9badb7" stroke-width="1.5"/>
@@ -151,19 +152,19 @@
     <rect x="292" y="420" width="82" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
     <text x="333" y="446" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9.5">Rivers</text>
 
-    <!-- Site Finder Filter Chips (44pt) -->
+    <!-- Site Finder Filter Chips (44pt, 8pt horizontal gaps) -->
     <text x="16" y="484" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Site Finder Filters:</text>
-    <rect x="16" y="492" width="66" height="44" rx="6" fill="#306082" stroke="#5fcde4" stroke-width="1.5"/>
-    <text x="49" y="518" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">River</text>
+    <rect x="16" y="492" width="65" height="44" rx="6" fill="#306082" stroke="#5fcde4" stroke-width="1.5"/>
+    <text x="48.5" y="518" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">River</text>
 
-    <rect x="89" y="492" width="66" height="44" rx="6" fill="#306082" stroke="#5fcde4" stroke-width="1.5"/>
-    <text x="122" y="518" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Soil</text>
+    <rect x="89" y="492" width="65" height="44" rx="6" fill="#306082" stroke="#5fcde4" stroke-width="1.5"/>
+    <text x="121.5" y="518" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Soil</text>
 
-    <rect x="162" y="492" width="66" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
-    <text x="195" y="518" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Trees</text>
+    <rect x="162" y="492" width="65" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+    <text x="194.5" y="518" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Trees</text>
 
-    <rect x="235" y="492" width="66" height="44" rx="6" fill="#306082" stroke="#5fcde4" stroke-width="1.5"/>
-    <text x="268" y="518" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Metals</text>
+    <rect x="235" y="492" width="65" height="44" rx="6" fill="#306082" stroke="#5fcde4" stroke-width="1.5"/>
+    <text x="267.5" y="518" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Metals</text>
 
     <rect x="308" y="492" width="66" height="44" rx="6" fill="#306082" stroke="#5fcde4" stroke-width="1.5"/>
     <text x="341" y="518" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Flux</text>
