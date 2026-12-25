@@ -1,0 +1,191 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" width="390" height="844">
+  <defs>
+    <pattern id="tileGrid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <path d="M 16 0 L 0 0 0 16" fill="none" stroke="#323c39" stroke-width="0.75"/>
+    </pattern>
+    <clipPath id="mapClip">
+      <rect x="0" y="95" width="390" height="611"/>
+    </clipPath>
+  </defs>
+
+  <!-- Base Phone Frame -->
+  <rect x="0" y="0" width="390" height="844" fill="#222034"/>
+
+  <!-- Top Safe Area (47pt) -->
+  <rect x="0" y="0" width="390" height="47" fill="#000000"/>
+  <rect x="135" y="10" width="120" height="24" rx="12" fill="#222034" stroke="#595652" stroke-width="1"/>
+  <text x="28" y="29" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="11" font-weight="bold">9:41</text>
+  <rect x="334" y="19" width="22" height="11" rx="2" fill="none" stroke="#cbdbfc" stroke-width="1.2"/>
+  <rect x="336" y="21" width="16" height="7" fill="#6abe30"/>
+  <rect x="357" y="22" width="2" height="5" fill="#cbdbfc"/>
+  <text x="195" y="42" text-anchor="middle" fill="#9badb7" font-family="ui-monospace, Menlo, monospace" font-size="8">47pt Top Safe Inset (Notch / Status)</text>
+
+  <!-- Pixel Diorama Viewport (y=95..706) -->
+  <g clip-path="url(#mapClip)">
+    <!-- Grassland surface & terrain patches (16x16 grid aligned) -->
+    <rect x="0" y="95" width="390" height="611" fill="#4b692f"/>
+    <rect x="0" y="95" width="390" height="611" fill="url(#tileGrid)"/>
+
+    <!-- Mountain rock shelf on left/top-left -->
+    <rect x="0" y="144" width="144" height="224" fill="#696a6a"/>
+    <rect x="16" y="160" width="112" height="192" fill="#847e87"/>
+    <rect x="32" y="176" width="80" height="96" fill="#595652"/>
+    <!-- Copper Ore Vein -->
+    <rect x="32" y="224" width="16" height="16" fill="#df7126"/>
+    <rect x="48" y="224" width="16" height="16" fill="#df7126"/>
+    <rect x="48" y="240" width="16" height="16" fill="#8a6f30"/>
+    <!-- Dig designation highlight on rock face -->
+    <rect x="96" y="208" width="32" height="48" fill="#fbf236" fill-opacity="0.28" stroke="#fbf236" stroke-width="1.5"/>
+
+    <!-- Static River (RIVER_DEEP + RIVER_FORD + River Silt banks) -->
+    <rect x="208" y="95" width="80" height="611" fill="#524b24"/>
+    <rect x="224" y="95" width="48" height="611" fill="#306082"/>
+    <rect x="224" y="384" width="48" height="48" fill="#639bff"/>
+    <rect x="224" y="400" width="48" height="16" fill="#5fcde4"/>
+    <text x="248" y="411" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="bold">FORD</text>
+
+    <!-- Trees (3x3 Canopy) -->
+    <rect x="32" y="448" width="48" height="48" fill="#37946e" stroke="#222034" stroke-width="1"/>
+    <rect x="48" y="464" width="16" height="16" fill="#8f563b"/>
+    <rect x="96" y="528" width="48" height="48" fill="#37946e" stroke="#222034" stroke-width="1"/>
+    <rect x="112" y="544" width="16" height="16" fill="#8f563b"/>
+
+    <!-- Woodwright's Bench (3x3 workshop = 48x48) -->
+    <rect x="112" y="320" width="48" height="48" fill="#663931" stroke="#d9a066" stroke-width="1.5"/>
+    <rect x="120" y="328" width="32" height="12" fill="#8f563b"/>
+    <rect x="120" y="346" width="12" height="14" fill="#d9a066"/>
+    <rect x="140" y="346" width="12" height="14" fill="#9badb7"/>
+    <text x="136" y="380" text-anchor="middle" fill="#eec39a" font-family="ui-monospace, Menlo, monospace" font-size="8">Woodwright Bench</text>
+
+    <!-- Cragkin Settler Sprites (16x16 pixel blocks) -->
+    <rect x="144" y="240" width="16" height="16" fill="#d9a066" stroke="#000000" stroke-width="1"/>
+    <rect x="148" y="243" width="8" height="6" fill="#eec39a"/>
+    <rect x="148" y="249" width="8" height="5" fill="#df7126"/>
+
+    <rect x="176" y="352" width="16" height="16" fill="#639bff" stroke="#000000" stroke-width="1"/>
+    <rect x="180" y="355" width="8" height="6" fill="#eec39a"/>
+    <rect x="180" y="361" width="8" height="5" fill="#3f3f74"/>
+
+    <!-- Grid overlay -->
+    <rect x="0" y="95" width="390" height="611" fill="url(#tileGrid)" fill-opacity="0.35"/>
+  </g>
+
+  <!-- Persistent Top Bar (48pt: y=47..95) -->
+  <rect x="0" y="47" width="390" height="48" fill="#222034" stroke="#595652" stroke-width="1"/>
+  <!-- Pause button 44x44 -->
+  <rect x="2" y="49" width="44" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <rect x="18" y="63" width="4" height="16" fill="#ffffff"/>
+  <rect x="26" y="63" width="4" height="16" fill="#ffffff"/>
+  <!-- Speed button 44x44 -->
+  <rect x="48" y="49" width="44" height="44" rx="6" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
+  <text x="70" y="75" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="bold">1x</text>
+  <!-- Center Status Pill (148x44) -->
+  <rect x="96" y="49" width="148" height="44" rx="6" fill="#323c39" stroke="#595652" stroke-width="1"/>
+  <text x="170" y="66" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9" font-weight="bold">Yr1 Thaw14 · Spr</text>
+  <text x="170" y="83" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Pop 7 · F42 · D38</text>
+  <!-- Alert Bell 44x44 -->
+  <rect x="248" y="49" width="44" height="44" rx="6" fill="#45283c" stroke="#df7126" stroke-width="1"/>
+  <path d="M 270 60 L 263 75 L 277 75 Z" fill="#eec39a"/>
+  <circle cx="282" cy="59" r="7" fill="#ac3232"/>
+  <text x="282" y="62" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="bold">2</text>
+  <!-- Mute 44x44 -->
+  <rect x="296" y="49" width="44" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <polygon points="309,68 315,68 322,62 322,80 315,74 309,74" fill="#ffffff"/>
+  <path d="M 326 66 Q 331 71 326 76" fill="none" stroke="#6abe30" stroke-width="1.8"/>
+  <!-- Menu 44x44 -->
+  <rect x="344" y="49" width="44" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <line x1="357" y1="64" x2="375" y2="64" stroke="#ffffff" stroke-width="2"/>
+  <line x1="357" y1="71" x2="375" y2="71" stroke="#ffffff" stroke-width="2"/>
+  <line x1="357" y1="78" x2="375" y2="78" stroke="#ffffff" stroke-width="2"/>
+
+  <!-- Floating Notification Toast (44pt) -->
+  <rect x="10" y="103" width="308" height="44" rx="8" fill="#222034" fill-opacity="0.92" stroke="#d9a066" stroke-width="1.5"/>
+  <circle cx="28" cy="125" r="7" fill="#d9a066"/>
+  <text x="28" y="128" text-anchor="middle" fill="#000000" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">!</text>
+  <text x="44" y="121" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Autumn Caravan Arrived</text>
+  <text x="44" y="136" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="9">Craghold League at Trade Post (Tap)</text>
+
+  <!-- Right-Edge Z-Rail (52pt wide: x=330..382, y=260..546) -->
+  <rect x="330" y="260" width="52" height="286" rx="10" fill="#222034" fill-opacity="0.92" stroke="#9badb7" stroke-width="1.5"/>
+  <!-- Up button 44x44 -->
+  <rect x="334" y="266" width="44" height="44" rx="6" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
+  <polygon points="356,280 346,296 366,296" fill="#ffffff"/>
+  <!-- Slider Track (120pt) -->
+  <rect x="352" y="320" width="8" height="114" rx="4" fill="#595652"/>
+  <!-- Thumb & Z Badge (44x44 touch zone) -->
+  <rect x="334" y="330" width="44" height="44" rx="6" fill="#306082" stroke="#5fcde4" stroke-width="1.5"/>
+  <text x="356" y="356" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="12" font-weight="bold">Z 0</text>
+  <!-- Down button 44x44 -->
+  <rect x="334" y="446" width="44" height="44" rx="6" fill="#3f3f74" stroke="#639bff" stroke-width="1"/>
+  <polygon points="356,476 346,460 366,460" fill="#ffffff"/>
+  <!-- Surface Snap 44x44 -->
+  <rect x="334" y="496" width="44" height="44" rx="6" fill="#323c39" stroke="#6abe30" stroke-width="1"/>
+  <text x="356" y="522" text-anchor="middle" fill="#99e550" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Z0</text>
+
+  <!-- Dimension Callouts inside Map Area -->
+  <rect x="10" y="160" width="160" height="22" rx="4" fill="#000000" fill-opacity="0.82" stroke="#5fcde4" stroke-width="1"/>
+  <text x="90" y="175" text-anchor="middle" fill="#5fcde4" font-family="ui-monospace, Menlo, monospace" font-size="9">TopBar 48pt · Btns 44x44</text>
+
+  <rect x="192" y="514" width="132" height="22" rx="4" fill="#000000" fill-opacity="0.82" stroke="#5fcde4" stroke-width="1"/>
+  <text x="258" y="529" text-anchor="middle" fill="#5fcde4" font-family="ui-monospace, Menlo, monospace" font-size="9">Z-Rail 52pt (44x44)</text>
+
+  <rect x="10" y="676" width="218" height="22" rx="4" fill="#000000" fill-opacity="0.82" stroke="#fbf236" stroke-width="1"/>
+  <text x="119" y="691" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="9">Flyout 48pt · Toolbar 56pt (46x44)</text>
+
+  <!-- Dig Sub-Tool Flyout (48pt: y=706..754) -->
+  <rect x="0" y="706" width="390" height="48" fill="#323c39" stroke="#595652" stroke-width="1"/>
+  <rect x="6" y="708" width="58" height="44" rx="6" fill="#3f3f74" stroke="#fbf236" stroke-width="1.5"/>
+  <text x="35" y="734" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="10" font-weight="bold">Mine</text>
+
+  <rect x="70" y="708" width="58" height="44" rx="6" fill="#222034" stroke="#9badb7" stroke-width="1"/>
+  <text x="99" y="734" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10">Chan</text>
+
+  <rect x="134" y="708" width="58" height="44" rx="6" fill="#222034" stroke="#9badb7" stroke-width="1"/>
+  <text x="163" y="734" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10">Ramp</text>
+
+  <rect x="198" y="708" width="58" height="44" rx="6" fill="#222034" stroke="#9badb7" stroke-width="1"/>
+  <text x="227" y="734" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10">Stair</text>
+
+  <rect x="262" y="708" width="58" height="44" rx="6" fill="#222034" stroke="#9badb7" stroke-width="1"/>
+  <text x="291" y="734" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="10">Chop</text>
+
+  <rect x="326" y="708" width="58" height="44" rx="6" fill="#222034" stroke="#9badb7" stroke-width="1"/>
+  <text x="355" y="734" text-anchor="middle" fill="#ffffff" font-family="ui-monospace, Menlo, monospace" font-size="9">Gather</text>
+
+  <!-- 7-Mode Bottom Toolbar (56pt: y=754..810; 7 * 46 + 6 * 8 + 20 = 390) -->
+  <rect x="0" y="754" width="390" height="56" fill="#222034" stroke="#595652" stroke-width="1"/>
+  <!-- 1: Look -->
+  <rect x="10" y="760" width="46" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <circle cx="33" cy="776" r="5" fill="none" stroke="#cbdbfc" stroke-width="1.5"/>
+  <text x="33" y="797" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Look</text>
+  <!-- 2: Dig (Active Gold) -->
+  <rect x="64" y="760" width="46" height="44" rx="6" fill="#3f3f74" stroke="#fbf236" stroke-width="2"/>
+  <path d="M 80 772 L 94 778 L 86 786" fill="none" stroke="#fbf236" stroke-width="2"/>
+  <text x="87" y="797" text-anchor="middle" fill="#fbf236" font-family="ui-monospace, Menlo, monospace" font-size="8" font-weight="bold">Dig</text>
+  <!-- 3: Build -->
+  <rect x="118" y="760" width="46" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <rect x="135" y="771" width="12" height="10" fill="#d9a066"/>
+  <text x="141" y="797" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Build</text>
+  <!-- 4: Zone -->
+  <rect x="172" y="760" width="46" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <rect x="189" y="771" width="12" height="10" fill="none" stroke="#37946e" stroke-width="1.5"/>
+  <text x="195" y="797" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="8">Zone</text>
+  <!-- 5: Stockpile -->
+  <rect x="226" y="760" width="46" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <rect x="243" y="771" width="12" height="10" fill="#8a6f30"/>
+  <text x="249" y="797" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="7">Stockpile</text>
+  <!-- 6: Orders -->
+  <rect x="280" y="760" width="46" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <line x1="297" y1="773" x2="309" y2="773" stroke="#cbdbfc" stroke-width="1.5"/>
+  <line x1="297" y1="778" x2="309" y2="778" stroke="#cbdbfc" stroke-width="1.5"/>
+  <text x="303" y="797" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="7.5">Orders</text>
+  <!-- 7: Military -->
+  <rect x="334" y="760" width="46" height="44" rx="6" fill="#323c39" stroke="#9badb7" stroke-width="1"/>
+  <polygon points="357,770 363,776 357,783 351,776" fill="#d95763"/>
+  <text x="357" y="797" text-anchor="middle" fill="#cbdbfc" font-family="ui-monospace, Menlo, monospace" font-size="7">Military</text>
+
+  <!-- Bottom Safe Area (34pt: y=810..844) -->
+  <rect x="0" y="810" width="390" height="34" fill="#000000"/>
+  <rect x="125" y="828" width="140" height="5" rx="2.5" fill="#9badb7"/>
+  <text x="195" y="823" text-anchor="middle" fill="#847e87" font-family="ui-monospace, Menlo, monospace" font-size="8">34pt Bottom Safe Inset (Home Bar)</text>
+</svg>

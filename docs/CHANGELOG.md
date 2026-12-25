@@ -1,0 +1,35 @@
+# Changelog — Pocket Fortress
+
+All notable design, asset, engine, and gameplay updates for **Pocket Fortress** are recorded in this file.  
+**Milestone Policy**: Every milestone (**M0** through **M6**) delivers a verified, playable GitHub Pages build accompanied by release notes for user review and approval before advancing.
+
+---
+
+## [M0.1a] — Clean-Room Design, Touch UX & Technical Blueprint (In Progress)
+
+### Added
+- **Repository Bootstrap**: Initialized clean-room Git repository (`main` branch), `.gitignore`, and project `README.md`.
+- **Clean-Room Game Design Document ([docs/GDD.md](GDD.md))**:
+  - Authored complete v1 fortress-mode mechanics specification in original prose with the **Original Naming Dictionary** (*Cragkin* settlers, **Marks (`mk` / `◈`)**, `4` factions: *Craghold League*, *Boughkin Conclave*, *Sunreach Freeholds*, *Ashfang Horde*, `12` original calendar months, `14` biomes, `5` soils, `4` stone layer classes, `5` ores, `6` gems, `6` metals, `12` crops, `9` surface trees, `16` wildlife & raider entries, `8` core `3×3` workshops + `5×5` *Trade Post*, `18` labors, `5` Strange Moods, and `8`-zone body-part combat).
+  - Rescaled mobile calendar to `10 Hz` (`120 ticks/day`, `28` days/month, `336` days/year) and aligned all cross-system parameters (`13` tile shapes, `7` tile flags, `8` room quality tiers, obtainable v1 mood materials, zero fluid bleed).
+  - Locked explicit **Deferred Boundary Checklist** excluding caverns, fluid physics, temperature simulation, nobles/mandates, and livestock/pets from v1.
+- **Touch UX Specification & DB32 SVG Wireframes ([docs/TOUCH_UX.md](TOUCH_UX.md) & [docs/wireframes/](wireframes/))**:
+  - Specified responsive portrait (`390×844 pt`) and landscape (`844×390 pt`) layouts with iOS `env(safe-area-inset-*)` insets, `100vh`/`window.innerHeight` standalone cold-start sizing, `>= 44×44 pt` touch targets (`>= 8 pt` gaps), `>= 16 px` input text, unified `PointerEvent` state machine, and all `15` HUD/colony management screens.
+  - Created `5` strictly validated XML SVG wireframes using only the 32-color **DawnBringer 32 (DB32)** palette: `portrait-hud.svg`, `landscape-hud.svg`, `confirm-loupe-inspect.svg`, `worldgen-embark.svg`, and `colony-modals.svg`.
+- **Technical Architecture Specification ([docs/TECH_SPEC.md](TECH_SPEC.md))**:
+  - Defined zero-`SharedArrayBuffer` Web Worker bridge with all `18` `SimCommand` variants, zero-copy transferable `DirtyChunkDiff` (`5,120 B` full / `8 B × N` sparse) and `16 B` `EntityDelta` buffers, `UiSnapshot` throttling (`<= 5 Hz`), `7`-layer `WorldGrid` typed arrays (`368,640` tiles), single-context PixiJS v8 `32×32` chunked rendering, iOS PWA `/pocket-fortress/` + Workbox `registerType: 'prompt'`, `AudioManager` `'interrupted'` recovery & `.wav`/`.mp3`/`.m4a` policy, `.pfsave` portable saves, and Capacitor `base: './'` adapter readiness.
+
+### Next in Milestone M0
+- **M0.1b**: Download and verify CC0/CC-BY art and audio packs, build the `16×16 px` DB32 sprite atlas (`atlas.png` / `atlas.json`), generate opaque iOS PWA icons and `.wav`/`.mp3` SFX/ambient assets, and publish `LICENSES.md`.
+- **M0.2**: Scaffold Vite 8 + TypeScript + PixiJS v8 + Vitest 5 + Playwright `1.65.2` (WebKit iPhone 13) + GitHub Actions CI & GitHub Pages deployment with a playable multi-Z interactive M0 diorama for user approval.
+
+---
+
+## Planned Milestones Summary (M1–M6)
+
+- **[M1] — Engine, Touch Shell & PWA Foundation**: Full `96×96×40` Worker engine, PixiJS `32×32` chunked tilemap (`activeZ` + dimmed `Z - 1`), full gesture arbitration (`Look` / `Dig` preview / `96×96 pt` loupe / Confirm Bar / `450 ms` context menu / Z-slider / portrait & landscape HUD), offline Service Worker, and IndexedDB + `.pfsave` save/load skeleton.
+- **[M2] — World Generation & Embark**: `33×33` procedural world map (`14` biomes, rain shadows, static rivers), `4` civilizations & `50–100 yr` history with `10–30` historical figures, World Canvas Embark Site Picker + filters, `96×96×40` local strata/veins/trees, and `7` starting Cragkin settlers (Quick-Start or `1,500`-pt custom) + Expedition Supply Cart.
+- **[M3] — Designations, Pathing, Hauling & Labors**: `13` tile shapes, raycast light permanence, structural collapse, full designation toolset, incremental `regionId` flood fill + traffic-weighted 3D A*, `7`-stage job reservation lifecycle, `13`-category stockpiles + containers + workshop links + indoor miasma, and Auto-Labor allocator + interactive Settler × Labor Override Grid.
+- **[M4] — Workshops, Zones, Farming, Needs & Moods**: All `8` core `3×3` workshops + Standing Orders, `16`-rank skill curve & `7`-tier quality (`Plain..Mastercraft` + `Legendary Relic`), furniture placement & room value scoring (`-75%` overlap), `4`-season soil farming (`12` crops + seed lifecycle), Thirst/Hunger/Sleep/Clothing Wear needs, thoughts/stress/breakdowns, and Strange Moods.
+- **[M5] — Wildlife, Combat, Military & Trade**: Surface wildlife & crossbow hunting, `8`-zone body-part combat + wounds + combat log, Infirmary triage/suture/splint/bandage, `<= 4` military squads + uniform presets + barracks training + Safe Zone recall, *Ashfang Horde* raids/sieges, and `5×5` Trade Post + `3` seasonal caravans + barter + migrant waves.
+- **[M6] — Audio, Polish, E2E Tiers 1–5 & v1 Release**: Full CC SFX/ambient tracks + iOS audio session polish, onboarding tooltips, iPhone 13 `60 fps` / `< 8 ms` optimization & balance pass, `.pfsave` migration polish, Capacitor native wrap readiness, and full Tiers 1–5 E2E verification.

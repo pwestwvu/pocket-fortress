@@ -1,0 +1,11 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+assets/raw/*.zip
+.DS_Store
+.vite/
+coverage/
+.lhci/
+*.log
+.env.local
