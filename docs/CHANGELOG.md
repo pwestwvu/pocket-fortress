@@ -5,7 +5,17 @@ All notable design, asset, engine, and gameplay updates for **Pocket Fortress** 
 
 ---
 
-## [M0.1a] — Clean-Room Design, Touch UX & Technical Blueprint (In Progress)
+## [M0.2] — Web Worker Multi-Z Diorama, Touch Shell, PWA, CI & GitHub Pages (Complete)
+
+### Added
+- **Tooling & PWA Shell**: Configured Vite 6 + TypeScript + PixiJS v8 (`^8.24.0`) + Vitest 3 + Playwright (`1.65.2` WebKit iPhone 13) + `vite-plugin-pwa` (`registerType: 'prompt'`, `/pocket-fortress/` base, `apple-touch-icon-180-v1.png`, `--app-height` standalone cold-start fix, `public/.nojekyll`).
+- **Pure-TS Web Worker Simulation (`src/shared/`, `src/sim/`)**: Implemented `WorldGrid` (`96×96×40` typed arrays), `Mulberry32` PRNG, `visualTileCode` packing, `16 B` `EntityDelta`, zero-copy transferable `DirtyChunkDiff` (`FullChunk` / `SparseCells`), and deterministic `10 Hz` `SimEngine` (`z = 0..4` M0 diorama with 7 animated Cragkin settlers, live `Dig` designations, `SET_SPEED`, `SET_VIEW_Z`, `INSPECT_AT`).
+- **PixiJS v8 Renderer & Responsive Touch UX (`src/render/`, `src/ui/`)**: Single WebGL2 context (`nearest`, `roundPixels: true`, `#222034`), `9` `32×32` chunk meshes for `activeZ` + depth-dimmed `activeZ - 1`, pooled entity sprites, `GestureInput` (`1`-finger pan, `2`-finger pinch+pan, `<250 ms` tap inspect, `450 ms` long-press context menu, drag-rect + `✓/✕` Confirm Bar), adaptive portrait (`390×844`) & landscape (`844×390`) HUD with `>= 44×44 pt` targets and `env(safe-area-inset-*)`.
+- **Audio, Storage & CI**: Added iOS-safe `AudioManager` (`.wav` SFX/ambient + `'interrupted'` recovery + mute toggle), `IndexedDbStorageAdapter` + `.pfsave` (`fflate`) codec, Vitest unit tests, Playwright WebKit iPhone 13 E2E tests, and `.github/workflows/ci.yml` + `deploy-pages.yml`.
+
+---
+
+## [M0.1a] — Clean-Room Design, Touch UX & Technical Blueprint (Complete)
 
 ### Added
 - **Repository Bootstrap**: Initialized clean-room Git repository (`main` branch), `.gitignore`, and project `README.md`.

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="Pocket Fortress" />
+    <meta name="theme-color" content="#222034" />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="%BASE_URL%icons/apple-touch-icon-180-v1.png"
+    />
+    <link rel="icon" type="image/png" href="%BASE_URL%icons/icon-192.png" />
+    <title>Pocket Fortress</title>
+    <script>
+      (function () {
+        function syncHeight() {
+          document.documentElement.style.setProperty(
+            '--app-height',
+            window.innerHeight + 'px'
+          );
+        }
+        syncHeight();
+        window.addEventListener('resize', syncHeight);
+        window.addEventListener('orientationchange', syncHeight);
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app" class="app-shell"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
