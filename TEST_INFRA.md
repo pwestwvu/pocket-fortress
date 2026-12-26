@@ -61,17 +61,17 @@ Mapped 1:1 from `PROJECT.md § Feature Inventory`:
 | **F08** | Responsive Touch Shell, Gestures, Z-Slider, Confirm Bar & Loupe | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Complete (M1) |
 | **F09** | PWA Manifest, Offline Service Worker & Safe-Area Engine | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Complete (M1) |
 | **F10** | IndexedDB Autosave, Manual Slots & `.pfsave` Skeleton | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Complete (M1) |
-| **F11** | Procedural `33×33` World Grid & Climate Biomes (14 biomes, rivers) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Active (M2) |
-| **F12** | Light Civilizations & Historical Figures (`50–100 yr`, 4 factions) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Active (M2) |
-| **F13** | Embark Site Picker & Filter Ratings (`2×2`/`3×3`, Ocean/Peak block) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Active (M2) |
-| **F14** | `96×96×40` Local Map & Geological Strata Generator | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Active (M2) |
-| **F15** | Starting 7 Settlers, Point-Buy (`1,500` pt) & Expedition Supply Cart | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Active (M2) |
-| **F16** | Tile Geometry (13 shapes), `OUTSIDE/LIGHT/REVEALED` & Structural Collapse | M3 | `tier1-m3-jobs.spec.ts` (planned) | Planned (M3) |
-| **F17** | Tile Designations (`Mine`, `Channel`, `Ramp`, `Stair`, `Chop`, `Gather`, `Smooth`) | M3 | `tier1-m3-jobs.spec.ts` (planned) | Planned (M3) |
-| **F18** | Incremental `regionId` Flood Fill & Weighted 3D A* Pathing | M3 | `tier1-m3-jobs.spec.ts` (planned) | Planned (M3) |
-| **F19** | 7-Stage Job Lifecycle, Reservations & Hauling | M3 | `tier1-m3-jobs.spec.ts` (planned) | Planned (M3) |
-| **F20** | Stockpiles (13 Categories), Containers, `Give/Take` Links & Miasma | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` (planned) | Planned (M3) |
-| **F21** | Auto-Labor Heuristic + Settler × Labor Override Grid (`• / ✓ / ✕`) | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` (planned) | Planned (M3) |
+| **F11** | Procedural `33×33` World Grid & Climate Biomes (14 biomes, rivers) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Complete (M2) |
+| **F12** | Light Civilizations & Historical Figures (`50–100 yr`, 4 factions) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Complete (M2) |
+| **F13** | Embark Site Picker & Filter Ratings (`2×2`/`3×3`, Ocean/Peak block) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Complete (M2) |
+| **F14** | `96×96×40` Local Map & Geological Strata Generator | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Complete (M2) |
+| **F15** | Starting 7 Settlers, Point-Buy (`1,500` pt) & Expedition Supply Cart | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Complete (M2) |
+| **F16** | Tile Geometry (13 shapes), `OUTSIDE/LIGHT/REVEALED` & Structural Collapse | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
+| **F17** | Tile Designations (`Mine`, `Channel`, `Ramp`, `Stair`, `Chop`, `Gather`, `Smooth`) | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
+| **F18** | Incremental `regionId` Flood Fill & Weighted 3D A* Pathing | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
+| **F19** | 7-Stage Job Lifecycle, Reservations & Hauling | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
+| **F20** | Stockpiles (13 Categories), Containers, `Give/Take` Links & Miasma | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
+| **F21** | Auto-Labor Heuristic + Settler × Labor Override Grid (`• / ✓ / ✕`) | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
 | **F22** | 8 Core Workshops, Order Queues & Standing Orders | M4 | `tier1-m4-colony.spec.ts` (planned) | Planned (M4) |
 | **F23** | Skill Progression (`400+100*L`) & 7-Tier Quality Formula | M4 | `tier1-m4-colony.spec.ts` (planned) | Planned (M4) |
 | **F24** | Furniture Placement, Rooms/Zones & Quality Scoring (`-75%` overlap) | M4 | `tier1-m4-colony.spec.ts` (planned) | Planned (M4) |
@@ -95,7 +95,9 @@ tests/e2e/
     ├── tier1-m1-shell.spec.ts       # Tier 1 Feature Coverage for F06–F10
     ├── tier2-m1-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F06–F10
     ├── tier1-m2-worldgen.spec.ts    # Tier 1 Feature Coverage for F11–F15
-    └── tier2-m2-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F11–F15
+    ├── tier2-m2-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F11–F15
+    ├── tier1-m3-jobs.spec.ts        # Tier 1 Feature Coverage for F16–F21
+    └── tier2-m3-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F16–F21
 ```
 
 ### Commands

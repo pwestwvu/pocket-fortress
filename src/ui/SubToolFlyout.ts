@@ -1,4 +1,4 @@
-import type { ToolMode } from '../shared/types';
+import type { DesignationPriority, ToolMode } from '../shared/types';
 
 export interface SubToolDef {
   id: string;
@@ -8,12 +8,17 @@ export interface SubToolDef {
 const SUBTOOLS_BY_MODE: Record<Exclude<ToolMode, 'look'>, SubToolDef[]> = {
   dig: [
     { id: 'mine', label: 'Mine' },
-    { id: 'channel', label: 'Chan' },
+    { id: 'channel', label: 'Channel' },
     { id: 'ramp', label: 'Ramp' },
-    { id: 'stair', label: 'Stair' },
+    { id: 'stair_up', label: 'Stair ▲' },
+    { id: 'stair_down', label: 'Stair ▼' },
+    { id: 'stair_up_down', label: 'Stair ↕' },
     { id: 'chop', label: 'Chop' },
     { id: 'gather', label: 'Gather' },
     { id: 'smooth', label: 'Smooth' },
+    { id: 'engrave', label: 'Engrave' },
+    { id: 'carve_slit', label: 'Slit' },
+    { id: 'forbid', label: 'Forbid' },
     { id: 'cancel', label: 'Cancel' },
   ],
   build: [
@@ -31,12 +36,14 @@ const SUBTOOLS_BY_MODE: Record<Exclude<ToolMode, 'look'>, SubToolDef[]> = {
     { id: 'farm', label: 'Farm' },
   ],
   stockpile: [
-    { id: 'stone', label: 'Stone' },
-    { id: 'wood', label: 'Wood' },
     { id: 'food', label: 'Food' },
+    { id: 'wood', label: 'Wood' },
+    { id: 'stone', label: 'Stone' },
     { id: 'ore', label: 'Ore' },
+    { id: 'goods', label: 'Goods' },
     { id: 'refuse', label: 'Refuse' },
-    { id: 'all', label: 'All' },
+    { id: 'custom', label: 'Custom' },
+    { id: 'delete', label: 'Delete' },
   ],
   orders: [
     { id: 'workshops', label: 'Workshops' },
@@ -55,6 +62,7 @@ export class SubToolFlyout {
   readonly el = document.createElement('div');
   private currentMode: ToolMode = 'look';
   private open = false;
+  private digPriority: DesignationPriority = 4;
   private selectedByMode = new Map<ToolMode, string>();
   private onSelectSubTool: (mode: ToolMode, subTool: string) => void;
 
@@ -72,6 +80,10 @@ export class SubToolFlyout {
 
   getSubTool(mode: ToolMode): string | undefined {
     return this.selectedByMode.get(mode);
+  }
+
+  getDigPriority(): DesignationPriority {
+    return this.digPriority;
   }
 
   isOpen(): boolean {
@@ -107,6 +119,20 @@ export class SubToolFlyout {
     const items = SUBTOOLS_BY_MODE[mode];
     const activeId = this.selectedByMode.get(mode) ?? items[0].id;
     this.el.innerHTML = '';
+
+    if (mode === 'dig') {
+      const prioBtn = document.createElement('button');
+      prioBtn.className = 'subtool-pill dig-priority-pill';
+      prioBtn.textContent = `P${this.digPriority}`;
+      prioBtn.setAttribute('data-testid', 'dig-priority-btn');
+      prioBtn.setAttribute('aria-label', `Dig Priority ${this.digPriority}`);
+      prioBtn.addEventListener('click', () => {
+        this.digPriority = ((this.digPriority % 7) + 1) as DesignationPriority;
+        prioBtn.textContent = `P${this.digPriority}`;
+        prioBtn.setAttribute('aria-label', `Dig Priority ${this.digPriority}`);
+      });
+      this.el.appendChild(prioBtn);
+    }
 
     for (const item of items) {
       const btn = document.createElement('button');

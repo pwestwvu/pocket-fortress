@@ -6,6 +6,7 @@ import {
   DesignationType,
   ENTITY_RECORD_BYTES,
   FULL_CHUNK_BYTES,
+  LaborId,
   MAP_DEPTH,
   MAP_HEIGHT,
   MAP_WIDTH,
@@ -13,15 +14,21 @@ import {
   MONTH_NAMES,
   MONTHS_PER_YEAR,
   MaterialId,
+  OVERLAY_DESIGNATION_BASE,
   PROTOCOL_VERSION,
   SEASON_NAMES,
   SHAPE_NAMES,
   SPARSE_CELL_BYTES,
+  SkillId,
+  type SkillIdValue,
   SpriteId,
   TICKS_PER_DAY,
   TileFlag,
   TileShape,
+  packOverlay,
   packVisualTileCode,
+  unpackOverlayBase,
+  unpackOverlayPriority,
 } from '../shared/constants';
 import {
   ChunkDiffMode,
@@ -33,6 +40,7 @@ import {
 } from '../shared/protocol';
 import { Mulberry32, splitMix32 } from '../shared/rng';
 import type {
+  DesignationPriority,
   EntityMetaEntry,
   InspectedTarget,
   SimSpeed,
@@ -59,12 +67,27 @@ import {
   generateWorld,
   packWorldGridBuffer,
 } from './gen/worldGen';
+import { ItemStore, type ItemRecord } from './items/itemStore';
+import {
+  JobManager,
+  type JobWorkerEntity,
+  type SimJob,
+  resolveDesignationType,
+} from './jobs/jobManager';
+import { LaborManager, type SettlerLaborRecord } from './labors/laborManager';
+import { type Coord3D, RegionGraph } from './path/regionGraph';
 import {
   decodeSimSave,
   encodeSimSave,
   type SerializedEntity,
 } from './serialization';
+import {
+  StockpileManager,
+  type StockpileZone,
+  overlayIdForStockpileMask,
+} from './stockpiles/stockpileManager';
 import { WorldGrid } from './world/WorldGrid';
+import { isWalkable as isTileWalkable } from './world/geometry';
 import {
   FORTRESS_SURFACE_Z,
   type FortressSettlerSpawn,
@@ -92,6 +115,12 @@ const SETTLER_ROSTER: Array<{
 
 export class SimEngine {
   readonly grid = new WorldGrid();
+  readonly regionGraph = new RegionGraph();
+  readonly itemStore = new ItemStore();
+  readonly stockpileManager = new StockpileManager();
+  readonly jobManager = new JobManager();
+  readonly laborManager = new LaborManager();
+
   private rng = new Mulberry32(1337);
   private seed = 1337;
   private tickCount = 0;
@@ -117,9 +146,12 @@ export class SimEngine {
   private supplies: SupplyItem[] = createDefaultSupplies();
 
   private entities: SettlerEntity[] = [];
+  private settlerPaths = new Map<number, Coord3D[]>();
   private metaDirty = true;
+  private laborDirty = true;
   private inspectedEntityId: number | null = null;
   private inspectedTile: { x: number; y: number; z: number } | null = null;
+  private selectedStockpileId: number | null = null;
 
   private alerts: UiAlert[] = [];
   private foodCount = 42;
@@ -167,10 +199,17 @@ export class SimEngine {
     this.designatedDigCount = 0;
     this.inspectedEntityId = null;
     this.inspectedTile = null;
+    this.selectedStockpileId = null;
     this.dirtyFullSlices.clear();
     this.dirtyCells.clear();
     this.sentSlices.clear();
     this.prioritizedTiles.clear();
+    this.settlerPaths.clear();
+    this.itemStore.clear();
+    this.stockpileManager.clear();
+    this.jobManager.clear();
+    this.laborManager.clear();
+    this.laborDirty = true;
 
     this.grid.clear();
     if (scenario === 'fortress') {
@@ -179,6 +218,7 @@ export class SimEngine {
       this.maxZ = MAP_DEPTH - 1;
       this.activeZ = FORTRESS_SURFACE_Z;
       const roster = generateM1Fortress(this.grid, this.rng);
+      this.regionGraph.rebuildAll(this.grid);
       this.spawnInitialSettlers(roster);
       this.alerts = [
         {
@@ -197,6 +237,7 @@ export class SimEngine {
       this.maxZ = 4;
       this.activeZ = 3;
       this.buildM0Diorama();
+      this.regionGraph.rebuildAll(this.grid);
       this.spawnInitialSettlers(SETTLER_ROSTER);
       this.alerts = [
         {
@@ -480,30 +521,63 @@ export class SimEngine {
     }
   }
 
-  private spawnInitialSettlers(roster: readonly FortressSettlerSpawn[]): void {
-    this.entities = roster.map((entry, idx) => ({
-      id: idx + 1,
-      name: entry.name,
-      role: entry.role,
-      sprite: entry.sprite,
-      x: entry.x,
-      y: entry.y,
-      z: entry.z,
-      xFp: entry.x * 256,
-      yFp: entry.y * 256,
-      facing: 0,
-      hpPct: 100,
-      thirst: 120 + idx * 45,
-      hunger: 180 + idx * 35,
-      rest: 100 + idx * 30,
-      task: 'Surveying outpost',
-      badge: 0,
-      targetX: entry.x,
-      targetY: entry.y,
-      targetZ: entry.z,
-      workProgress: 0,
-      pauseTicks: idx * 3,
-    }));
+  private defaultSkillsForRole(role: string): Partial<Record<SkillIdValue, number>> {
+    const r = role.toLowerCase();
+    if (r.includes('miner')) return { [SkillId.MINING]: 3, [SkillId.STONECUTTING]: 1 };
+    if (r.includes('wood')) return { [SkillId.WOODCUTTING]: 3, [SkillId.CARPENTRY]: 2 };
+    if (r.includes('stone')) return { [SkillId.MASONRY]: 3, [SkillId.STONECUTTING]: 2 };
+    if (r.includes('grow') || r.includes('farm')) return { [SkillId.FARMING]: 3, [SkillId.HERBALISM]: 2 };
+    if (r.includes('brew')) return { [SkillId.BREWING]: 3, [SkillId.COOKING]: 1 };
+    if (r.includes('smith')) return { [SkillId.SMITHING]: 3, [SkillId.MINING]: 1 };
+    return { [SkillId.CRAFTING]: 2 };
+  }
+
+  private spawnInitialSettlers(
+    roster: readonly FortressSettlerSpawn[],
+    skillOverrides?: Array<Partial<Record<SkillIdValue, number>>>
+  ): void {
+    this.laborManager.clear();
+    this.settlerPaths.clear();
+    this.entities = roster.map((entry, idx) => {
+      const id = idx + 1;
+      const skills = skillOverrides?.[idx] ?? this.defaultSkillsForRole(entry.role);
+      this.laborManager.registerSettler(id, entry.name, entry.role, skills, idx % 3);
+      return {
+        id,
+        name: entry.name,
+        role: entry.role,
+        sprite: entry.sprite,
+        x: entry.x,
+        y: entry.y,
+        z: entry.z,
+        xFp: entry.x * 256,
+        yFp: entry.y * 256,
+        facing: 0,
+        hpPct: 100,
+        thirst: 120 + idx * 45,
+        hunger: 180 + idx * 35,
+        rest: 100 + idx * 30,
+        task: 'Surveying outpost',
+        badge: 0,
+        targetX: entry.x,
+        targetY: entry.y,
+        targetZ: entry.z,
+        workProgress: 0,
+        pauseTicks: idx * 3,
+        skills: skills as Record<number, number>,
+      };
+    });
+    this.laborManager.recompute(
+      {
+        [LaborId.MINING]: 2,
+        [LaborId.WOODCUTTING]: 1,
+        [LaborId.HERBALISM]: 1,
+        [LaborId.HAUL_HEAVY]: 1,
+        [LaborId.HAUL_GOODS]: 1,
+      },
+      0
+    );
+    this.laborDirty = false;
     this.metaDirty = true;
   }
 
@@ -618,12 +692,20 @@ export class SimEngine {
         this.designatedDigCount = 0;
         this.inspectedEntityId = null;
         this.inspectedTile = null;
+        this.selectedStockpileId = null;
         this.dirtyFullSlices.clear();
         this.dirtyCells.clear();
         this.sentSlices.clear();
         this.prioritizedTiles.clear();
+        this.settlerPaths.clear();
+        this.itemStore.clear();
+        this.stockpileManager.clear();
+        this.jobManager.clear();
+        this.laborManager.clear();
+        this.laborDirty = true;
 
         const local = generateLocalMap(this.grid, embarkSeed, preview, selected);
+        this.regionGraph.rebuildAll(this.grid);
         this.surfaceZ = local.surfaceZ;
         this.minZ = 0;
         this.maxZ = MAP_DEPTH - 1;
@@ -636,6 +718,13 @@ export class SimEngine {
           this.supplies.find((i) => i.id === 'provisions')?.quantity ?? 30;
         this.drinkCount =
           this.supplies.find((i) => i.id === 'brewed_drink')?.quantity ?? 60;
+
+        this.itemStore.spawnStarterSupplies(
+          this.supplies,
+          local.clearingCenter.x,
+          local.clearingCenter.y,
+          local.clearingCenter.z
+        );
 
         const offsets: ReadonlyArray<[number, number]> = [
           [-2, -1],
@@ -658,7 +747,8 @@ export class SimEngine {
             z: local.clearingCenter.z,
           };
         });
-        this.spawnInitialSettlers(roster);
+        const skillOverrides = crew.settlers.map((s) => s.skills);
+        this.spawnInitialSettlers(roster, skillOverrides);
 
         this.alerts = [
           {
@@ -725,7 +815,66 @@ export class SimEngine {
       }
 
       case 'ISSUE_DESIGNATION': {
-        this.applyDesignation(cmd.tool, cmd.rect, cmd.z, cmd.subTool);
+        this.applyDesignation(
+          cmd.tool,
+          cmd.rect,
+          cmd.z,
+          cmd.subTool,
+          cmd.priority ?? 4
+        );
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'SET_STOCKPILE_FILTER': {
+        const markDirty = (x: number, y: number, z: number) =>
+          this.markTileDirty(x, y, z);
+        this.stockpileManager.updateFilter(cmd.zoneId, cmd, markDirty);
+        const zone = this.stockpileManager.getZone(cmd.zoneId);
+        if (zone) {
+          const ov = overlayIdForStockpileMask(zone.categoriesMask);
+          for (const tIdx of zone.tiles) {
+            this.grid.overlay[tIdx] = ov;
+          }
+          this.selectedStockpileId = zone.id;
+        }
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'DELETE_STOCKPILE': {
+        const zone = this.stockpileManager.getZone(cmd.zoneId);
+        if (zone) {
+          for (const tIdx of zone.tiles) {
+            this.grid.overlay[tIdx] = 0;
+          }
+        }
+        this.stockpileManager.deleteZone(cmd.zoneId, (x, y, z) =>
+          this.markTileDirty(x, y, z)
+        );
+        if (this.selectedStockpileId === cmd.zoneId) {
+          this.selectedStockpileId = null;
+        }
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'SET_LABOR_LOCK': {
+        this.laborManager.setLock(cmd.unitId, cmd.laborId, cmd.lock);
+        if (cmd.lock === 'auto') {
+          this.recomputeAutoLabor();
+        }
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'SET_AUTO_LABOR': {
+        this.laborManager.setAutoLaborEnabled(cmd.enabled);
+        if (cmd.enabled) {
+          this.recomputeAutoLabor();
+        }
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'APPLY_LABOR_PRESET': {
+        this.laborManager.applyPreset(cmd.unitId, cmd.preset);
+        this.recomputeAutoLabor();
         return [this.flushFrameDelta(true)];
       }
 
@@ -766,6 +915,10 @@ export class SimEngine {
             worldName: this.worldName,
             settlementName: this.settlementName,
             supplies: this.supplies.map((s) => ({ ...s })),
+            items: this.itemStore.serialize(),
+            stockpiles: this.stockpileManager.serialize(),
+            jobs: this.jobManager.serialize(),
+            labors: this.laborManager.serialize(),
           },
           this.grid
         );
@@ -805,6 +958,8 @@ export class SimEngine {
           : createDefaultSupplies();
         this.inspectedEntityId = null;
         this.inspectedTile = null;
+        this.selectedStockpileId = null;
+        this.settlerPaths.clear();
         this.metaDirty = true;
 
         this.grid.shape.set(decoded.shape);
@@ -814,6 +969,44 @@ export class SimEngine {
         this.grid.traffic.set(decoded.traffic);
         this.grid.regionId.set(decoded.regionId);
         this.grid.overlay.set(decoded.overlay);
+
+        this.itemStore.restore(
+          meta.items as { nextId?: number; items?: ItemRecord[] } | undefined
+        );
+        this.stockpileManager.restore(
+          meta.stockpiles as
+            | {
+                nextZoneId?: number;
+                zones?: StockpileZone[];
+                miasma?: Array<[number, number]>;
+              }
+            | undefined
+        );
+        this.jobManager.restore(
+          meta.jobs as { nextJobId?: number; jobs?: SimJob[] } | undefined
+        );
+        if (meta.labors) {
+          this.laborManager.restore(
+            meta.labors as {
+              autoLaborEnabled?: boolean;
+              records?: SettlerLaborRecord[];
+            }
+          );
+        } else {
+          this.laborManager.clear();
+          for (const e of this.entities) {
+            const skills =
+              (e.skills as Partial<Record<SkillIdValue, number>> | undefined) ??
+              this.defaultSkillsForRole(e.role);
+            this.laborManager.registerSettler(e.id, e.name, e.role, skills, e.id % 3);
+          }
+          this.recomputeAutoLabor();
+        }
+
+        // Ensure regionGraph is valid if save predated M3 regionId population
+        if (this.grid.regionId.every((v) => v === 0)) {
+          this.regionGraph.rebuildAll(this.grid);
+        }
 
         this.dirtyFullSlices.clear();
         this.dirtyCells.clear();
@@ -849,13 +1042,65 @@ export class SimEngine {
     return this.flushFrameDelta(true);
   }
 
+  private recomputeAutoLabor(): void {
+    const demand = this.jobManager.getDemandByLabor();
+    if ((demand[LaborId.MINING] ?? 0) === 0) demand[LaborId.MINING] = 1;
+    if ((demand[LaborId.HAUL_HEAVY] ?? 0) === 0) demand[LaborId.HAUL_HEAVY] = 1;
+    if ((demand[LaborId.HAUL_GOODS] ?? 0) === 0) demand[LaborId.HAUL_GOODS] = 1;
+
+    const foodCorpseBacklog = this.itemStore
+      .getAllItems()
+      .filter(
+        (it) =>
+          !it.forbidden &&
+          !this.stockpileManager.isItemStoredInMatchingZone(this.itemStore, it)
+      ).length;
+
+    this.laborManager.recompute(demand, foodCorpseBacklog);
+    this.laborDirty = false;
+  }
+
   stepSingleTick(): void {
     const t0 = performance.now();
     this.tickCount += 1;
 
-    for (const settler of this.entities) {
-      this.updateSettler(settler);
+    if (this.laborDirty || this.tickCount % 50 === 0) {
+      this.recomputeAutoLabor();
     }
+
+    if (this.tickCount % 10 === 0) {
+      this.jobManager.generateHaulingJobs(
+        this.grid,
+        this.itemStore,
+        this.stockpileManager,
+        this.tickCount
+      );
+    }
+
+    const markDirty = (x: number, y: number, z: number) =>
+      this.markTileDirty(x, y, z);
+
+    this.stockpileManager.updateMiasma(
+      this.grid,
+      this.itemStore.getAllItems(),
+      this.tickCount,
+      markDirty
+    );
+
+    const occupiedSet = new Set<number>();
+    for (const e of this.entities) {
+      if (this.grid.inBounds(e.x, e.y, e.z)) {
+        occupiedSet.add(this.grid.index(e.x, e.y, e.z));
+      }
+    }
+
+    for (const settler of this.entities) {
+      this.updateSettler(settler, occupiedSet);
+    }
+
+    this.designatedDigCount = this.jobManager
+      .getJobs()
+      .filter((j) => j.kind === 'designation').length;
 
     // Periodic food/drink/needs drift
     if (this.tickCount % 60 === 0) {
@@ -874,36 +1119,131 @@ export class SimEngine {
         : Number((this.avgTickMs * 0.9 + this.lastTickMs * 0.1).toFixed(3));
   }
 
-  private updateSettler(s: SettlerEntity): void {
+  private asWorkerView(s: SettlerEntity): JobWorkerEntity {
+    return {
+      id: s.id,
+      x: s.x,
+      y: s.y,
+      z: s.z,
+      xFp: s.xFp,
+      yFp: s.yFp,
+      hpPct: s.hpPct,
+      pauseTicks: s.pauseTicks,
+      task: s.task,
+      targetX: s.targetX,
+      targetY: s.targetY,
+      targetZ: s.targetZ,
+      facing: s.facing,
+      badge: s.badge,
+      activeJobId: s.activeJobId,
+      carriedItemId: s.carriedItemId,
+      path: this.settlerPaths.get(s.id),
+    };
+  }
+
+  private syncFromWorkerView(s: SettlerEntity, w: JobWorkerEntity): void {
+    s.x = w.x;
+    s.y = w.y;
+    s.z = w.z;
+    s.xFp = w.xFp;
+    s.yFp = w.yFp;
+    s.hpPct = w.hpPct;
+    s.pauseTicks = w.pauseTicks;
+    s.task = w.task;
+    s.targetX = w.targetX;
+    s.targetY = w.targetY;
+    s.targetZ = w.targetZ;
+    s.facing = w.facing;
+    s.badge = w.badge;
+    s.activeJobId = w.activeJobId;
+    s.carriedItemId = w.carriedItemId;
+    if (w.path) {
+      this.settlerPaths.set(s.id, w.path);
+    } else {
+      this.settlerPaths.delete(s.id);
+    }
+  }
+
+  private updateSettler(s: SettlerEntity, occupiedSet: Set<number>): void {
     if (s.pauseTicks > 0) {
       s.pauseTicks -= 1;
       s.badge = SpriteId.BADGE_IDLE;
       return;
     }
 
-    // Check if there is a dig designation near this settler on their z-level
-    if (this.designatedDigCount > 0) {
-      const target = this.findNearestDigAdjacent(s.x, s.y, s.z);
-      if (target) {
-        s.badge = SpriteId.BADGE_PICK;
-        if (s.x === target.standX && s.y === target.standY && s.z === target.z) {
-          s.task = `Mining (${target.digX}, ${target.digY})`;
-          s.workProgress += 1;
-          if (s.workProgress >= 5) {
-            this.completeDigTile(target.digX, target.digY, target.z);
-            s.workProgress = 0;
-          }
-          return;
-        }
-        s.task = `Heading to dig (${target.digX}, ${target.digY})`;
-        this.stepTowards(s, target.standX, target.standY);
+    const markDirty = (x: number, y: number, z: number) =>
+      this.markTileDirty(x, y, z);
+
+    const w = this.asWorkerView(s);
+    const workerViews = this.entities.map((e) =>
+      e.id === s.id ? w : this.asWorkerView(e)
+    );
+
+    if (w.activeJobId !== undefined) {
+      const job = this.jobManager.getJob(w.activeJobId);
+      if (job) {
+        this.jobManager.stepWorkerJob(
+          this.grid,
+          w,
+          job,
+          this.regionGraph,
+          this.itemStore,
+          this.stockpileManager,
+          this.laborManager,
+          workerViews,
+          occupiedSet,
+          this.alerts,
+          this.rng,
+          this.tickCount,
+          markDirty
+        );
+        this.syncFromWorkerView(s, w);
+        return;
+      }
+      w.activeJobId = undefined;
+      w.path = undefined;
+    }
+
+    if (this.jobManager.getActiveJobsCount() > 0) {
+      const assigned = this.jobManager.assignNextJobForWorker(
+        this.grid,
+        w,
+        this.regionGraph,
+        this.itemStore,
+        this.stockpileManager,
+        this.laborManager,
+        occupiedSet,
+        this.tickCount
+      );
+      if (assigned) {
+        this.jobManager.stepWorkerJob(
+          this.grid,
+          w,
+          assigned,
+          this.regionGraph,
+          this.itemStore,
+          this.stockpileManager,
+          this.laborManager,
+          workerViews,
+          occupiedSet,
+          this.alerts,
+          this.rng,
+          this.tickCount,
+          markDirty
+        );
+        this.syncFromWorkerView(s, w);
         return;
       }
     }
 
+    this.syncFromWorkerView(s, w);
+
     // Patrol / wander around walkable tiles
     s.badge = 0;
-    s.task = s.z === this.surfaceZ ? 'Patrolling outpost' : `Tending Z${s.z - this.surfaceZ}`;
+    s.task =
+      s.z === this.surfaceZ
+        ? 'Patrolling outpost'
+        : `Tending Z${s.z - this.surfaceZ}`;
     if (s.x === s.targetX && s.y === s.targetY) {
       s.pauseTicks = this.rng.nextInt(4, 14);
       const nx = Math.max(1, Math.min(MAP_WIDTH - 2, s.x + this.rng.nextInt(-4, 4)));
@@ -946,248 +1286,122 @@ export class SimEngine {
   }
 
   private isWalkable(x: number, y: number, z: number): boolean {
-    if (!this.grid.inBounds(x, y, z)) return false;
-    const shape = this.grid.shape[this.grid.index(x, y, z)];
-    return (
-      shape === TileShape.FLOOR ||
-      shape === TileShape.CONSTRUCTED_FLOOR ||
-      shape === TileShape.RAMP ||
-      shape === TileShape.STAIR_UP ||
-      shape === TileShape.STAIR_DOWN ||
-      shape === TileShape.STAIR_UP_DOWN ||
-      shape === TileShape.RIVER_FORD
-    );
-  }
-
-  private findNearestDigAdjacent(
-    sx: number,
-    sy: number,
-    sz: number
-  ): { digX: number; digY: number; standX: number; standY: number; z: number } | null {
-    let best: {
-      digX: number;
-      digY: number;
-      standX: number;
-      standY: number;
-      z: number;
-      score: number;
-    } | null = null;
-    for (let y = 1; y < MAP_HEIGHT - 1; y++) {
-      for (let x = 1; x < MAP_WIDTH - 1; x++) {
-        const idx = this.grid.index(x, y, sz);
-        const desig = this.grid.designation[idx];
-        if (desig === DesignationType.NONE) continue;
-
-        const isPrioritized = this.prioritizedTiles.has(idx);
-        // For walkable tiles (e.g. gather/smooth floor/channel floor), standing on or adjacent works
-        const canStandOn = this.isWalkable(x, y, sz);
-        if (canStandOn) {
-          const dist = Math.abs(x - sx) + Math.abs(y - sy);
-          const score = isPrioritized ? dist - 1000 : dist;
-          if (!best || score < best.score) {
-            best = { digX: x, digY: y, standX: x, standY: y, z: sz, score };
-          }
-          continue;
-        }
-
-        // Find adjacent walkable stand tile
-        const dirs = [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ];
-        for (const [ox, oy] of dirs) {
-          const ax = x + ox;
-          const ay = y + oy;
-          if (!this.isWalkable(ax, ay, sz)) continue;
-          const dist = Math.abs(ax - sx) + Math.abs(ay - sy);
-          const score = isPrioritized ? dist - 1000 : dist;
-          if (!best || score < best.score) {
-            best = { digX: x, digY: y, standX: ax, standY: ay, z: sz, score };
-          }
-        }
-      }
-    }
-    return best;
-  }
-
-  private revealAround(x: number, y: number, z: number): void {
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const nx = x + dx;
-        const ny = y + dy;
-        if (!this.grid.inBounds(nx, ny, z)) continue;
-        const nIdx = this.grid.index(nx, ny, z);
-        if ((this.grid.flags[nIdx] & TileFlag.REVEALED) === 0) {
-          this.grid.flags[nIdx] |= TileFlag.REVEALED;
-          this.markTileDirty(nx, ny, z);
-        }
-      }
-    }
-  }
-
-  private completeDigTile(x: number, y: number, z: number): void {
-    const idx = this.grid.index(x, y, z);
-    const desig = this.grid.designation[idx];
-    if (desig === DesignationType.NONE) return;
-
-    this.grid.designation[idx] = DesignationType.NONE;
-    this.prioritizedTiles.delete(idx);
-    this.designatedDigCount = Math.max(0, this.designatedDigCount - 1);
-    this.grid.overlay[idx] = 0;
-
-    if (desig === DesignationType.CHANNEL) {
-      if (this.grid.materialId[idx] !== MaterialId.BEDROCK) {
-        this.grid.shape[idx] = TileShape.OPEN_SPACE;
-        this.grid.materialId[idx] = MaterialId.AIR;
-        if (z - 1 >= this.minZ) {
-          const belowIdx = this.grid.index(x, y, z - 1);
-          if (
-            this.grid.shape[belowIdx] === TileShape.WALL &&
-            this.grid.materialId[belowIdx] !== MaterialId.BEDROCK
-          ) {
-            this.grid.shape[belowIdx] = TileShape.RAMP;
-            this.grid.flags[belowIdx] |= TileFlag.REVEALED;
-            this.markTileDirty(x, y, z - 1);
-            this.revealAround(x, y, z - 1);
-          }
-        }
-      }
-    } else if (desig === DesignationType.RAMP) {
-      if (this.grid.shape[idx] === TileShape.WALL && this.grid.materialId[idx] !== MaterialId.BEDROCK) {
-        this.grid.shape[idx] = TileShape.RAMP;
-      }
-    } else if (desig === DesignationType.STAIR_UP_DOWN) {
-      if (this.grid.materialId[idx] !== MaterialId.BEDROCK) {
-        this.grid.shape[idx] = TileShape.STAIR_UP_DOWN;
-      }
-    } else if (desig === DesignationType.CHOP || this.grid.shape[idx] === TileShape.TREE_TRUNK) {
-      this.grid.shape[idx] = TileShape.FLOOR;
-      this.grid.materialId[idx] = MaterialId.GRASS_TURF;
-    } else if (desig === DesignationType.GATHER) {
-      this.grid.materialId[idx] = MaterialId.GRASS_TURF;
-    } else if (desig === DesignationType.SMOOTH) {
-      this.grid.flags[idx] |= TileFlag.SMOOTHED;
-    } else if (
-      this.grid.shape[idx] === TileShape.WALL &&
-      this.grid.materialId[idx] !== MaterialId.BEDROCK
-    ) {
-      this.grid.shape[idx] = TileShape.FLOOR;
-    }
-
-    this.markTileDirty(x, y, z);
-    this.revealAround(x, y, z);
+    return isTileWalkable(this.grid, x, y, z);
   }
 
   private applyDesignation(
     tool: 'dig' | 'build' | 'zone' | 'stockpile',
     rect: TileRect,
     z: number,
-    subTool?: string
+    subTool?: string,
+    priority: DesignationPriority = 4
   ): void {
     const x0 = Math.max(0, Math.min(MAP_WIDTH - 1, Math.min(rect.x0, rect.x1)));
     const x1 = Math.max(0, Math.min(MAP_WIDTH - 1, Math.max(rect.x0, rect.x1)));
     const y0 = Math.max(0, Math.min(MAP_HEIGHT - 1, Math.min(rect.y0, rect.y1)));
     const y1 = Math.max(0, Math.min(MAP_HEIGHT - 1, Math.max(rect.y0, rect.y1)));
     const targetZ = Math.max(this.minZ, Math.min(this.maxZ, Math.floor(z)));
+    const markDirty = (tx: number, ty: number, tz: number) =>
+      this.markTileDirty(tx, ty, tz);
 
     let marked = 0;
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        const idx = this.grid.index(x, y, targetZ);
-        if (tool === 'dig') {
-          if (subTool === 'cancel') {
-            if (this.grid.designation[idx] !== DesignationType.NONE) {
-              this.grid.designation[idx] = DesignationType.NONE;
+
+    if (tool === 'stockpile') {
+      if (subTool === 'delete') {
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            const idx = this.grid.index(x, y, targetZ);
+            if (this.stockpileManager.getZoneAt(x, y, targetZ)) {
               this.grid.overlay[idx] = 0;
-              this.prioritizedTiles.delete(idx);
-              this.designatedDigCount = Math.max(0, this.designatedDigCount - 1);
-              this.markTileDirty(x, y, targetZ);
-            }
-          } else {
-            const shape = this.grid.shape[idx];
-            const mat = this.grid.materialId[idx];
-            let nextDesig: number = DesignationType.NONE;
-
-            if (subTool === 'channel') {
-              if (
-                (shape === TileShape.FLOOR || shape === TileShape.WALL) &&
-                mat !== MaterialId.BEDROCK
-              ) {
-                nextDesig = DesignationType.CHANNEL;
-              }
-            } else if (subTool === 'ramp') {
-              if (shape === TileShape.WALL && mat !== MaterialId.BEDROCK) {
-                nextDesig = DesignationType.RAMP;
-              }
-            } else if (subTool === 'stair') {
-              if (
-                (shape === TileShape.WALL || shape === TileShape.FLOOR) &&
-                mat !== MaterialId.BEDROCK
-              ) {
-                nextDesig = DesignationType.STAIR_UP_DOWN;
-              }
-            } else if (subTool === 'chop') {
-              if (shape === TileShape.TREE_TRUNK) {
-                nextDesig = DesignationType.CHOP;
-              }
-            } else if (subTool === 'gather') {
-              if (
-                mat === MaterialId.CRIMSONBERRY_SHRUB ||
-                this.grid.overlay[idx] === SpriteId.SHRUB_BERRY
-              ) {
-                nextDesig = DesignationType.GATHER;
-              }
-            } else if (subTool === 'smooth') {
-              if (
-                (shape === TileShape.WALL || shape === TileShape.FLOOR) &&
-                mat !== MaterialId.BEDROCK
-              ) {
-                nextDesig = DesignationType.SMOOTH;
-              }
-            } else {
-              // Default 'mine'
-              if (
-                (shape === TileShape.WALL && mat !== MaterialId.BEDROCK) ||
-                shape === TileShape.TREE_TRUNK
-              ) {
-                nextDesig = DesignationType.MINE;
-              }
-            }
-
-            if (nextDesig !== DesignationType.NONE) {
-              if (this.grid.designation[idx] === DesignationType.NONE) {
-                this.designatedDigCount += 1;
-              }
-              this.grid.designation[idx] = nextDesig;
-              this.grid.overlay[idx] = SpriteId.DESIGNATION_DIG;
-              this.markTileDirty(x, y, targetZ);
-              marked += 1;
+              markDirty(x, y, targetZ);
             }
           }
-        } else if (tool === 'stockpile' && this.isWalkable(x, y, targetZ)) {
-          this.grid.overlay[idx] =
-            subTool === 'wood'
-              ? SpriteId.STOCKPILE_WOOD
-              : subTool === 'food'
-                ? SpriteId.STOCKPILE_FOOD
-                : SpriteId.STOCKPILE_STONE;
-          this.markTileDirty(x, y, targetZ);
-          marked += 1;
-        } else if (tool === 'build' && this.isWalkable(x, y, targetZ)) {
-          this.grid.shape[idx] = TileShape.CONSTRUCTED_FLOOR;
-          this.grid.materialId[idx] = MaterialId.DRESSED_STONE;
-          this.grid.flags[idx] |= TileFlag.CONSTRUCTED;
-          this.markTileDirty(x, y, targetZ);
-          marked += 1;
-        } else if (tool === 'zone' && this.isWalkable(x, y, targetZ)) {
-          this.grid.overlay[idx] = SpriteId.CURSOR_SELECT;
-          this.markTileDirty(x, y, targetZ);
-          marked += 1;
+        }
+        marked = this.stockpileManager.deleteZonesInRect(rect, targetZ, markDirty);
+      } else {
+        const zone = this.stockpileManager.createOrReplaceZone(
+          this.grid,
+          { x0, y0, x1, y1 },
+          targetZ,
+          subTool,
+          markDirty
+        );
+        if (zone) {
+          const ov = overlayIdForStockpileMask(zone.categoriesMask);
+          for (const tIdx of zone.tiles) {
+            this.grid.overlay[tIdx] = ov;
+          }
+          this.selectedStockpileId = zone.id;
+          marked = zone.tiles.length;
         }
       }
+    } else {
+      const workerViews = this.entities.map((e) => this.asWorkerView(e));
+      for (let y = y0; y <= y1; y++) {
+        for (let x = x0; x <= x1; x++) {
+          const idx = this.grid.index(x, y, targetZ);
+          if (tool === 'dig') {
+            if (subTool === 'cancel') {
+              if (
+                this.jobManager.cancelDesignationAt(
+                  this.grid,
+                  x,
+                  y,
+                  targetZ,
+                  this.itemStore,
+                  this.stockpileManager,
+                  workerViews,
+                  this.tickCount,
+                  markDirty
+                )
+              ) {
+                this.prioritizedTiles.delete(idx);
+              }
+            } else if (subTool === 'forbid') {
+              this.grid.flags[idx] ^= TileFlag.FORBIDDEN;
+              const isForbid = (this.grid.flags[idx] & TileFlag.FORBIDDEN) !== 0;
+              this.itemStore.setForbiddenAt(x, y, targetZ, isForbid);
+              markDirty(x, y, targetZ);
+              marked += 1;
+            } else {
+              const desig = resolveDesignationType(subTool);
+              const job = this.jobManager.enqueueDesignation(
+                this.grid,
+                x,
+                y,
+                targetZ,
+                desig,
+                priority,
+                this.tickCount,
+                markDirty
+              );
+              if (job) {
+                marked += 1;
+                this.laborDirty = true;
+              }
+            }
+          } else if (tool === 'build' && this.isWalkable(x, y, targetZ)) {
+            this.grid.shape[idx] = TileShape.CONSTRUCTED_FLOOR;
+            this.grid.materialId[idx] = MaterialId.DRESSED_STONE;
+            this.grid.flags[idx] |= TileFlag.CONSTRUCTED;
+            this.regionGraph.onTileOpened(this.grid, x, y, targetZ);
+            markDirty(x, y, targetZ);
+            marked += 1;
+          } else if (tool === 'zone' && this.isWalkable(x, y, targetZ)) {
+            this.grid.overlay[idx] = SpriteId.CURSOR_SELECT;
+            markDirty(x, y, targetZ);
+            marked += 1;
+          }
+        }
+      }
+      for (let i = 0; i < this.entities.length; i++) {
+        this.syncFromWorkerView(this.entities[i], workerViews[i]);
+      }
     }
+
+    this.designatedDigCount = this.jobManager
+      .getJobs()
+      .filter((j) => j.kind === 'designation').length;
 
     if (marked > 0) {
       this.alerts = [
@@ -1221,6 +1435,10 @@ export class SimEngine {
 
     this.inspectedEntityId = null;
     this.inspectedTile = { x: tx, y: ty, z: tz };
+    const zone = this.stockpileManager.getZoneAt(tx, ty, tz);
+    if (zone) {
+      this.selectedStockpileId = zone.id;
+    }
   }
 
   private applyContextAction(
@@ -1241,10 +1459,25 @@ export class SimEngine {
       this.inspectAt(tx, ty, tz);
     } else if (actionId === 'forbid_toggle') {
       this.grid.flags[idx] ^= TileFlag.FORBIDDEN;
+      this.itemStore.setForbiddenAt(
+        tx,
+        ty,
+        tz,
+        (this.grid.flags[idx] & TileFlag.FORBIDDEN) !== 0
+      );
       this.markTileDirty(tx, ty, tz);
     } else if (actionId === 'prioritize_job') {
       if (this.grid.designation[idx] !== DesignationType.NONE) {
         this.prioritizedTiles.add(idx);
+        this.jobManager.setTilePriority(tx, ty, tz, 1);
+        const desig = this.grid.designation[idx];
+        this.grid.overlay[idx] = packOverlay(
+          OVERLAY_DESIGNATION_BASE + desig,
+          false,
+          false,
+          1
+        );
+        this.markTileDirty(tx, ty, tz);
         this.alerts = [
           {
             id: `prio-${this.tickCount}-${idx}`,
@@ -1264,6 +1497,8 @@ export class SimEngine {
         this.grid.materialId[idx] = MaterialId.TIMBER_PLANK;
         this.grid.overlay[idx] = 0;
         this.grid.flags[idx] &= ~TileFlag.CONSTRUCTED;
+        this.regionGraph.onTileOpened(this.grid, tx, ty, tz);
+        this.itemStore.spawnDismantledCartLogs(tx, ty, tz);
         this.markTileDirty(tx, ty, tz);
         this.alerts = [
           {
@@ -1300,6 +1535,11 @@ export class SimEngine {
     if (this.inspectedEntityId !== null) {
       const e = this.entities.find((item) => item.id === this.inspectedEntityId);
       if (e) {
+        const laborRec = this.laborManager.getRecord(e.id);
+        const carried =
+          e.carriedItemId !== undefined
+            ? this.itemStore.getItem(e.carriedItemId)?.label ?? null
+            : null;
         return {
           kind: 'entity',
           id: e.id,
@@ -1314,6 +1554,9 @@ export class SimEngine {
           hungerPct: Math.max(0, Math.round(100 - (e.hunger / 10000) * 100)),
           restPct: Math.max(0, Math.round(100 - (e.rest / 20000) * 100)),
           moodLabel: 'Steady',
+          equippedTool: laborRec?.equippedTool ?? null,
+          carriedItem: carried,
+          assignedLabors: this.laborManager.getAssignedLaborNames(e.id),
         };
       }
     }
@@ -1331,6 +1574,7 @@ export class SimEngine {
       if (flags & TileFlag.OUTSIDE) flagNames.push('Outside');
       if (flags & TileFlag.LIGHT_ABOVE_GROUND) flagNames.push('Lit');
       if (flags & TileFlag.SMOOTHED) flagNames.push('Smoothed');
+      if (flags & TileFlag.ENGRAVED) flagNames.push('Engraved');
       if (flags & TileFlag.CONSTRUCTED) flagNames.push('Constructed');
       if (flags & TileFlag.FORBIDDEN) flagNames.push('Forbidden');
 
@@ -1339,11 +1583,22 @@ export class SimEngine {
         [DesignationType.MINE]: 'Mine Queued',
         [DesignationType.CHANNEL]: 'Channel Queued',
         [DesignationType.RAMP]: 'Ramp Queued',
+        [DesignationType.STAIR_UP]: 'Stairs Up Queued',
+        [DesignationType.STAIR_DOWN]: 'Stairs Down Queued',
         [DesignationType.STAIR_UP_DOWN]: 'Stair Queued',
+        [DesignationType.REMOVE_STAIR_RAMP]: 'Remove Stair/Ramp Queued',
         [DesignationType.CHOP]: 'Chop Queued',
         [DesignationType.GATHER]: 'Gather Queued',
         [DesignationType.SMOOTH]: 'Smooth Queued',
+        [DesignationType.ENGRAVE]: 'Engrave Queued',
+        [DesignationType.CARVE_SLIT]: 'Carve Slit Queued',
+        [DesignationType.REMOVE_CONSTRUCTION]: 'Remove Construction Queued',
+        [DesignationType.FORBID]: 'Forbid',
+        [DesignationType.DUMP]: 'Dump Queued',
+        [DesignationType.MELT]: 'Melt Queued',
       };
+
+      const zone = this.stockpileManager.getZoneAt(x, y, z);
 
       return {
         kind: 'tile',
@@ -1354,7 +1609,11 @@ export class SimEngine {
         materialName: MATERIAL_NAMES[mat] ?? `Material ${mat}`,
         flagsLabel: flagNames.length > 0 ? flagNames.join(' · ') : 'Subterranean',
         designationLabel: desigLabels[desig] ?? 'None',
-        overlayLabel: overlay > 0 ? `Overlay #${overlay}` : 'None',
+        overlayLabel: overlay > 0 ? `Overlay #${unpackOverlayBase(overlay)}` : 'None',
+        items: this.itemStore.toSummariesAt(x, y, z),
+        stockpileId: zone?.id ?? null,
+        miasmaLevel: this.stockpileManager.getMiasmaLevel(x, y, z),
+        regionId: this.grid.regionId[idx],
       };
     }
 
@@ -1369,6 +1628,15 @@ export class SimEngine {
     const dayOfMonth = (dayOfYear % DAYS_PER_MONTH) + 1;
     const season = SEASON_NAMES[Math.floor(monthIdx / 3)];
     return `Yr ${year} · ${MONTH_NAMES[monthIdx]} ${dayOfMonth} · ${season.slice(0, 3)}`;
+  }
+
+  private packTileOverlay(x: number, y: number, z: number, idx: number): number {
+    const raw = this.grid.overlay[idx];
+    const base = unpackOverlayBase(raw);
+    const priority = unpackOverlayPriority(raw);
+    const hasItem = this.itemStore.hasItemAt(x, y, z);
+    const hasMiasma = this.stockpileManager.getMiasmaLevel(x, y, z) > 0;
+    return packOverlay(base, hasItem, hasMiasma, priority);
   }
 
   flushFrameDelta(includeSnapshot: boolean): Extract<WorkerOutMessage, { type: 'FRAME_DELTA' }> {
@@ -1387,13 +1655,15 @@ export class SimEngine {
           for (let ly = 0; ly < CHUNK_SIZE; ly++) {
             for (let lx = 0; lx < CHUNK_SIZE; lx++) {
               const localIdx = ly * CHUNK_SIZE + lx;
-              const idx = this.grid.index(baseX + lx, baseY + ly, z);
+              const gx = baseX + lx;
+              const gy = baseY + ly;
+              const idx = this.grid.index(gx, gy, z);
               matView[localIdx] = packVisualTileCode(
                 this.grid.shape[idx],
                 this.grid.materialId[idx]
               );
               flagsView[localIdx] = this.grid.flags[idx];
-              overlayView[localIdx] = this.grid.overlay[idx];
+              overlayView[localIdx] = this.packTileOverlay(gx, gy, z, idx);
             }
           }
 
@@ -1426,7 +1696,9 @@ export class SimEngine {
       for (const localIdx of localIndices) {
         const lx = localIdx % CHUNK_SIZE;
         const ly = Math.floor(localIdx / CHUNK_SIZE);
-        const idx = this.grid.index(baseX + lx, baseY + ly, z);
+        const gx = baseX + lx;
+        const gy = baseY + ly;
+        const idx = this.grid.index(gx, gy, z);
         const off = i * SPARSE_CELL_BYTES;
         view.setUint16(off + 0, localIdx, true);
         view.setUint16(
@@ -1436,7 +1708,7 @@ export class SimEngine {
         );
         view.setUint8(off + 4, this.grid.flags[idx]);
         view.setUint8(off + 5, 0);
-        view.setUint16(off + 6, this.grid.overlay[idx], true);
+        view.setUint16(off + 6, this.packTileOverlay(gx, gy, z, idx), true);
         i += 1;
       }
 
@@ -1491,6 +1763,14 @@ export class SimEngine {
       metaUpserts,
     };
 
+    const stockpiles = includeSnapshot
+      ? this.stockpileManager.toSummaries(this.itemStore)
+      : undefined;
+    const selectedStockpile =
+      includeSnapshot && this.selectedStockpileId !== null
+        ? stockpiles?.find((z) => z.id === this.selectedStockpileId) ?? null
+        : null;
+
     const snapshot: UiSnapshot | undefined = includeSnapshot
       ? {
           tick: this.tickCount,
@@ -1514,6 +1794,12 @@ export class SimEngine {
             lastTickMs: this.lastTickMs,
             avgTickMs: this.avgTickMs,
           },
+          autoLaborEnabled: this.laborManager.isAutoLaborEnabled(),
+          settlers: this.laborManager.toSnapshotStates(),
+          stockpiles,
+          activeJobsCount: this.jobManager.getActiveJobsCount(),
+          miasmaTileCount: this.stockpileManager.getMiasmaTileCount(),
+          selectedStockpile,
         }
       : undefined;
 

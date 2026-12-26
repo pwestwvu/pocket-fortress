@@ -1,5 +1,12 @@
 import { Container, Graphics } from 'pixi.js';
-import { DB32, MaterialId, TILE_PX, TileShape } from '../shared/constants';
+import {
+  DB32,
+  MaterialId,
+  SHRUB_MATERIALS,
+  TILE_PX,
+  TileFlag,
+  TileShape,
+} from '../shared/constants';
 import type { TileRect, ToolMode } from '../shared/types';
 import type { ChunkCache } from './ChunkCache';
 
@@ -15,20 +22,33 @@ export function isMarqueeTileValid(
   if (!tile) return false;
 
   if (tool === 'dig') {
-    if (subTool === 'cancel') return true;
+    if (subTool === 'cancel' || subTool === 'forbid') return true;
     if (subTool === 'chop') {
       return tile.shape === TileShape.TREE_TRUNK || tile.shape === TileShape.TREE_CANOPY;
     }
     if (subTool === 'gather') {
-      return tile.materialId === MaterialId.CRIMSONBERRY_SHRUB;
+      return (SHRUB_MATERIALS as readonly number[]).includes(tile.materialId);
     }
     if (subTool === 'smooth') {
       return tile.shape === TileShape.WALL || tile.shape === TileShape.FLOOR;
+    }
+    if (subTool === 'engrave') {
+      return (
+        (tile.shape === TileShape.WALL || tile.shape === TileShape.FLOOR) &&
+        (tile.flags & TileFlag.SMOOTHED) !== 0
+      );
+    }
+    if (subTool === 'carve_slit') {
+      return tile.shape === TileShape.WALL;
     }
     if (tile.materialId === MaterialId.BEDROCK || tile.shape === TileShape.OPEN_SPACE) {
       return false;
     }
     if (tile.shape === TileShape.RIVER_DEEP) return false;
+    return true;
+  }
+
+  if (tool === 'stockpile' && subTool === 'delete') {
     return true;
   }
 

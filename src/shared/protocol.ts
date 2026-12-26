@@ -1,11 +1,15 @@
 import {
   type BiomeIdValue,
+  type LaborIdValue,
   ENTITY_RECORD_BYTES,
   WORLD_CELL_BYTES,
 } from './constants';
 import type {
+  DesignationPriority,
   EmbarkCrewPayload,
   EntityMetaEntry,
+  LaborLock,
+  LaborPresetId,
   SimSpeed,
   TileRect,
   UiSnapshot,
@@ -26,7 +30,7 @@ export type SimCommand =
       rect: TileRect;
       z: number;
       subTool?: string;
-      priority?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+      priority?: DesignationPriority;
     }
   | { type: 'PLACE_BUILDING'; kind: string; x: number; y: number; z: number; materialFilter?: number }
   | { type: 'QUEUE_WORKSHOP_ORDER'; workshopId: number; recipeId: string; repeat?: boolean; suspend?: boolean; standingRule?: unknown }
@@ -35,12 +39,17 @@ export type SimCommand =
       zoneId: number;
       preset?: string;
       categoriesMask: number;
+      minQuality?: number;
       maxCasks?: number;
       maxCrates?: number;
+      allowAnywhere?: boolean;
       giveWorkshopIds?: number[];
       takeFromIds?: number[];
     }
-  | { type: 'SET_LABOR_LOCK'; unitId: number; laborId: string; lock: 'auto' | 'on' | 'off' }
+  | { type: 'DELETE_STOCKPILE'; zoneId: number }
+  | { type: 'SET_LABOR_LOCK'; unitId: number; laborId: string | LaborIdValue; lock: LaborLock }
+  | { type: 'SET_AUTO_LABOR'; enabled: boolean }
+  | { type: 'APPLY_LABOR_PRESET'; unitId: number; preset: LaborPresetId }
   | {
       type: 'MILITARY_COMMAND';
       action: 'create_squad' | 'set_uniform' | 'set_schedule' | 'station' | 'patrol' | 'attack' | 'toggle_alert';

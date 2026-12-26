@@ -31,6 +31,9 @@ export interface SerializedEntity {
   targetZ: number;
   workProgress: number;
   pauseTicks: number;
+  activeJobId?: number;
+  carriedItemId?: number;
+  skills?: Record<number, number>;
 }
 
 export interface SimSaveMetadata {
@@ -52,6 +55,10 @@ export interface SimSaveMetadata {
   worldName?: string;
   settlementName?: string;
   supplies?: SupplyItem[];
+  items?: { nextId: number; items: unknown[] };
+  stockpiles?: { nextZoneId: number; zones: unknown[]; miasma: Array<[number, number]> };
+  jobs?: { nextJobId: number; jobs: unknown[] };
+  labors?: { autoLaborEnabled: boolean; records: unknown[] };
 }
 
 export interface DecodedSimSave {

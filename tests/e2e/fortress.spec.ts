@@ -75,7 +75,83 @@ test.describe('Pocket Fortress M0.2 Mobile WebKit Shell', () => {
     await page.getByTestId('docs-close').click();
     await expect(page.getByTestId('docs-drawer')).not.toHaveClass(/open/);
 
-    // 8. PWA manifest, apple-touch-icon, Service Worker & offline reload
+    // 8. M3: Dig sub-tools + dig-priority-btn + Channel confirm
+    await page.getByTestId('mode-dig').click();
+    await expect(page.getByTestId('subtool-flyout')).toHaveClass(/open/);
+    const prioBtn = page.getByTestId('dig-priority-btn');
+    await expect(prioBtn).toBeVisible();
+    await expect(prioBtn).toHaveText('P4');
+    const prioBox = await prioBtn.boundingBox();
+    expect(prioBox).not.toBeNull();
+    expect(prioBox!.width).toBeGreaterThanOrEqual(44);
+    expect(prioBox!.height).toBeGreaterThanOrEqual(44);
+    await prioBtn.click();
+    await expect(prioBtn).toHaveText('P5');
+
+    await expect(page.getByTestId('subtool-channel')).toBeVisible();
+    await expect(page.getByTestId('subtool-ramp')).toBeVisible();
+    await expect(page.getByTestId('subtool-chop')).toBeVisible();
+    await page.getByTestId('subtool-channel').click();
+    await page.mouse.move(cx - 24, cy - 24);
+    await page.mouse.down();
+    await page.mouse.move(cx + 24, cy + 24, { steps: 4 });
+    await page.mouse.up();
+    await expect(confirmBar).toHaveClass(/open/);
+    await page.getByTestId('confirm-apply').click();
+    await expect(confirmBar).not.toHaveClass(/open/);
+
+    // 9. M3: Stockpile sub-tools + placement
+    await page.getByTestId('mode-stockpile').click();
+    await expect(page.getByTestId('subtool-food')).toBeVisible();
+    await expect(page.getByTestId('subtool-custom')).toBeVisible();
+    await expect(page.getByTestId('subtool-delete')).toBeVisible();
+    await page.getByTestId('subtool-food').click();
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(cx + 32, cy + 32, { steps: 4 });
+    await page.mouse.up();
+    await expect(confirmBar).toHaveClass(/open/);
+    await page.getByTestId('confirm-apply').click();
+    await expect(confirmBar).not.toHaveClass(/open/);
+
+    // 10. M3: Orders -> Labors Modal -> Auto toggle & cell cycle (• -> ✓ -> ✕)
+    await page.getByTestId('mode-orders').click();
+    await page.getByTestId('subtool-labors').click();
+    const laborModal = page.getByTestId('labor-modal');
+    await expect(laborModal).toHaveClass(/open/);
+
+    for (const testId of ['auto-labor-toggle', 'labor-close-btn']) {
+      const box = await page.getByTestId(testId).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const laborCells = page.locator('[data-testid^="labor-cell-"]');
+    const cellCount = await laborCells.count();
+    if (cellCount > 0) {
+      const firstCell = laborCells.first();
+      const cellBox = await firstCell.boundingBox();
+      expect(cellBox).not.toBeNull();
+      expect(cellBox!.width).toBeGreaterThanOrEqual(44);
+      expect(cellBox!.height).toBeGreaterThanOrEqual(44);
+
+      const glyph = firstCell.locator('.labor-cell-glyph');
+      const initial = (await glyph.textContent())?.trim();
+      await firstCell.click();
+      const after1 = (await glyph.textContent())?.trim();
+      await firstCell.click();
+      const after2 = (await glyph.textContent())?.trim();
+      await firstCell.click();
+      const after3 = (await glyph.textContent())?.trim();
+      expect(new Set([initial, after1, after2])).toEqual(new Set(['•', '✓', '✕']));
+      expect(after3).toBe(initial);
+    }
+
+    await page.getByTestId('labor-close-btn').click();
+    await expect(laborModal).not.toHaveClass(/open/);
+
+    // 11. PWA manifest, apple-touch-icon, Service Worker & offline reload
     const iconResp = await page.request.get('icons/apple-touch-icon-180-v1.png');
     expect(iconResp.status()).toBe(200);
 

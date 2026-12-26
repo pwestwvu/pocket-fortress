@@ -1,7 +1,12 @@
 import type {
   BiomeIdValue,
+  ContainerKindValue,
   FactionIdValue,
+  ItemKindValue,
+  ItemQualityValue,
+  LaborIdValue,
   SkillIdValue,
+  StockpileCategoryValue,
 } from './constants';
 
 export type ToolMode =
@@ -15,11 +20,80 @@ export type ToolMode =
 
 export type SimSpeed = 0 | 1 | 2 | 4;
 
+export type DesignationPriority = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+export type LaborLock = 'auto' | 'on' | 'off';
+
+export type LaborPresetId =
+  | 'miner'
+  | 'farmer'
+  | 'builder'
+  | 'crafter'
+  | 'soldier_off'
+  | 'all_auto';
+
 export interface TileRect {
   x0: number;
   y0: number;
   x1: number;
   y1: number;
+}
+
+export interface ItemSummary {
+  id: number;
+  kind: ItemKindValue;
+  category: StockpileCategoryValue;
+  label: string;
+  stackCount: number;
+  quality: ItemQualityValue;
+  forbidden: boolean;
+  containerKind?: ContainerKindValue;
+}
+
+export interface StockpileZoneSummary {
+  id: number;
+  name: string;
+  rect: TileRect;
+  z: number;
+  categoriesMask: number;
+  minQuality: ItemQualityValue;
+  maxCasks: number;
+  maxCrates: number;
+  allowAnywhere: boolean;
+  giveWorkshopIds: number[];
+  takeFromIds: number[];
+  tileCount: number;
+  usedTiles: number;
+  itemCount: number;
+}
+
+export interface SettlerLaborState {
+  unitId: number;
+  name: string;
+  role: string;
+  equippedTool?: 'pick' | 'broadaxe' | 'crossbow' | null;
+  locks: Record<LaborIdValue, LaborLock>;
+  effective: Record<LaborIdValue, boolean>;
+  skills: Partial<Record<SkillIdValue, number>>;
+}
+
+export interface JobSummary {
+  id: number;
+  type: string;
+  label: string;
+  stage:
+    | 'queued'
+    | 'prefilter'
+    | 'reserved'
+    | 'fetching'
+    | 'working'
+    | 'completed'
+    | 'aborted';
+  priority: DesignationPriority;
+  x: number;
+  y: number;
+  z: number;
+  assignedUnitId?: number;
 }
 
 export interface InspectedTileInfo {
@@ -32,6 +106,10 @@ export interface InspectedTileInfo {
   flagsLabel: string;
   designationLabel: string;
   overlayLabel: string;
+  items?: ItemSummary[];
+  stockpileId?: number | null;
+  miasmaLevel?: number;
+  regionId?: number;
 }
 
 export interface InspectedEntityInfo {
@@ -48,6 +126,9 @@ export interface InspectedEntityInfo {
   hungerPct: number;
   restPct: number;
   moodLabel: string;
+  equippedTool?: string | null;
+  carriedItem?: string | null;
+  assignedLabors?: string[];
 }
 
 export type InspectedTarget = InspectedTileInfo | InspectedEntityInfo;
@@ -86,6 +167,12 @@ export interface UiSnapshot {
   alerts: UiAlert[];
   inspected: InspectedTarget | null;
   perf: UiPerf;
+  autoLaborEnabled?: boolean;
+  settlers?: SettlerLaborState[];
+  stockpiles?: StockpileZoneSummary[];
+  activeJobsCount?: number;
+  miasmaTileCount?: number;
+  selectedStockpile?: StockpileZoneSummary | null;
 }
 
 export interface WorldCell {

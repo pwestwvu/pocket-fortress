@@ -81,6 +81,15 @@ export const DesignationType = {
   CHOP: 5,
   GATHER: 6,
   SMOOTH: 7,
+  STAIR_UP: 8,
+  STAIR_DOWN: 9,
+  REMOVE_STAIR_RAMP: 10,
+  ENGRAVE: 11,
+  CARVE_SLIT: 12,
+  REMOVE_CONSTRUCTION: 13,
+  FORBID: 14,
+  DUMP: 15,
+  MELT: 16,
 } as const;
 export type DesignationTypeValue =
   (typeof DesignationType)[keyof typeof DesignationType];
@@ -91,6 +100,153 @@ export const TrafficCost = {
   LOW: 2,
   RESTRICTED: 3,
 } as const;
+export type TrafficCostValue = (typeof TrafficCost)[keyof typeof TrafficCost];
+
+export const TRAFFIC_WEIGHTS: Record<TrafficCostValue, number> = {
+  [TrafficCost.HIGH]: 1,
+  [TrafficCost.NORMAL]: 2,
+  [TrafficCost.LOW]: 5,
+  [TrafficCost.RESTRICTED]: 25,
+};
+
+export const StockpileCategory = {
+  FOOD: 0,
+  WOOD: 1,
+  STONE: 2,
+  BARS_BLOCKS: 3,
+  GEMS: 4,
+  FINISHED_GOODS: 5,
+  FURNITURE: 6,
+  WEAPONS: 7,
+  ARMOR: 8,
+  AMMO: 9,
+  LEATHER: 10,
+  CLOTH_THREAD: 11,
+  REFUSE_CORPSES: 12,
+} as const;
+export type StockpileCategoryValue =
+  (typeof StockpileCategory)[keyof typeof StockpileCategory];
+
+export const STOCKPILE_CATEGORY_NAMES: Record<StockpileCategoryValue, string> = {
+  [StockpileCategory.FOOD]: 'Food',
+  [StockpileCategory.WOOD]: 'Wood',
+  [StockpileCategory.STONE]: 'Stone',
+  [StockpileCategory.BARS_BLOCKS]: 'Bars & Blocks',
+  [StockpileCategory.GEMS]: 'Gems',
+  [StockpileCategory.FINISHED_GOODS]: 'Finished Goods',
+  [StockpileCategory.FURNITURE]: 'Furniture',
+  [StockpileCategory.WEAPONS]: 'Weapons',
+  [StockpileCategory.ARMOR]: 'Armor',
+  [StockpileCategory.AMMO]: 'Ammo',
+  [StockpileCategory.LEATHER]: 'Leather',
+  [StockpileCategory.CLOTH_THREAD]: 'Cloth & Thread',
+  [StockpileCategory.REFUSE_CORPSES]: 'Refuse & Corpses',
+};
+
+export const STOCKPILE_ALL_MASK = (1 << 13) - 1;
+
+export const ContainerKind = {
+  CASK: 0,
+  VAT: 1,
+  CRATE: 2,
+  SACK: 3,
+  HANDCART: 4,
+} as const;
+export type ContainerKindValue = (typeof ContainerKind)[keyof typeof ContainerKind];
+
+export const CONTAINER_KIND_NAMES: Record<ContainerKindValue, string> = {
+  [ContainerKind.CASK]: 'Storage Cask',
+  [ContainerKind.VAT]: 'Stone Vat',
+  [ContainerKind.CRATE]: 'Goods Crate',
+  [ContainerKind.SACK]: 'Woven Sack',
+  [ContainerKind.HANDCART]: 'Handcart',
+};
+
+export const ItemKind = {
+  BOULDER: 0,
+  LOG: 1,
+  ORE: 2,
+  FUEL: 3,
+  GEM: 4,
+  FOOD: 5,
+  DRINK: 6,
+  SEED: 7,
+  CLOTH: 8,
+  THREAD: 9,
+  LEATHER: 10,
+  TOOL: 11,
+  WEAPON: 12,
+  ARMOR: 13,
+  AMMO: 14,
+  MEDICAL: 15,
+  FURNITURE: 16,
+  CONTAINER: 17,
+  REFUSE: 18,
+  CORPSE: 19,
+} as const;
+export type ItemKindValue = (typeof ItemKind)[keyof typeof ItemKind];
+
+export const ItemQuality = {
+  PLAIN: 0,
+  NEAT: 1,
+  FINE: 2,
+  SUPERIOR: 3,
+  EXQUISITE: 4,
+  MASTERCRAFT: 5,
+  RELIC: 6,
+} as const;
+export type ItemQualityValue = (typeof ItemQuality)[keyof typeof ItemQuality];
+
+export const ITEM_QUALITY_NAMES: Record<ItemQualityValue, string> = {
+  [ItemQuality.PLAIN]: 'Plain',
+  [ItemQuality.NEAT]: 'Neat',
+  [ItemQuality.FINE]: 'Fine',
+  [ItemQuality.SUPERIOR]: 'Superior',
+  [ItemQuality.EXQUISITE]: 'Exquisite',
+  [ItemQuality.MASTERCRAFT]: 'Mastercraft',
+  [ItemQuality.RELIC]: 'Legendary Relic',
+};
+
+export const LaborId = {
+  MINING: 0,
+  WOODCUTTING: 1,
+  HUNTING: 2,
+  HERBALISM: 3,
+  HAUL_HEAVY: 4,
+  HAUL_GOODS: 5,
+  BURIAL_REFUSE: 6,
+  CONSTRUCTION: 7,
+  CARPENTRY: 8,
+  MASONRY: 9,
+  CRAFTING: 10,
+  SMITHING: 11,
+  FARMING: 12,
+  BREWING: 13,
+  COOKING: 14,
+  BUTCHERY_TANNING: 15,
+  MEDICINE: 16,
+  STONE_DETAILING: 17,
+} as const;
+export type LaborIdValue = (typeof LaborId)[keyof typeof LaborId];
+
+export type LaborGroup =
+  | 'Extraction'
+  | 'Logistics'
+  | 'Crafts & Build'
+  | 'Sustenance'
+  | 'Support';
+
+export type ExclusiveToolKind = 'pick' | 'broadaxe' | 'crossbow';
+
+export interface LaborMeta {
+  id: LaborIdValue;
+  key: string;
+  label: string;
+  shortLabel: string;
+  group: LaborGroup;
+  skillId: SkillIdValue | null;
+  exclusiveTool?: ExclusiveToolKind;
+}
 
 export const WorldCellFlag = {
   SHALLOW_METALS: 1 << 0,
@@ -563,4 +719,185 @@ export function unpackVisualShape(code: number): number {
 
 export function unpackVisualMaterial(code: number): number {
   return code & 0x0fff;
+}
+
+export const LABOR_META: readonly LaborMeta[] = [
+  {
+    id: LaborId.MINING,
+    key: 'mining',
+    label: 'Mining',
+    shortLabel: 'Mine',
+    group: 'Extraction',
+    skillId: SkillId.MINING,
+    exclusiveTool: 'pick',
+  },
+  {
+    id: LaborId.WOODCUTTING,
+    key: 'woodcutting',
+    label: 'Woodcutting',
+    shortLabel: 'Chop',
+    group: 'Extraction',
+    skillId: SkillId.WOODCUTTING,
+    exclusiveTool: 'broadaxe',
+  },
+  {
+    id: LaborId.HUNTING,
+    key: 'hunting',
+    label: 'Hunting',
+    shortLabel: 'Hunt',
+    group: 'Extraction',
+    skillId: SkillId.CROSSBOW_COMBAT,
+    exclusiveTool: 'crossbow',
+  },
+  {
+    id: LaborId.HERBALISM,
+    key: 'herbalism',
+    label: 'Herbalism',
+    shortLabel: 'Herb',
+    group: 'Extraction',
+    skillId: SkillId.HERBALISM,
+  },
+  {
+    id: LaborId.HAUL_HEAVY,
+    key: 'haul_heavy',
+    label: 'Hauling (Heavy/Stone/Wood)',
+    shortLabel: 'HaulH',
+    group: 'Logistics',
+    skillId: null,
+  },
+  {
+    id: LaborId.HAUL_GOODS,
+    key: 'haul_goods',
+    label: 'Hauling (Food/Goods)',
+    shortLabel: 'HaulG',
+    group: 'Logistics',
+    skillId: null,
+  },
+  {
+    id: LaborId.BURIAL_REFUSE,
+    key: 'burial_refuse',
+    label: 'Burial & Refuse',
+    shortLabel: 'Refuse',
+    group: 'Logistics',
+    skillId: null,
+  },
+  {
+    id: LaborId.CONSTRUCTION,
+    key: 'construction',
+    label: 'Construction',
+    shortLabel: 'Build',
+    group: 'Crafts & Build',
+    skillId: SkillId.CONSTRUCTION,
+  },
+  {
+    id: LaborId.CARPENTRY,
+    key: 'carpentry',
+    label: 'Carpentry',
+    shortLabel: 'Wood',
+    group: 'Crafts & Build',
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: LaborId.MASONRY,
+    key: 'masonry',
+    label: 'Masonry',
+    shortLabel: 'Stone',
+    group: 'Crafts & Build',
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: LaborId.CRAFTING,
+    key: 'crafting',
+    label: 'Crafting & Tailoring',
+    shortLabel: 'Craft',
+    group: 'Crafts & Build',
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: LaborId.SMITHING,
+    key: 'smithing',
+    label: 'Smithing & Smelting',
+    shortLabel: 'Smith',
+    group: 'Crafts & Build',
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: LaborId.FARMING,
+    key: 'farming',
+    label: 'Farming',
+    shortLabel: 'Farm',
+    group: 'Sustenance',
+    skillId: SkillId.FARMING,
+  },
+  {
+    id: LaborId.BREWING,
+    key: 'brewing',
+    label: 'Brewing',
+    shortLabel: 'Brew',
+    group: 'Sustenance',
+    skillId: SkillId.BREWING,
+  },
+  {
+    id: LaborId.COOKING,
+    key: 'cooking',
+    label: 'Cooking',
+    shortLabel: 'Cook',
+    group: 'Sustenance',
+    skillId: SkillId.COOKING,
+  },
+  {
+    id: LaborId.BUTCHERY_TANNING,
+    key: 'butchery_tanning',
+    label: 'Butchering & Tanning',
+    shortLabel: 'Butch',
+    group: 'Sustenance',
+    skillId: SkillId.BUTCHERING,
+  },
+  {
+    id: LaborId.MEDICINE,
+    key: 'medicine',
+    label: 'Medical Care & Rescue',
+    shortLabel: 'Med',
+    group: 'Support',
+    skillId: SkillId.MEDICINE,
+  },
+  {
+    id: LaborId.STONE_DETAILING,
+    key: 'stone_detailing',
+    label: 'Stone Detailing',
+    shortLabel: 'Detail',
+    group: 'Support',
+    skillId: SkillId.STONECUTTING,
+  },
+] as const;
+
+export const OverlayFlag = {
+  ITEM: 1 << 9,
+  MIASMA: 1 << 10,
+} as const;
+
+/** Reserved overlay base IDs: 100..116 (designation sub-types), 120..132 (stockpile categories). */
+export const OVERLAY_DESIGNATION_BASE = 100;
+export const OVERLAY_STOCKPILE_BASE = 120;
+
+export function packOverlay(
+  baseId: number,
+  hasItem = false,
+  hasMiasma = false,
+  priority = 0
+): number {
+  return (
+    (baseId & 0x01ff) |
+    (hasItem ? OverlayFlag.ITEM : 0) |
+    (hasMiasma ? OverlayFlag.MIASMA : 0) |
+    ((priority & 0x07) << 11)
+  );
+}
+
+export function unpackOverlayBase(v: number): number {
+  return v & 0x01ff;
+}
+
+export function unpackOverlayPriority(v: number): number {
+  return (v >>> 11) & 0x07;
 }

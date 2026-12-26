@@ -5,6 +5,17 @@ All notable design, asset, engine, and gameplay updates for **Pocket Fortress** 
 
 ---
 
+## [M3] — Designations, Pathing, Hauling & Labors (`F16–F21`) (Complete)
+
+### Added
+- **Tile Geometry, Light Permanence & Structural Collapse (`src/sim/world/geometry.ts`, `src/sim/engine.ts`)**: Implemented `13` tile shapes, raycast `OUTSIDE` / `LIGHT_ABOVE_GROUND` / `REVEALED` permanence, ramp/stair traversal rules, falling impact (`>= 2 z`), and connectivity-based ceiling/island collapse.
+- **Designations & Incremental 3D A* Pathing (`src/sim/path/`, `src/sim/engine.ts`, `src/ui/SubToolFlyout.ts`)**: Added priority `1–7` designations (`Mine`, `Channel`, `Ramp`, `Stair`, `Chop`, `Gather`, `Smooth`, `Engrave`, `Forbid`, `Claim`, `Cancel`) with soil/stone/gem drops, incremental `regionId` connected-component flood fill for `O(1)` unreachable rejection, and traffic-weighted 3D A* pathfinding (`3×3` wagon clearance check).
+- **7-Stage Job Lifecycle, Stockpiles & Hauling (`src/sim/jobs/`, `src/sim/items/`, `src/sim/stockpiles/`, `src/ui/StockpileModal.ts`)**: Implemented `Queued -> Reserved -> Fetch -> Work -> Complete/Abort` job execution with atomic input/tile/slot lock release, `13`-category stockpiles with custom category/quality filters, `Cask/Vat/Crate/Sack/Handcart` container consolidation, workshop `Give/Take` links, and indoor refuse miasma.
+- **Auto-Labor & Settler × Labor Grid (`src/sim/labors/`, `src/ui/LaborModal.ts`, `src/ui/InspectSheet.ts`)**: Added demand-driven tool-exclusive auto-assignment alongside an interactive touch Settler × Labor matrix (`Auto (•) -> Lock On (✓) -> Lock Off (✕)`) with row presets, accessible from the `Orders` / `InspectSheet` controls.
+- **Unit & E2E Verification (`tests/unit/m3-*.test.ts`, `tests/e2e/suite/tier*-m3-*.spec.ts`)**: Added deterministic Vitest unit tests (`38/38` total) and Playwright WebKit iPhone 13 portrait & landscape E2E tests (`236/236` total) covering designations, pathing, stockpiles, hauling, and the Settler × Labor grid.
+
+---
+
 ## [M2] — World Generation, Civilizations, Embark Site Picker & Starting Crew (In Progress)
 
 ### Added

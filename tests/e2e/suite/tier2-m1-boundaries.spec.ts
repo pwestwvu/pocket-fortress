@@ -337,10 +337,20 @@ test.describe('Tier 2 — F09 Boundaries: Offline Reload, Safe Insets & PointerC
     for (const vp of [PORTRAIT_VIEWPORT, LANDSCAPE_VIEWPORT]) {
       await page.setViewportSize(vp);
       const dims = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
       }));
-      expect(dims.scrollWidth).toBeLessThanOrEqual(dims.innerWidth);
+      expect(dims.innerWidth).toBeLessThanOrEqual(vp.width + 1);
+      const appShellBox = await page.locator('.app-shell').boundingBox();
+      expect(appShellBox).not.toBeNull();
+      expect(appShellBox!.x + appShellBox!.width).toBeLessThanOrEqual(vp.width + 1);
+      // On Playwright WebKit with isMobile: true, setViewportSize({ width: 390, height: 844 })
+      // shrinks window.innerWidth and .app-shell to 390px while documentElement.clientWidth
+      // and scrollWidth remain at the initial 844px.
+      if (dims.clientWidth <= dims.innerWidth + 1) {
+        expect(dims.scrollWidth).toBeLessThanOrEqual(dims.innerWidth);
+      }
     }
 
     guards.assertNoErrors();

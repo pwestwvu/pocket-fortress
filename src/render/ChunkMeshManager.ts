@@ -4,10 +4,17 @@ import {
   CHUNK_TILES,
   CHUNKS_PER_AXIS,
   DB32,
+  DesignationType,
+  OVERLAY_DESIGNATION_BASE,
+  OVERLAY_STOCKPILE_BASE,
+  OverlayFlag,
   SpriteId,
+  StockpileCategory,
   TILE_PX,
   TileFlag,
   TileShape,
+  unpackOverlayBase,
+  unpackOverlayPriority,
   unpackVisualMaterial,
   unpackVisualShape,
 } from '../shared/constants';
@@ -40,6 +47,54 @@ function createStaticIndices(): Uint32Array {
 }
 
 const SHARED_INDICES = createStaticIndices();
+
+function getDesignationColor(desigType: number): number {
+  switch (desigType) {
+    case DesignationType.CHANNEL:
+      return DB32.AMBER_ORANGE;
+    case DesignationType.RAMP:
+      return DB32.SKY_CYAN_BLUE;
+    case DesignationType.STAIR_UP:
+    case DesignationType.STAIR_DOWN:
+    case DesignationType.STAIR_UP_DOWN:
+      return DB32.ICE_CYAN;
+    case DesignationType.CHOP:
+      return DB32.EMERALD_GREEN;
+    case DesignationType.GATHER:
+      return DB32.SPRING_LIME;
+    case DesignationType.SMOOTH:
+    case DesignationType.ENGRAVE:
+    case DesignationType.CARVE_SLIT:
+      return DB32.MIST_WHITE_BLUE;
+    case DesignationType.FORBID:
+    case DesignationType.REMOVE_STAIR_RAMP:
+    case DesignationType.REMOVE_CONSTRUCTION:
+    case DesignationType.DUMP:
+    case DesignationType.MELT:
+      return DB32.CORAL_RED;
+    case DesignationType.MINE:
+    default:
+      return DB32.BRIGHT_GOLD;
+  }
+}
+
+function getStockpileTint(catId: number): number {
+  switch (catId) {
+    case StockpileCategory.FOOD:
+      return DB32.EMERALD_GREEN;
+    case StockpileCategory.WOOD:
+      return DB32.OCHRE_WOOD;
+    case StockpileCategory.STONE:
+      return DB32.STEEL_SILVER;
+    case StockpileCategory.BARS_BLOCKS:
+    case StockpileCategory.GEMS:
+      return DB32.ICE_CYAN;
+    case StockpileCategory.REFUSE_CORPSES:
+      return DB32.ROYAL_VIOLET;
+    default:
+      return DB32.WARM_SAND;
+  }
+}
 
 export class ChunkMeshManager {
   readonly container = new Container();
@@ -191,19 +246,86 @@ export class ChunkMeshManager {
         this.writeQuad(pair.terrainPos, pair.terrainUv, vOff, px, py, frame, invW, invH);
       }
 
-      const overlayId = data.overlay[localIdx];
-      if (overlayId > 0 && this.atlas.framesById[overlayId]) {
-        const frame = this.atlas.framesById[overlayId];
+      const rawOverlay = data.overlay[localIdx];
+      const baseId = unpackOverlayBase(rawOverlay);
+      const hasItem = (rawOverlay & OverlayFlag.ITEM) !== 0;
+      const hasMiasma = (rawOverlay & OverlayFlag.MIASMA) !== 0;
+      const priority = unpackOverlayPriority(rawOverlay);
+
+      let resolvedSpriteId = 0;
+      if (baseId > 0 && baseId < OVERLAY_DESIGNATION_BASE) {
+        resolvedSpriteId = baseId;
+      } else if (baseId >= OVERLAY_DESIGNATION_BASE && baseId < OVERLAY_STOCKPILE_BASE) {
+        const desigType = baseId - OVERLAY_DESIGNATION_BASE;
+        if (desigType !== DesignationType.NONE) {
+          resolvedSpriteId = SpriteId.DESIGNATION_DIG;
+        }
+      } else if (baseId >= OVERLAY_STOCKPILE_BASE && baseId <= OVERLAY_STOCKPILE_BASE + 12) {
+        const catId = baseId - OVERLAY_STOCKPILE_BASE;
+        resolvedSpriteId =
+          catId === StockpileCategory.WOOD
+            ? SpriteId.STOCKPILE_WOOD
+            : catId === StockpileCategory.FOOD
+              ? SpriteId.STOCKPILE_FOOD
+              : SpriteId.STOCKPILE_STONE;
+      }
+
+      if (resolvedSpriteId > 0 && this.atlas.framesById[resolvedSpriteId]) {
+        const frame = this.atlas.framesById[resolvedSpriteId];
         this.writeQuad(pair.overlayPos, pair.overlayUv, vOff, px, py, frame, invW, invH);
       } else {
         pair.overlayPos.fill(0, vOff, vOff + 8);
       }
 
-      if (!isBelow && (flags & TileFlag.FORBIDDEN) !== 0) {
-        pair.forbidGraphics
-          .rect(px + 1, py + 1, TILE_PX - 2, TILE_PX - 2)
-          .fill({ color: DB32.CORAL_RED, alpha: 0.32 })
-          .stroke({ color: DB32.CRIMSON_RED, width: 1, alpha: 0.9 });
+      if (!isBelow) {
+        if (baseId >= OVERLAY_DESIGNATION_BASE && baseId < OVERLAY_STOCKPILE_BASE) {
+          const desigType = baseId - OVERLAY_DESIGNATION_BASE;
+          const color = getDesignationColor(desigType);
+          pair.forbidGraphics
+            .rect(px + 0.5, py + 0.5, TILE_PX - 1, TILE_PX - 1)
+            .stroke({ color, width: 1, alpha: 0.85 });
+          if (priority >= 1 && priority <= 7) {
+            const pipColor =
+              priority <= 2
+                ? DB32.CORAL_RED
+                : priority <= 4
+                  ? DB32.BRIGHT_GOLD
+                  : DB32.STEEL_SILVER;
+            pair.forbidGraphics
+              .rect(px + TILE_PX - 4, py + 1, 3, 3)
+              .fill({ color: pipColor, alpha: 0.95 });
+          }
+        } else if (baseId >= OVERLAY_STOCKPILE_BASE && baseId <= OVERLAY_STOCKPILE_BASE + 12) {
+          const catId = baseId - OVERLAY_STOCKPILE_BASE;
+          const tint = getStockpileTint(catId);
+          pair.forbidGraphics
+            .rect(px + 0.5, py + 0.5, TILE_PX - 1, TILE_PX - 1)
+            .fill({ color: tint, alpha: 0.2 })
+            .stroke({ color: tint, width: 1, alpha: 0.6 });
+        }
+
+        if (hasItem && shape !== TileShape.OPEN_SPACE) {
+          pair.forbidGraphics
+            .rect(px + 2, py + TILE_PX - 6, 4, 4)
+            .fill({ color: DB32.PALE_PARCHMENT, alpha: 0.95 })
+            .stroke({ color: DB32.DARK_BARK, width: 1, alpha: 0.95 });
+        }
+
+        if (hasMiasma) {
+          pair.forbidGraphics
+            .rect(px, py, TILE_PX, TILE_PX)
+            .fill({ color: DB32.ROYAL_VIOLET, alpha: 0.36 });
+          pair.forbidGraphics
+            .rect(px + 3, py + 3, TILE_PX - 6, TILE_PX - 6)
+            .fill({ color: DB32.TEAL_MOSS, alpha: 0.24 });
+        }
+
+        if ((flags & TileFlag.FORBIDDEN) !== 0) {
+          pair.forbidGraphics
+            .rect(px + 1, py + 1, TILE_PX - 2, TILE_PX - 2)
+            .fill({ color: DB32.CORAL_RED, alpha: 0.32 })
+            .stroke({ color: DB32.CRIMSON_RED, width: 1, alpha: 0.9 });
+        }
       }
     }
 

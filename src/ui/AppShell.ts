@@ -9,8 +9,10 @@ import { ConfirmBar } from './ConfirmBar';
 import { ContextMenu } from './ContextMenu';
 import { DocsDrawer } from './DocsDrawer';
 import { InspectSheet } from './InspectSheet';
+import { LaborModal } from './LaborModal';
 import { MagnifierLoupe } from './MagnifierLoupe';
 import { SaveModal } from './SaveModal';
+import { StockpileModal } from './StockpileModal';
 import { SubToolFlyout } from './SubToolFlyout';
 import { TopBar } from './TopBar';
 import { WorldGenModal } from './WorldGenModal';
@@ -43,9 +45,12 @@ export class AppShell {
   private docsDrawer: DocsDrawer;
   private saveModal: SaveModal;
   private worldGenModal: WorldGenModal;
+  private laborModal: LaborModal;
+  private stockpileModal: StockpileModal;
 
   private mode: ToolMode = 'look';
   private pendingRect: TileRect | null = null;
+  private pendingOpenCustomStockpile = false;
   private snapshot: UiSnapshot | null = null;
   private worldInitPosted = false;
   private desiredPaused = false;
@@ -217,10 +222,73 @@ export class AppShell {
       },
     });
 
-    this.subToolFlyout = new SubToolFlyout(() => {
+    this.laborModal = new LaborModal({
+      onSetAutoLabor: (enabled) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'SET_AUTO_LABOR', enabled });
+      },
+      onSetLaborLock: (unitId, laborId, lock) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'SET_LABOR_LOCK', unitId, laborId, lock });
+      },
+      onApplyPreset: (unitId, preset) => {
+        void this.audio.play('confirm');
+        this.postCommand({ type: 'APPLY_LABOR_PRESET', unitId, preset });
+      },
+    });
+
+    this.stockpileModal = new StockpileModal({
+      onApplyFilter: (payload) => {
+        void this.audio.play('tap');
+        this.postCommand({
+          type: 'SET_STOCKPILE_FILTER',
+          zoneId: payload.zoneId,
+          preset: payload.preset,
+          categoriesMask: payload.categoriesMask,
+          minQuality: payload.minQuality,
+          maxCasks: payload.maxCasks,
+          maxCrates: payload.maxCrates,
+          allowAnywhere: payload.allowAnywhere,
+          giveWorkshopIds: payload.giveWorkshopIds,
+          takeFromIds: payload.takeFromIds,
+        });
+      },
+      onDeleteZone: (zoneId) => {
+        void this.audio.play('cancel');
+        this.postCommand({ type: 'DELETE_STOCKPILE', zoneId });
+        this.showToast('Stockpile zone deleted.');
+      },
+    });
+
+    this.subToolFlyout = new SubToolFlyout((mode, subTool) => {
       void this.audio.play('tap');
+      if (mode === 'orders') {
+        if (subTool === 'labors') {
+          this.laborModal.show(this.snapshot);
+        } else if (subTool === 'workshops') {
+          this.showToast('Workshops & Order Queues arrive in Milestone M4.');
+        } else if (subTool === 'standing') {
+          this.showToast('Standing Orders automation arrives in Milestone M4.');
+        }
+        return;
+      }
+
+      if (mode === 'stockpile' && subTool === 'custom') {
+        const targetZone =
+          this.snapshot?.selectedStockpile ??
+          (this.snapshot?.stockpiles && this.snapshot.stockpiles.length > 0
+            ? this.snapshot.stockpiles[this.snapshot.stockpiles.length - 1]
+            : null);
+        if (targetZone && !this.pendingRect) {
+          this.stockpileModal.show(targetZone.id, this.snapshot);
+          return;
+        }
+        if (!this.pendingRect) {
+          this.showToast('Drag a Stockpile zone to customize, or tap an existing Stockpile.');
+        }
+      }
+
       if (this.pendingRect) {
-        const subTool = this.subToolFlyout.getSubTool(this.mode);
         this.renderer.setMarquee(this.pendingRect, true, this.activeZ, this.mode, subTool);
       }
     });
@@ -256,15 +324,40 @@ export class AppShell {
             ? this.mode
             : 'dig';
         const subTool = this.subToolFlyout.getSubTool(tool);
+        const priority = tool === 'dig' ? this.subToolFlyout.getDigPriority() : undefined;
         void this.audio.play(tool === 'dig' ? 'dig' : 'confirm');
         this.haptics.impact('medium');
+
+        if (tool === 'stockpile' && subTool === 'custom') {
+          this.pendingOpenCustomStockpile = true;
+        }
+
         this.postCommand({
           type: 'ISSUE_DESIGNATION',
           tool,
           rect: this.pendingRect,
           z: this.activeZ,
           subTool,
+          priority,
         });
+
+        if (tool === 'stockpile' && subTool === 'delete' && this.snapshot?.stockpiles) {
+          const rx0 = Math.min(this.pendingRect.x0, this.pendingRect.x1);
+          const rx1 = Math.max(this.pendingRect.x0, this.pendingRect.x1);
+          const ry0 = Math.min(this.pendingRect.y0, this.pendingRect.y1);
+          const ry1 = Math.max(this.pendingRect.y0, this.pendingRect.y1);
+          for (const sp of this.snapshot.stockpiles) {
+            if (sp.z !== this.activeZ) continue;
+            const sx0 = Math.min(sp.rect.x0, sp.rect.x1);
+            const sx1 = Math.max(sp.rect.x0, sp.rect.x1);
+            const sy0 = Math.min(sp.rect.y0, sp.rect.y1);
+            const sy1 = Math.max(sp.rect.y0, sp.rect.y1);
+            if (rx0 <= sx1 && rx1 >= sx0 && ry0 <= sy1 && ry1 >= sy0) {
+              this.postCommand({ type: 'DELETE_STOCKPILE', zoneId: sp.id });
+            }
+          }
+        }
+
         this.clearPendingMarquee();
       },
       onResize: () => {
@@ -291,6 +384,14 @@ export class AppShell {
       onCenter: (x, y) => {
         void this.audio.play('tap');
         this.renderer.centerOnTile(x, y);
+      },
+      onOpenLabors: (unitId) => {
+        void this.audio.play('tap');
+        this.laborModal.show(this.snapshot, unitId);
+      },
+      onOpenStockpile: (zoneId) => {
+        void this.audio.play('tap');
+        this.stockpileModal.show(zoneId, this.snapshot);
       },
     });
 
@@ -328,7 +429,9 @@ export class AppShell {
       this.contextMenu.el,
       this.docsDrawer.el,
       this.saveModal.el,
-      this.worldGenModal.el
+      this.worldGenModal.el,
+      this.laborModal.el,
+      this.stockpileModal.el
     );
 
     this.worker = new Worker(new URL('../sim/worker.ts', import.meta.url), {
@@ -641,6 +744,21 @@ export class AppShell {
       effectiveSnap.surfaceZ
     );
     this.root.classList.toggle('inspect-open', isInspectOpen);
+
+    this.laborModal.update(effectiveSnap);
+    this.stockpileModal.update(effectiveSnap);
+
+    if (
+      this.pendingOpenCustomStockpile &&
+      effectiveSnap.stockpiles &&
+      effectiveSnap.stockpiles.length > 0
+    ) {
+      this.pendingOpenCustomStockpile = false;
+      const targetId =
+        effectiveSnap.selectedStockpile?.id ??
+        effectiveSnap.stockpiles[effectiveSnap.stockpiles.length - 1].id;
+      this.stockpileModal.show(targetId, effectiveSnap);
+    }
 
     if (effectiveSnap.alerts.length > 0 && effectiveSnap.alerts[0].id !== this.lastAlertId) {
       this.lastAlertId = effectiveSnap.alerts[0].id;
