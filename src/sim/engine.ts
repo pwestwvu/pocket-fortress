@@ -40,31 +40,19 @@ import type {
   UiAlert,
   UiSnapshot,
 } from '../shared/types';
+import {
+  decodeSimSave,
+  encodeSimSave,
+  type SerializedEntity,
+} from './serialization';
 import { WorldGrid } from './world/WorldGrid';
+import {
+  FORTRESS_SURFACE_Z,
+  type FortressSettlerSpawn,
+  generateM1Fortress,
+} from './world/m1FortressGen';
 
-interface SettlerEntity {
-  id: number;
-  name: string;
-  role: string;
-  sprite: number;
-  x: number;
-  y: number;
-  z: number;
-  xFp: number;
-  yFp: number;
-  facing: number;
-  hpPct: number;
-  thirst: number;
-  hunger: number;
-  rest: number;
-  task: string;
-  badge: number;
-  targetX: number;
-  targetY: number;
-  targetZ: number;
-  workProgress: number;
-  pauseTicks: number;
-}
+type SettlerEntity = SerializedEntity;
 
 const SETTLER_ROSTER: Array<{
   name: string;
@@ -90,6 +78,7 @@ export class SimEngine {
   private tickCount = 0;
   private speed: SimSpeed = 1;
   private paused = false;
+  private lastSpeedSeq = 0;
   private pauseReason: string | null = null;
   private surfaceZ = 3;
   private minZ = 0;
@@ -108,6 +97,8 @@ export class SimEngine {
 
   private dirtyFullSlices = new Set<number>();
   private dirtyCells = new Map<string, Set<number>>();
+  private sentSlices = new Set<number>();
+  private prioritizedTiles = new Set<number>();
 
   private lastTickMs = 0;
   private avgTickMs = 0;
@@ -132,17 +123,14 @@ export class SimEngine {
     return this.surfaceZ;
   }
 
-  initWorld(seed: number, _scenario: 'm0_diorama' | 'fortress'): WorkerOutMessage[] {
+  initWorld(seed: number, scenario: 'm0_diorama' | 'fortress'): WorkerOutMessage[] {
     this.seed = seed | 0;
     this.rng = new Mulberry32(this.seed);
     this.tickCount = 0;
     this.speed = 1;
     this.paused = false;
+    this.lastSpeedSeq = 0;
     this.pauseReason = null;
-    this.surfaceZ = 3;
-    this.minZ = 0;
-    this.maxZ = 4;
-    this.activeZ = 3;
     this.foodCount = 42;
     this.drinkCount = 60;
     this.designatedDigCount = 0;
@@ -150,26 +138,52 @@ export class SimEngine {
     this.inspectedTile = null;
     this.dirtyFullSlices.clear();
     this.dirtyCells.clear();
+    this.sentSlices.clear();
+    this.prioritizedTiles.clear();
 
     this.grid.clear();
-    this.buildM0Diorama();
-    this.spawnInitialSettlers();
+    if (scenario === 'fortress') {
+      this.surfaceZ = FORTRESS_SURFACE_Z;
+      this.minZ = 0;
+      this.maxZ = MAP_DEPTH - 1;
+      this.activeZ = FORTRESS_SURFACE_Z;
+      const roster = generateM1Fortress(this.grid, this.rng);
+      this.spawnInitialSettlers(roster);
+      this.alerts = [
+        {
+          id: 'welcome-m1',
+          tick: 0,
+          severity: 'info',
+          text: 'Craghold Expedition arrived (96×96×40)',
+          x: 48,
+          y: 48,
+          z: FORTRESS_SURFACE_Z,
+        },
+      ];
+    } else {
+      this.surfaceZ = 3;
+      this.minZ = 0;
+      this.maxZ = 4;
+      this.activeZ = 3;
+      this.buildM0Diorama();
+      this.spawnInitialSettlers(SETTLER_ROSTER);
+      this.alerts = [
+        {
+          id: 'welcome-m0',
+          tick: 0,
+          severity: 'info',
+          text: 'Craghold Outpost established (M0 Diorama)',
+          x: 48,
+          y: 48,
+          z: 3,
+        },
+      ];
+    }
 
-    this.alerts = [
-      {
-        id: 'welcome-m0',
-        tick: 0,
-        severity: 'info',
-        text: 'Craghold Outpost established (M0 Diorama)',
-        x: 48,
-        y: 48,
-        z: 3,
-      },
-    ];
-
-    // Send initial visible slice (surfaceZ and surfaceZ - 1) plus all diorama slices
-    for (let z = this.minZ; z <= this.maxZ; z++) {
-      this.dirtyFullSlices.add(z);
+    // Emit initial visible slices [activeZ - 1, activeZ] and track sentSlices
+    this.markSliceNeeded(this.activeZ);
+    if (this.activeZ - 1 >= this.minZ) {
+      this.markSliceNeeded(this.activeZ - 1);
     }
 
     const ready: WorkerOutMessage = {
@@ -183,6 +197,14 @@ export class SimEngine {
 
     const delta = this.flushFrameDelta(true);
     return [ready, delta];
+  }
+
+  private markSliceNeeded(z: number): void {
+    if (z < this.minZ || z > this.maxZ) return;
+    if (!this.sentSlices.has(z)) {
+      this.dirtyFullSlices.add(z);
+      this.sentSlices.add(z);
+    }
   }
 
   private buildM0Diorama(): void {
@@ -427,8 +449,8 @@ export class SimEngine {
     }
   }
 
-  private spawnInitialSettlers(): void {
-    this.entities = SETTLER_ROSTER.map((entry, idx) => ({
+  private spawnInitialSettlers(roster: readonly FortressSettlerSpawn[]): void {
+    this.entities = roster.map((entry, idx) => ({
       id: idx + 1,
       name: entry.name,
       role: entry.role,
@@ -460,6 +482,9 @@ export class SimEngine {
         return this.initWorld(cmd.seed, cmd.scenario);
 
       case 'SET_SPEED': {
+        if (cmd.seq !== undefined) {
+          this.lastSpeedSeq = cmd.seq;
+        }
         if (cmd.speed === 0) {
           this.paused = true;
           this.pauseReason = 'Player Paused';
@@ -483,9 +508,9 @@ export class SimEngine {
         const nextZ = Math.max(this.minZ, Math.min(this.maxZ, Math.floor(cmd.z)));
         if (nextZ !== this.activeZ) {
           this.activeZ = nextZ;
-          this.dirtyFullSlices.add(this.activeZ);
+          this.markSliceNeeded(this.activeZ);
           if (this.activeZ - 1 >= this.minZ) {
-            this.dirtyFullSlices.add(this.activeZ - 1);
+            this.markSliceNeeded(this.activeZ - 1);
           }
         }
         return [this.flushFrameDelta(true)];
@@ -513,21 +538,85 @@ export class SimEngine {
       }
 
       case 'REQUEST_SAVE': {
-        const payload = JSON.stringify({
-          version: 1,
-          seed: this.seed,
-          tick: this.tickCount,
-          activeZ: this.activeZ,
-          surfaceZ: this.surfaceZ,
-        });
-        const bytes = new TextEncoder().encode(payload);
+        const bytes = encodeSimSave(
+          {
+            seed: this.seed,
+            tickCount: this.tickCount,
+            speed: this.speed,
+            paused: this.paused,
+            pauseReason: this.pauseReason,
+            surfaceZ: this.surfaceZ,
+            minZ: this.minZ,
+            maxZ: this.maxZ,
+            activeZ: this.activeZ,
+            foodCount: this.foodCount,
+            drinkCount: this.drinkCount,
+            designatedDigCount: this.designatedDigCount,
+            alerts: this.alerts,
+            entities: this.entities.map((e) => ({ ...e })),
+            prioritizedTiles: Array.from(this.prioritizedTiles),
+          },
+          this.grid
+        );
         return [
           {
             type: 'SAVE_EXPORT',
             slotId: cmd.slotId,
-            compressedBuffer: bytes.buffer,
+            compressedBuffer: bytes.buffer as ArrayBuffer,
           },
         ];
+      }
+
+      case 'LOAD_SAVE': {
+        const decoded = decodeSimSave(cmd.buffer);
+        const { meta } = decoded;
+        this.seed = meta.seed;
+        this.rng = new Mulberry32((meta.seed + meta.tickCount) | 0);
+        this.tickCount = meta.tickCount;
+        this.speed = meta.speed;
+        this.paused = meta.paused;
+        this.lastSpeedSeq = 0;
+        this.pauseReason = meta.pauseReason;
+        this.surfaceZ = meta.surfaceZ;
+        this.minZ = meta.minZ;
+        this.maxZ = meta.maxZ;
+        this.activeZ = meta.activeZ;
+        this.foodCount = meta.foodCount;
+        this.drinkCount = meta.drinkCount;
+        this.designatedDigCount = meta.designatedDigCount;
+        this.alerts = meta.alerts.map((a) => ({ ...a }));
+        this.entities = meta.entities.map((e) => ({ ...e }));
+        this.prioritizedTiles = new Set(meta.prioritizedTiles ?? []);
+        this.inspectedEntityId = null;
+        this.inspectedTile = null;
+        this.metaDirty = true;
+
+        this.grid.shape.set(decoded.shape);
+        this.grid.materialId.set(decoded.materialId);
+        this.grid.flags.set(decoded.flags);
+        this.grid.designation.set(decoded.designation);
+        this.grid.traffic.set(decoded.traffic);
+        this.grid.regionId.set(decoded.regionId);
+        this.grid.overlay.set(decoded.overlay);
+
+        this.dirtyFullSlices.clear();
+        this.dirtyCells.clear();
+        this.sentSlices.clear();
+        this.markSliceNeeded(this.activeZ);
+        if (this.activeZ - 1 >= this.minZ) {
+          this.markSliceNeeded(this.activeZ - 1);
+        }
+
+        const ready: WorkerOutMessage = {
+          type: 'READY',
+          protocolVersion: PROTOCOL_VERSION,
+          mapWidth: MAP_WIDTH,
+          mapHeight: MAP_HEIGHT,
+          mapDepth: MAP_DEPTH,
+          defaultZ: this.activeZ,
+        };
+        const delta = this.flushFrameDelta(true);
+        return [ready, delta];
       }
 
       default:
@@ -601,8 +690,8 @@ export class SimEngine {
     s.task = s.z === this.surfaceZ ? 'Patrolling outpost' : `Tending Z${s.z - this.surfaceZ}`;
     if (s.x === s.targetX && s.y === s.targetY) {
       s.pauseTicks = this.rng.nextInt(4, 14);
-      const nx = Math.max(38, Math.min(58, s.x + this.rng.nextInt(-4, 4)));
-      const ny = Math.max(40, Math.min(54, s.y + this.rng.nextInt(-4, 4)));
+      const nx = Math.max(1, Math.min(MAP_WIDTH - 2, s.x + this.rng.nextInt(-4, 4)));
+      const ny = Math.max(1, Math.min(MAP_HEIGHT - 2, s.y + this.rng.nextInt(-4, 4)));
       if (this.isWalkable(nx, ny, s.z)) {
         s.targetX = nx;
         s.targetY = ny;
@@ -659,11 +748,32 @@ export class SimEngine {
     sy: number,
     sz: number
   ): { digX: number; digY: number; standX: number; standY: number; z: number } | null {
-    let best: { digX: number; digY: number; standX: number; standY: number; z: number; dist: number } | null = null;
+    let best: {
+      digX: number;
+      digY: number;
+      standX: number;
+      standY: number;
+      z: number;
+      score: number;
+    } | null = null;
     for (let y = 1; y < MAP_HEIGHT - 1; y++) {
       for (let x = 1; x < MAP_WIDTH - 1; x++) {
         const idx = this.grid.index(x, y, sz);
-        if (this.grid.designation[idx] !== DesignationType.MINE) continue;
+        const desig = this.grid.designation[idx];
+        if (desig === DesignationType.NONE) continue;
+
+        const isPrioritized = this.prioritizedTiles.has(idx);
+        // For walkable tiles (e.g. gather/smooth floor/channel floor), standing on or adjacent works
+        const canStandOn = this.isWalkable(x, y, sz);
+        if (canStandOn) {
+          const dist = Math.abs(x - sx) + Math.abs(y - sy);
+          const score = isPrioritized ? dist - 1000 : dist;
+          if (!best || score < best.score) {
+            best = { digX: x, digY: y, standX: x, standY: y, z: sz, score };
+          }
+          continue;
+        }
+
         // Find adjacent walkable stand tile
         const dirs = [
           [1, 0],
@@ -676,8 +786,9 @@ export class SimEngine {
           const ay = y + oy;
           if (!this.isWalkable(ax, ay, sz)) continue;
           const dist = Math.abs(ax - sx) + Math.abs(ay - sy);
-          if (!best || dist < best.dist) {
-            best = { digX: x, digY: y, standX: ax, standY: ay, z: sz, dist };
+          const score = isPrioritized ? dist - 1000 : dist;
+          if (!best || score < best.score) {
+            best = { digX: x, digY: y, standX: ax, standY: ay, z: sz, score };
           }
         }
       }
@@ -685,22 +796,72 @@ export class SimEngine {
     return best;
   }
 
+  private revealAround(x: number, y: number, z: number): void {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!this.grid.inBounds(nx, ny, z)) continue;
+        const nIdx = this.grid.index(nx, ny, z);
+        if ((this.grid.flags[nIdx] & TileFlag.REVEALED) === 0) {
+          this.grid.flags[nIdx] |= TileFlag.REVEALED;
+          this.markTileDirty(nx, ny, z);
+        }
+      }
+    }
+  }
+
   private completeDigTile(x: number, y: number, z: number): void {
     const idx = this.grid.index(x, y, z);
-    if (this.grid.designation[idx] === DesignationType.NONE) return;
+    const desig = this.grid.designation[idx];
+    if (desig === DesignationType.NONE) return;
+
     this.grid.designation[idx] = DesignationType.NONE;
+    this.prioritizedTiles.delete(idx);
     this.designatedDigCount = Math.max(0, this.designatedDigCount - 1);
-    if (this.grid.shape[idx] === TileShape.WALL && this.grid.materialId[idx] !== MaterialId.BEDROCK) {
-      this.grid.shape[idx] = TileShape.FLOOR;
-      this.grid.overlay[idx] = 0;
-    } else if (this.grid.shape[idx] === TileShape.TREE_TRUNK) {
+    this.grid.overlay[idx] = 0;
+
+    if (desig === DesignationType.CHANNEL) {
+      if (this.grid.materialId[idx] !== MaterialId.BEDROCK) {
+        this.grid.shape[idx] = TileShape.OPEN_SPACE;
+        this.grid.materialId[idx] = MaterialId.AIR;
+        if (z - 1 >= this.minZ) {
+          const belowIdx = this.grid.index(x, y, z - 1);
+          if (
+            this.grid.shape[belowIdx] === TileShape.WALL &&
+            this.grid.materialId[belowIdx] !== MaterialId.BEDROCK
+          ) {
+            this.grid.shape[belowIdx] = TileShape.RAMP;
+            this.grid.flags[belowIdx] |= TileFlag.REVEALED;
+            this.markTileDirty(x, y, z - 1);
+            this.revealAround(x, y, z - 1);
+          }
+        }
+      }
+    } else if (desig === DesignationType.RAMP) {
+      if (this.grid.shape[idx] === TileShape.WALL && this.grid.materialId[idx] !== MaterialId.BEDROCK) {
+        this.grid.shape[idx] = TileShape.RAMP;
+      }
+    } else if (desig === DesignationType.STAIR_UP_DOWN) {
+      if (this.grid.materialId[idx] !== MaterialId.BEDROCK) {
+        this.grid.shape[idx] = TileShape.STAIR_UP_DOWN;
+      }
+    } else if (desig === DesignationType.CHOP || this.grid.shape[idx] === TileShape.TREE_TRUNK) {
       this.grid.shape[idx] = TileShape.FLOOR;
       this.grid.materialId[idx] = MaterialId.GRASS_TURF;
-      this.grid.overlay[idx] = 0;
-    } else {
-      this.grid.overlay[idx] = 0;
+    } else if (desig === DesignationType.GATHER) {
+      this.grid.materialId[idx] = MaterialId.GRASS_TURF;
+    } else if (desig === DesignationType.SMOOTH) {
+      this.grid.flags[idx] |= TileFlag.SMOOTHED;
+    } else if (
+      this.grid.shape[idx] === TileShape.WALL &&
+      this.grid.materialId[idx] !== MaterialId.BEDROCK
+    ) {
+      this.grid.shape[idx] = TileShape.FLOOR;
     }
+
     this.markTileDirty(x, y, z);
+    this.revealAround(x, y, z);
   }
 
   private applyDesignation(
@@ -724,24 +885,88 @@ export class SimEngine {
             if (this.grid.designation[idx] !== DesignationType.NONE) {
               this.grid.designation[idx] = DesignationType.NONE;
               this.grid.overlay[idx] = 0;
+              this.prioritizedTiles.delete(idx);
               this.designatedDigCount = Math.max(0, this.designatedDigCount - 1);
               this.markTileDirty(x, y, targetZ);
             }
-          } else if (
-            (this.grid.shape[idx] === TileShape.WALL &&
-              this.grid.materialId[idx] !== MaterialId.BEDROCK) ||
-            this.grid.shape[idx] === TileShape.TREE_TRUNK
-          ) {
-            if (this.grid.designation[idx] === DesignationType.NONE) {
-              this.designatedDigCount += 1;
+          } else {
+            const shape = this.grid.shape[idx];
+            const mat = this.grid.materialId[idx];
+            let nextDesig: number = DesignationType.NONE;
+
+            if (subTool === 'channel') {
+              if (
+                (shape === TileShape.FLOOR || shape === TileShape.WALL) &&
+                mat !== MaterialId.BEDROCK
+              ) {
+                nextDesig = DesignationType.CHANNEL;
+              }
+            } else if (subTool === 'ramp') {
+              if (shape === TileShape.WALL && mat !== MaterialId.BEDROCK) {
+                nextDesig = DesignationType.RAMP;
+              }
+            } else if (subTool === 'stair') {
+              if (
+                (shape === TileShape.WALL || shape === TileShape.FLOOR) &&
+                mat !== MaterialId.BEDROCK
+              ) {
+                nextDesig = DesignationType.STAIR_UP_DOWN;
+              }
+            } else if (subTool === 'chop') {
+              if (shape === TileShape.TREE_TRUNK) {
+                nextDesig = DesignationType.CHOP;
+              }
+            } else if (subTool === 'gather') {
+              if (
+                mat === MaterialId.CRIMSONBERRY_SHRUB ||
+                this.grid.overlay[idx] === SpriteId.SHRUB_BERRY
+              ) {
+                nextDesig = DesignationType.GATHER;
+              }
+            } else if (subTool === 'smooth') {
+              if (
+                (shape === TileShape.WALL || shape === TileShape.FLOOR) &&
+                mat !== MaterialId.BEDROCK
+              ) {
+                nextDesig = DesignationType.SMOOTH;
+              }
+            } else {
+              // Default 'mine'
+              if (
+                (shape === TileShape.WALL && mat !== MaterialId.BEDROCK) ||
+                shape === TileShape.TREE_TRUNK
+              ) {
+                nextDesig = DesignationType.MINE;
+              }
             }
-            this.grid.designation[idx] = DesignationType.MINE;
-            this.grid.overlay[idx] = SpriteId.DESIGNATION_DIG;
-            this.markTileDirty(x, y, targetZ);
-            marked += 1;
+
+            if (nextDesig !== DesignationType.NONE) {
+              if (this.grid.designation[idx] === DesignationType.NONE) {
+                this.designatedDigCount += 1;
+              }
+              this.grid.designation[idx] = nextDesig;
+              this.grid.overlay[idx] = SpriteId.DESIGNATION_DIG;
+              this.markTileDirty(x, y, targetZ);
+              marked += 1;
+            }
           }
         } else if (tool === 'stockpile' && this.isWalkable(x, y, targetZ)) {
-          this.grid.overlay[idx] = SpriteId.STOCKPILE_STONE;
+          this.grid.overlay[idx] =
+            subTool === 'wood'
+              ? SpriteId.STOCKPILE_WOOD
+              : subTool === 'food'
+                ? SpriteId.STOCKPILE_FOOD
+                : SpriteId.STOCKPILE_STONE;
+          this.markTileDirty(x, y, targetZ);
+          marked += 1;
+        } else if (tool === 'build' && this.isWalkable(x, y, targetZ)) {
+          this.grid.shape[idx] = TileShape.CONSTRUCTED_FLOOR;
+          this.grid.materialId[idx] = MaterialId.DRESSED_STONE;
+          this.grid.flags[idx] |= TileFlag.CONSTRUCTED;
+          this.markTileDirty(x, y, targetZ);
+          marked += 1;
+        } else if (tool === 'zone' && this.isWalkable(x, y, targetZ)) {
+          this.grid.overlay[idx] = SpriteId.CURSOR_SELECT;
           this.markTileDirty(x, y, targetZ);
           marked += 1;
         }
@@ -754,7 +979,7 @@ export class SimEngine {
           id: `desig-${this.tickCount}-${marked}`,
           tick: this.tickCount,
           severity: 'info',
-          text: `${tool.toUpperCase()} designated (${marked} tiles) at Z${targetZ - this.surfaceZ}`,
+          text: `${(subTool ?? tool).toUpperCase()} designated (${marked} tiles) at Z${targetZ - this.surfaceZ}`,
           x: Math.floor((x0 + x1) / 2),
           y: Math.floor((y0 + y1) / 2),
           z: targetZ,
@@ -789,15 +1014,39 @@ export class SimEngine {
     z: number,
     _entityId?: number
   ): void {
+    const tx = Math.max(0, Math.min(MAP_WIDTH - 1, Math.floor(x)));
+    const ty = Math.max(0, Math.min(MAP_HEIGHT - 1, Math.floor(y)));
+    const tz = Math.max(this.minZ, Math.min(this.maxZ, Math.floor(z)));
+    const idx = this.grid.index(tx, ty, tz);
+
     if (actionId === 'cancel_designation') {
-      this.applyDesignation('dig', { x0: x, y0: y, x1: x, y1: y }, z, 'cancel');
+      this.applyDesignation('dig', { x0: tx, y0: ty, x1: tx, y1: ty }, tz, 'cancel');
     } else if (actionId === 'inspect') {
-      this.inspectAt(x, y, z);
+      this.inspectAt(tx, ty, tz);
+    } else if (actionId === 'forbid_toggle') {
+      this.grid.flags[idx] ^= TileFlag.FORBIDDEN;
+      this.markTileDirty(tx, ty, tz);
+    } else if (actionId === 'prioritize_job') {
+      if (this.grid.designation[idx] !== DesignationType.NONE) {
+        this.prioritizedTiles.add(idx);
+        this.alerts = [
+          {
+            id: `prio-${this.tickCount}-${idx}`,
+            tick: this.tickCount,
+            severity: 'info',
+            text: `Prioritized job at (${tx}, ${ty}, Z${tz - this.surfaceZ})`,
+            x: tx,
+            y: ty,
+            z: tz,
+          },
+          ...this.alerts.slice(0, 5),
+        ];
+      }
     }
   }
 
   private markTileDirty(x: number, y: number, z: number): void {
-    if (this.dirtyFullSlices.has(z)) return;
+    if (this.dirtyFullSlices.has(z) || !this.sentSlices.has(z)) return;
     const cx = Math.floor(x / CHUNK_SIZE);
     const cy = Math.floor(y / CHUNK_SIZE);
     const key = `${z}:${cx}:${cy}`;
@@ -845,7 +1094,20 @@ export class SimEngine {
       const flagNames: string[] = [];
       if (flags & TileFlag.OUTSIDE) flagNames.push('Outside');
       if (flags & TileFlag.LIGHT_ABOVE_GROUND) flagNames.push('Lit');
+      if (flags & TileFlag.SMOOTHED) flagNames.push('Smoothed');
       if (flags & TileFlag.CONSTRUCTED) flagNames.push('Constructed');
+      if (flags & TileFlag.FORBIDDEN) flagNames.push('Forbidden');
+
+      const desigLabels: Record<number, string> = {
+        [DesignationType.NONE]: 'None',
+        [DesignationType.MINE]: 'Mine Queued',
+        [DesignationType.CHANNEL]: 'Channel Queued',
+        [DesignationType.RAMP]: 'Ramp Queued',
+        [DesignationType.STAIR_UP_DOWN]: 'Stair Queued',
+        [DesignationType.CHOP]: 'Chop Queued',
+        [DesignationType.GATHER]: 'Gather Queued',
+        [DesignationType.SMOOTH]: 'Smooth Queued',
+      };
 
       return {
         kind: 'tile',
@@ -855,7 +1117,7 @@ export class SimEngine {
         shapeName: SHAPE_NAMES[shape] ?? `Shape ${shape}`,
         materialName: MATERIAL_NAMES[mat] ?? `Material ${mat}`,
         flagsLabel: flagNames.length > 0 ? flagNames.join(' · ') : 'Subterranean',
-        designationLabel: desig === DesignationType.MINE ? 'Mine Queued' : 'None',
+        designationLabel: desigLabels[desig] ?? 'None',
         overlayLabel: overlay > 0 ? `Overlay #${overlay}` : 'None',
       };
     }
@@ -999,6 +1261,7 @@ export class SimEngine {
           calendarLabel: this.formatCalendarLabel(),
           speed: this.speed,
           paused: this.paused,
+          speedSeq: this.lastSpeedSeq,
           pauseReason: this.pauseReason,
           activeZ: this.activeZ,
           surfaceZ: this.surfaceZ,

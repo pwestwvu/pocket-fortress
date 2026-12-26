@@ -66,6 +66,7 @@ export interface UiSnapshot {
   calendarLabel: string;
   speed: SimSpeed;
   paused: boolean;
+  speedSeq?: number;
   pauseReason: string | null;
   activeZ: number;
   surfaceZ: number;

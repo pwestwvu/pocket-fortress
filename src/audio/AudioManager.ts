@@ -19,12 +19,18 @@ export class AudioManager {
   private unlocked = false;
   private boundUnlock = () => this.unlockFromGesture();
   private boundVisibility = () => this.handleVisibilityChange();
+  private fetchAbort = new AbortController();
+  private boundAbortFetches = () => {
+    this.fetchAbort.abort();
+  };
 
   constructor() {
     if (typeof window !== 'undefined') {
       window.addEventListener('pointerup', this.boundUnlock, { passive: true });
       window.addEventListener('touchend', this.boundUnlock, { passive: true });
       window.addEventListener('keydown', this.boundUnlock, { passive: true });
+      window.addEventListener('pagehide', this.boundAbortFetches);
+      window.addEventListener('beforeunload', this.boundAbortFetches);
       document.addEventListener('visibilitychange', this.boundVisibility);
     }
   }
@@ -120,7 +126,7 @@ export class AudioManager {
     if (!ctx) return null;
 
     const url = `${import.meta.env.BASE_URL}${SOUND_FILES[key]}`;
-    const promise = fetch(url)
+    const promise = fetch(url, { signal: this.fetchAbort.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`Audio fetch failed: ${res.status}`);
         return res.arrayBuffer();
@@ -169,10 +175,13 @@ export class AudioManager {
   }
 
   dispose(): void {
+    this.fetchAbort.abort();
     if (typeof window !== 'undefined') {
       window.removeEventListener('pointerup', this.boundUnlock);
       window.removeEventListener('touchend', this.boundUnlock);
       window.removeEventListener('keydown', this.boundUnlock);
+      window.removeEventListener('pagehide', this.boundAbortFetches);
+      window.removeEventListener('beforeunload', this.boundAbortFetches);
       document.removeEventListener('visibilitychange', this.boundVisibility);
     }
     this.ambientSource?.stop();

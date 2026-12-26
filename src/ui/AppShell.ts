@@ -9,6 +9,9 @@ import { ConfirmBar } from './ConfirmBar';
 import { ContextMenu } from './ContextMenu';
 import { DocsDrawer } from './DocsDrawer';
 import { InspectSheet } from './InspectSheet';
+import { MagnifierLoupe } from './MagnifierLoupe';
+import { SaveModal } from './SaveModal';
+import { SubToolFlyout } from './SubToolFlyout';
 import { TopBar } from './TopBar';
 import { ZSlider } from './ZSlider';
 
@@ -17,6 +20,9 @@ export class AppShell {
   private canvasHost = document.createElement('div');
   private toastStack = document.createElement('div');
   private swBanner = document.createElement('div');
+  private marqueePill = document.createElement('div');
+  private longPressRing = document.createElement('div');
+  private longPressCircle: SVGCircleElement;
 
   private renderer: PixiRenderer;
   private gesture: GestureInput | null = null;
@@ -27,18 +33,27 @@ export class AppShell {
 
   private topBar: TopBar;
   private toolbar: BottomToolbar;
+  private subToolFlyout: SubToolFlyout;
   private zSlider: ZSlider;
   private confirmBar: ConfirmBar;
+  private loupe = new MagnifierLoupe();
   private inspectSheet: InspectSheet;
   private contextMenu: ContextMenu;
-  private docsDrawer = new DocsDrawer();
+  private docsDrawer: DocsDrawer;
+  private saveModal: SaveModal;
 
   private mode: ToolMode = 'look';
   private pendingRect: TileRect | null = null;
   private snapshot: UiSnapshot | null = null;
+  private worldInitPosted = false;
+  private desiredPaused = false;
+  private desiredSpeed: SimSpeed = 1;
+  private localSpeedSeq = 0;
   private activeZ = 3;
   private surfaceZ = 3;
   private lastAlertId: string | null = null;
+  private autosaveTimer: number | null = null;
+  private pendingSaveResolvers = new Map<string, () => void>();
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -46,23 +61,109 @@ export class AppShell {
     this.toastStack.className = 'toast-stack';
     this.swBanner.className = 'sw-banner';
 
+    this.marqueePill.className = 'marquee-pill';
+    this.marqueePill.setAttribute('data-testid', 'marquee-pill');
+
+    this.longPressRing.className = 'long-press-ring';
+    this.longPressRing.setAttribute('data-testid', 'long-press-ring');
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 48 48');
+    const bgCircle = document.createElementNS(svgNS, 'circle');
+    bgCircle.setAttribute('cx', '24');
+    bgCircle.setAttribute('cy', '24');
+    bgCircle.setAttribute('r', '20');
+    bgCircle.setAttribute('class', 'lp-track');
+    this.longPressCircle = document.createElementNS(svgNS, 'circle');
+    this.longPressCircle.setAttribute('cx', '24');
+    this.longPressCircle.setAttribute('cy', '24');
+    this.longPressCircle.setAttribute('r', '20');
+    this.longPressCircle.setAttribute('class', 'lp-fill');
+    svg.append(bgCircle, this.longPressCircle);
+    this.longPressRing.appendChild(svg);
+
     this.renderer = new PixiRenderer(this.canvasHost, (lost) => {
       this.showToast(lost ? 'WebGL context paused — recovering…' : 'Renderer restored');
+    });
+
+    this.saveModal = new SaveModal({
+      onRequestSave: (slotId) => {
+        void this.audio.play('confirm');
+        this.postCommand({ type: 'REQUEST_SAVE', slotId });
+      },
+      onRequestLoad: async (slotId) => {
+        const record = await this.storage.loadSlot(slotId);
+        if (!record) {
+          this.saveModal.setStatus(`Slot ${slotId} is empty.`);
+          return;
+        }
+        void this.audio.play('confirm');
+        this.localSpeedSeq = 0;
+        const copy = record.bytes.slice();
+        this.worker.postMessage(
+          { type: 'LOAD_SAVE', buffer: copy.buffer } satisfies SimCommand,
+          [copy.buffer]
+        );
+        this.saveModal.hide();
+        this.showToast(`Loaded ${record.meta.label}`);
+      },
+      onRequestDelete: async (slotId) => {
+        await this.storage.deleteSlot(slotId);
+        this.saveModal.setStatus(`Deleted ${slotId}.`);
+      },
+      onExportPfSave: async (slotId) => {
+        const bytes = await this.storage.exportPfSave(slotId);
+        if (!bytes) {
+          this.saveModal.setStatus(`Nothing to export in ${slotId}.`);
+          return;
+        }
+        this.downloadPfSave(slotId, bytes);
+        this.saveModal.setStatus(`Exported ${slotId}.pfsave (${bytes.byteLength} B).`);
+      },
+      onImportPfSave: async (bytes) => {
+        const imported = await this.storage.importPfSave(bytes);
+        this.localSpeedSeq = 0;
+        const copy = imported.bytes.slice();
+        this.worker.postMessage(
+          { type: 'LOAD_SAVE', buffer: copy.buffer } satisfies SimCommand,
+          [copy.buffer]
+        );
+        this.showToast(`Imported ${imported.meta.label}`);
+      },
+      listSlots: () => this.storage.listSlots(),
+    });
+
+    this.docsDrawer = new DocsDrawer({
+      onToggleLoupe: (enabled) => {
+        this.loupe.setEnabled(enabled);
+      },
+      onOpenSaves: () => {
+        void this.saveModal.show();
+      },
     });
 
     this.topBar = new TopBar({
       onTogglePause: () => {
         void this.audio.play('tap');
-        const nextSpeed: SimSpeed = this.snapshot?.paused
-          ? (this.snapshot.speed || 1)
-          : 0;
-        this.postCommand({ type: 'SET_SPEED', speed: nextSpeed });
+        this.desiredPaused = !this.desiredPaused;
+        const nextSpeed: SimSpeed = this.desiredPaused ? 0 : (this.desiredSpeed || 1);
+        this.localSpeedSeq += 1;
+        this.topBar.setSpeedState(this.desiredPaused, this.desiredSpeed);
+        if (this.worldInitPosted) {
+          this.postCommand({ type: 'SET_SPEED', speed: nextSpeed, seq: this.localSpeedSeq });
+        }
       },
       onCycleSpeed: () => {
         void this.audio.play('tap');
-        const cur = this.snapshot?.paused ? 0 : (this.snapshot?.speed ?? 1);
+        const cur = this.desiredPaused ? 0 : this.desiredSpeed;
         const next: SimSpeed = cur === 1 ? 2 : cur === 2 ? 4 : 1;
-        this.postCommand({ type: 'SET_SPEED', speed: next });
+        this.desiredPaused = false;
+        this.desiredSpeed = next;
+        this.localSpeedSeq += 1;
+        this.topBar.setSpeedState(false, next);
+        if (this.worldInitPosted) {
+          this.postCommand({ type: 'SET_SPEED', speed: next, seq: this.localSpeedSeq });
+        }
       },
       onToggleMute: () => {
         const muted = this.audio.toggleMute();
@@ -71,8 +172,29 @@ export class AppShell {
       },
       onOpenDocs: () => {
         void this.audio.play('tap');
+        this.topBar.hideAlertsPopover();
         this.docsDrawer.show();
       },
+      onOpenSaves: () => {
+        void this.audio.play('tap');
+        this.topBar.hideAlertsPopover();
+        void this.saveModal.show();
+      },
+      onJumpToAlert: (x, y, z) => {
+        void this.audio.play('zstep');
+        this.activeZ = z;
+        this.renderer.setActiveZ(z);
+        this.postCommand({ type: 'SET_VIEW_Z', z });
+        this.renderer.centerOnTile(x, y);
+      },
+    });
+
+    this.subToolFlyout = new SubToolFlyout(() => {
+      void this.audio.play('tap');
+      if (this.pendingRect) {
+        const subTool = this.subToolFlyout.getSubTool(this.mode);
+        this.renderer.setMarquee(this.pendingRect, true, this.activeZ, this.mode, subTool);
+      }
     });
 
     this.toolbar = new BottomToolbar((mode) => {
@@ -105,6 +227,7 @@ export class AppShell {
           this.mode === 'stockpile'
             ? this.mode
             : 'dig';
+        const subTool = this.subToolFlyout.getSubTool(tool);
         void this.audio.play(tool === 'dig' ? 'dig' : 'confirm');
         this.haptics.impact('medium');
         this.postCommand({
@@ -112,12 +235,18 @@ export class AppShell {
           tool,
           rect: this.pendingRect,
           z: this.activeZ,
+          subTool,
         });
         this.clearPendingMarquee();
       },
       onResize: () => {
         void this.audio.play('tap');
         this.confirmBar.hide();
+        if (this.pendingRect) {
+          const subTool = this.subToolFlyout.getSubTool(this.mode);
+          this.renderer.setMarquee(this.pendingRect, false, this.activeZ, this.mode, subTool);
+          this.showToast('Drag to resize selection');
+        }
       },
       onCancel: () => {
         void this.audio.play('cancel');
@@ -157,14 +286,20 @@ export class AppShell {
     this.root.append(
       this.canvasHost,
       this.topBar.el,
+      this.topBar.alertsPopover,
       this.toastStack,
       this.swBanner,
+      this.marqueePill,
+      this.longPressRing,
+      this.loupe.canvas,
       this.zSlider.el,
       this.confirmBar.el,
       this.inspectSheet.el,
+      this.subToolFlyout.el,
       this.toolbar.el,
       this.contextMenu.el,
-      this.docsDrawer.el
+      this.docsDrawer.el,
+      this.saveModal.el
     );
 
     this.worker = new Worker(new URL('../sim/worker.ts', import.meta.url), {
@@ -185,10 +320,12 @@ export class AppShell {
       getMode: () => this.mode,
       onCameraChange: () => {
         this.contextMenu.hide();
+        this.topBar.hideAlertsPopover();
         this.renderer.syncCameraTransform();
       },
       onTapInspect: (tx, ty) => {
         this.contextMenu.hide();
+        this.topBar.hideAlertsPopover();
         void this.audio.play('tap');
         this.renderer.setInspectedTile(tx, ty);
         this.postCommand({ type: 'INSPECT_AT', x: tx, y: ty, z: this.activeZ });
@@ -197,14 +334,40 @@ export class AppShell {
         void this.audio.play('tap');
         this.contextMenu.show(tx, ty, clientX, clientY);
       },
-      onMarqueeUpdate: (rect) => {
+      onLongPressProgress: (clientX, clientY, pct) => {
+        if (pct <= 0) {
+          this.longPressRing.classList.remove('open');
+          return;
+        }
+        const circumference = 2 * Math.PI * 20;
+        this.longPressCircle.style.strokeDasharray = String(circumference);
+        this.longPressCircle.style.strokeDashoffset = String(circumference * (1 - pct));
+        this.longPressRing.style.left = `${Math.round(clientX - 24)}px`;
+        this.longPressRing.style.top = `${Math.round(clientY - 24)}px`;
+        this.longPressRing.classList.add('open');
+      },
+      onMarqueeUpdate: (rect, clientX, clientY, tileX, tileY) => {
         this.contextMenu.hide();
         this.pendingRect = rect;
-        this.renderer.setMarquee(rect, false);
+        const subTool = this.subToolFlyout.getSubTool(this.mode);
+        this.renderer.setMarquee(rect, false, this.activeZ, this.mode, subTool);
+        this.updateMarqueePill(rect);
+        this.loupe.show(
+          clientX,
+          clientY,
+          tileX,
+          tileY,
+          this.activeZ,
+          this.renderer.getChunkCache(),
+          this.renderer.getLoadedAtlas()
+        );
       },
       onMarqueeCommit: (rect) => {
+        this.loupe.hide();
         this.pendingRect = rect;
-        this.renderer.setMarquee(rect, true);
+        const subTool = this.subToolFlyout.getSubTool(this.mode);
+        this.renderer.setMarquee(rect, true, this.activeZ, this.mode, subTool);
+        this.updateMarqueePill(rect);
         const count =
           (Math.abs(rect.x1 - rect.x0) + 1) * (Math.abs(rect.y1 - rect.y0) + 1);
         this.confirmBar.show(count);
@@ -214,9 +377,69 @@ export class AppShell {
       },
     });
 
-    this.postCommand({ type: 'INIT_WORLD', seed: 1337, scenario: 'm0_diorama' });
+    this.postCommand({ type: 'INIT_WORLD', seed: 1337, scenario: 'fortress' });
+    this.worldInitPosted = true;
+    if (this.localSpeedSeq > 0) {
+      const pendingSpeed: SimSpeed = this.desiredPaused ? 0 : (this.desiredSpeed || 1);
+      this.postCommand({
+        type: 'SET_SPEED',
+        speed: pendingSpeed,
+        seq: this.localSpeedSeq,
+      });
+    }
     void this.storage.ensurePersistentStorage();
     void this.registerPwaPrompt();
+
+    this.autosaveTimer = window.setInterval(() => {
+      if (this.snapshot && !this.snapshot.paused) {
+        this.postCommand({ type: 'REQUEST_SAVE', slotId: 'autosave' });
+      }
+    }, 60_000);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+  }
+
+  private onVisibilityChange = (): void => {
+    if (document.visibilityState === 'hidden' && this.snapshot) {
+      this.postCommand({ type: 'REQUEST_SAVE', slotId: 'autosave' });
+    }
+  };
+
+  private updateMarqueePill(rect: TileRect | null): void {
+    if (!rect) {
+      this.marqueePill.classList.remove('open');
+      return;
+    }
+    const w = Math.abs(rect.x1 - rect.x0) + 1;
+    const h = Math.abs(rect.y1 - rect.y0) + 1;
+    const n = w * h;
+    this.marqueePill.textContent = `${w} × ${h} (${n} tile${n === 1 ? '' : 's'})`;
+    this.marqueePill.classList.add('open');
+  }
+
+  private flushAutosave(): Promise<void> {
+    return new Promise((resolve) => {
+      const timeout = window.setTimeout(() => {
+        this.pendingSaveResolvers.delete('autosave');
+        resolve();
+      }, 1500);
+      this.pendingSaveResolvers.set('autosave', () => {
+        window.clearTimeout(timeout);
+        resolve();
+      });
+      this.postCommand({ type: 'REQUEST_SAVE', slotId: 'autosave' });
+    });
+  }
+
+  private downloadPfSave(slotId: string, bytes: Uint8Array): void {
+    const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pocket-fortress-${slotId}.pfsave`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   private async registerPwaPrompt(): Promise<void> {
@@ -230,8 +453,12 @@ export class AppShell {
           label.textContent = 'Update ready';
           const reloadBtn = document.createElement('button');
           reloadBtn.className = 'btn-confirm';
+          reloadBtn.setAttribute('data-testid', 'sw-reload-btn');
           reloadBtn.textContent = 'Reload';
-          reloadBtn.addEventListener('click', () => {
+          reloadBtn.addEventListener('click', async () => {
+            reloadBtn.disabled = true;
+            reloadBtn.textContent = 'Saving…';
+            await this.flushAutosave();
             void updateSW(true);
           });
           this.swBanner.append(label, reloadBtn);
@@ -244,14 +471,21 @@ export class AppShell {
   }
 
   private setMode(mode: ToolMode): void {
+    const sameMode = this.mode === mode;
     this.mode = mode;
     this.toolbar.setMode(mode);
-    this.clearPendingMarquee();
+    this.subToolFlyout.setMode(mode, sameMode);
+    this.root.classList.toggle('flyout-open', this.subToolFlyout.isOpen());
+    if (!sameMode) {
+      this.clearPendingMarquee();
+    }
     this.contextMenu.hide();
   }
 
   private clearPendingMarquee(): void {
     this.pendingRect = null;
+    this.loupe.hide();
+    this.updateMarqueePill(null);
     this.renderer.setMarquee(null, false);
     this.confirmBar.hide();
   }
@@ -263,6 +497,7 @@ export class AppShell {
   private onWorkerMessage(msg: WorkerOutMessage): void {
     switch (msg.type) {
       case 'READY':
+        this.renderer.resetWorld();
         this.activeZ = msg.defaultZ;
         this.renderer.setActiveZ(msg.defaultZ);
         break;
@@ -277,25 +512,87 @@ export class AppShell {
         }
         break;
 
+      case 'SAVE_EXPORT':
+        void this.handleSaveExport(msg.slotId, new Uint8Array(msg.compressedBuffer));
+        break;
+
       case 'ERROR':
         this.showToast(msg.message);
         break;
     }
   }
 
-  private applySnapshot(snap: UiSnapshot): void {
-    this.snapshot = snap;
-    this.activeZ = snap.activeZ;
-    this.surfaceZ = snap.surfaceZ;
-    this.topBar.update(snap);
-    this.zSlider.update(snap.activeZ, snap.surfaceZ, snap.minZ, snap.maxZ);
+  private async handleSaveExport(slotId: string, bytes: Uint8Array): Promise<void> {
+    const label = slotId === 'autosave' ? 'Autosave' : slotId.replace('slot-', 'Manual Slot ');
+    try {
+      await this.storage.saveSlot(
+        slotId,
+        {
+          id: slotId,
+          label,
+          savedAt: Date.now(),
+          tick: this.snapshot?.tick ?? 0,
+          calendarLabel: this.snapshot?.calendarLabel ?? 'Yr 1 · Thawmarch 1 · Spr',
+          population: this.snapshot?.population ?? 7,
+        },
+        bytes
+      );
+      if (slotId !== 'autosave') {
+        this.saveModal.setStatus(`Saved ${label}.`);
+      }
+      if (this.saveModal.el.classList.contains('open')) {
+        await this.saveModal.refresh();
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      this.saveModal.setStatus(`Save error: ${message}`);
+      this.showToast(`Save failed: ${message}`);
+    } finally {
+      const resolver = this.pendingSaveResolvers.get(slotId);
+      if (resolver) {
+        this.pendingSaveResolvers.delete(slotId);
+        resolver();
+      }
+    }
+  }
 
-    const isInspectOpen = this.inspectSheet.update(snap.inspected, snap.surfaceZ);
+  private applySnapshot(snap: UiSnapshot): void {
+    const snapSeq = snap.speedSeq ?? 0;
+    const effectiveSnap: UiSnapshot =
+      snapSeq < this.localSpeedSeq
+        ? {
+            ...snap,
+            paused: this.desiredPaused,
+            speed: this.desiredPaused ? 0 : this.desiredSpeed,
+          }
+        : snap;
+    if (snapSeq >= this.localSpeedSeq) {
+      this.desiredPaused = snap.paused;
+      if (!snap.paused && snap.speed !== 0) {
+        this.desiredSpeed = snap.speed;
+      }
+    }
+
+    this.snapshot = effectiveSnap;
+    this.activeZ = effectiveSnap.activeZ;
+    this.surfaceZ = effectiveSnap.surfaceZ;
+    this.topBar.update(effectiveSnap);
+    this.zSlider.update(
+      effectiveSnap.activeZ,
+      effectiveSnap.surfaceZ,
+      effectiveSnap.minZ,
+      effectiveSnap.maxZ
+    );
+
+    const isInspectOpen = this.inspectSheet.update(
+      effectiveSnap.inspected,
+      effectiveSnap.surfaceZ
+    );
     this.root.classList.toggle('inspect-open', isInspectOpen);
 
-    if (snap.alerts.length > 0 && snap.alerts[0].id !== this.lastAlertId) {
-      this.lastAlertId = snap.alerts[0].id;
-      this.showToast(snap.alerts[0].text);
+    if (effectiveSnap.alerts.length > 0 && effectiveSnap.alerts[0].id !== this.lastAlertId) {
+      this.lastAlertId = effectiveSnap.alerts[0].id;
+      this.showToast(effectiveSnap.alerts[0].text);
     }
   }
 
@@ -313,6 +610,11 @@ export class AppShell {
   }
 
   dispose(): void {
+    if (this.autosaveTimer !== null) {
+      window.clearInterval(this.autosaveTimer);
+      this.autosaveTimer = null;
+    }
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.gesture?.dispose();
     this.worker.terminate();
     this.renderer.dispose();

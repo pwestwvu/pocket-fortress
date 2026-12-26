@@ -1,4 +1,4 @@
-import type { ToolMode, TileRect } from '../shared/types';
+import type { TileRect, ToolMode } from '../shared/types';
 import type { CameraController } from './CameraController';
 
 interface PointerState {
@@ -7,7 +7,12 @@ interface PointerState {
   startY: number;
   lastX: number;
   lastY: number;
+  lastClientX: number;
+  lastClientY: number;
   downAt: number;
+  lastMoveAt: number;
+  vx: number;
+  vy: number;
 }
 
 export interface GestureCallbacks {
@@ -15,7 +20,8 @@ export interface GestureCallbacks {
   onCameraChange: () => void;
   onTapInspect: (tx: number, ty: number) => void;
   onLongPress: (tx: number, ty: number, clientX: number, clientY: number) => void;
-  onMarqueeUpdate: (rect: TileRect, clientX: number, clientY: number) => void;
+  onLongPressProgress?: (clientX: number, clientY: number, pct: number) => void;
+  onMarqueeUpdate: (rect: TileRect, clientX: number, clientY: number, tileX: number, tileY: number) => void;
   onMarqueeCommit: (rect: TileRect) => void;
   onMarqueeCancel: () => void;
 }
@@ -23,6 +29,8 @@ export interface GestureCallbacks {
 export class GestureInput {
   private pointers = new Map<number, PointerState>();
   private longPressTimer: number | null = null;
+  private longPressRaf: number | null = null;
+  private inertiaRaf: number | null = null;
   private draggingTool = false;
   private toolStartTile: { tx: number; ty: number } | null = null;
   private currentRect: TileRect | null = null;
@@ -75,21 +83,89 @@ export class GestureInput {
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
+    this.cancelInertia();
     const rect = this.element.getBoundingClientRect();
     const factor = e.deltaY < 0 ? 1.12 : 0.89;
     this.camera.zoomAtScreenPoint(factor, e.clientX - rect.left, e.clientY - rect.top);
     this.callbacks.onCameraChange();
   };
 
+  private cancelInertia(): void {
+    if (this.inertiaRaf !== null) {
+      window.cancelAnimationFrame(this.inertiaRaf);
+      this.inertiaRaf = null;
+    }
+  }
+
+  private startInertia(vx: number, vy: number): void {
+    this.cancelInertia();
+    let curVx = Math.max(-2.5, Math.min(2.5, vx));
+    let curVy = Math.max(-2.5, Math.min(2.5, vy));
+    let lastTs = performance.now();
+
+    const step = (ts: number): void => {
+      const dt = Math.min(32, Math.max(1, ts - lastTs));
+      lastTs = ts;
+      this.camera.panByScreenDelta(curVx * dt, curVy * dt);
+      this.callbacks.onCameraChange();
+
+      const decay = Math.pow(0.9, dt / 16);
+      curVx *= decay;
+      curVy *= decay;
+
+      if (Math.hypot(curVx, curVy) > 0.04) {
+        this.inertiaRaf = window.requestAnimationFrame(step);
+      } else {
+        this.inertiaRaf = null;
+      }
+    };
+
+    this.inertiaRaf = window.requestAnimationFrame(step);
+  }
+
   private clearLongPress(): void {
     if (this.longPressTimer !== null) {
       window.clearTimeout(this.longPressTimer);
       this.longPressTimer = null;
     }
+    if (this.longPressRaf !== null) {
+      window.cancelAnimationFrame(this.longPressRaf);
+      this.longPressRaf = null;
+    }
+    this.callbacks.onLongPressProgress?.(0, 0, 0);
+  }
+
+  private startLongPressProgress(pointerId: number): void {
+    const tick = (): void => {
+      const ptr = this.pointers.get(pointerId);
+      if (!ptr || this.pointers.size !== 1 || this.draggingTool) {
+        this.longPressRaf = null;
+        this.callbacks.onLongPressProgress?.(0, 0, 0);
+        return;
+      }
+      const moved = Math.hypot(ptr.lastX - ptr.startX, ptr.lastY - ptr.startY);
+      if (moved >= 8) {
+        this.longPressRaf = null;
+        this.callbacks.onLongPressProgress?.(0, 0, 0);
+        return;
+      }
+      const elapsed = performance.now() - ptr.downAt;
+      if (elapsed >= 150 && elapsed < 450) {
+        const pct = Math.min(1, (elapsed - 150) / 300);
+        this.callbacks.onLongPressProgress?.(ptr.lastClientX, ptr.lastClientY, pct);
+      }
+      if (elapsed < 450 && this.longPressTimer !== null) {
+        this.longPressRaf = window.requestAnimationFrame(tick);
+      } else {
+        this.longPressRaf = null;
+      }
+    };
+    this.longPressRaf = window.requestAnimationFrame(tick);
   }
 
   private onPointerDown = (e: PointerEvent): void => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    this.cancelInertia();
     try {
       this.element.setPointerCapture(e.pointerId);
     } catch {
@@ -99,6 +175,7 @@ export class GestureInput {
     const rect = this.element.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
+    const now = performance.now();
 
     this.pointers.set(e.pointerId, {
       id: e.pointerId,
@@ -106,7 +183,12 @@ export class GestureInput {
       startY: y,
       lastX: x,
       lastY: y,
-      downAt: performance.now(),
+      lastClientX: e.clientX,
+      lastClientY: e.clientY,
+      downAt: now,
+      lastMoveAt: now,
+      vx: 0,
+      vy: 0,
     });
 
     if (this.pointers.size === 1) {
@@ -117,10 +199,12 @@ export class GestureInput {
       this.clearLongPress();
       this.longPressTimer = window.setTimeout(() => {
         if (this.pointers.size === 1 && !this.draggingTool) {
+          this.callbacks.onLongPressProgress?.(0, 0, 0);
           this.callbacks.onLongPress(startTile.tx, startTile.ty, e.clientX, e.clientY);
           this.longPressTimer = null;
         }
       }, 450);
+      this.startLongPressProgress(e.pointerId);
     } else if (this.pointers.size === 2) {
       // 2-finger gesture immediately cancels long press & unconfirmed tool drag
       this.clearLongPress();
@@ -144,10 +228,13 @@ export class GestureInput {
     const rect = this.element.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
+    const now = performance.now();
 
     if (this.pointers.size >= 2) {
       ptr.lastX = x;
       ptr.lastY = y;
+      ptr.lastClientX = e.clientX;
+      ptr.lastClientY = e.clientY;
       const [p1, p2] = Array.from(this.pointers.values());
       const dist = Math.hypot(p2.lastX - p1.lastX, p2.lastY - p1.lastY) || 1;
       const midX = (p1.lastX + p2.lastX) / 2;
@@ -183,15 +270,29 @@ export class GestureInput {
           x1: Math.max(start.tx, curTile.tx),
           y1: Math.max(start.ty, curTile.ty),
         };
-        this.callbacks.onMarqueeUpdate(this.currentRect, e.clientX, e.clientY);
+        this.callbacks.onMarqueeUpdate(
+          this.currentRect,
+          e.clientX,
+          e.clientY,
+          curTile.tx,
+          curTile.ty
+        );
       } else {
-        this.camera.panByScreenDelta(x - ptr.lastX, y - ptr.lastY);
+        const dx = x - ptr.lastX;
+        const dy = y - ptr.lastY;
+        const dt = Math.max(1, now - ptr.lastMoveAt);
+        ptr.vx = ptr.vx * 0.5 + (dx / dt) * 0.5;
+        ptr.vy = ptr.vy * 0.5 + (dy / dt) * 0.5;
+        this.camera.panByScreenDelta(dx, dy);
         this.callbacks.onCameraChange();
       }
     }
 
     ptr.lastX = x;
     ptr.lastY = y;
+    ptr.lastClientX = e.clientX;
+    ptr.lastClientY = e.clientY;
+    ptr.lastMoveAt = now;
   };
 
   private onPointerUp = (e: PointerEvent): void => {
@@ -203,7 +304,8 @@ export class GestureInput {
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     const moved = Math.hypot(x - ptr.startX, y - ptr.startY);
-    const elapsed = performance.now() - ptr.downAt;
+    const now = performance.now();
+    const elapsed = now - ptr.downAt;
 
     if (this.pointers.size === 1) {
       if (this.draggingTool && this.currentRect) {
@@ -211,6 +313,8 @@ export class GestureInput {
       } else if (moved < 8 && elapsed < 250) {
         const tile = this.camera.screenToTile(x, y);
         this.callbacks.onTapInspect(tile.tx, tile.ty);
+      } else if (moved >= 8 && now - ptr.lastMoveAt < 80 && Math.hypot(ptr.vx, ptr.vy) > 0.08) {
+        this.startInertia(ptr.vx, ptr.vy);
       }
     } else if (this.pointers.size === 2) {
       this.camera.snapZoomIfClose();
@@ -225,6 +329,7 @@ export class GestureInput {
 
   private onPointerCancel = (e: PointerEvent): void => {
     this.clearLongPress();
+    this.cancelInertia();
     if (this.draggingTool) {
       this.callbacks.onMarqueeCancel();
     }
@@ -236,6 +341,7 @@ export class GestureInput {
 
   dispose(): void {
     this.clearLongPress();
+    this.cancelInertia();
     this.element.removeEventListener('pointerdown', this.onPointerDown);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);

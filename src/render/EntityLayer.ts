@@ -27,6 +27,14 @@ export class EntityLayer {
     }
   }
 
+  clear(): void {
+    for (const item of this.pool.values()) {
+      this.container.removeChild(item.root);
+      item.root.destroy({ children: true });
+    }
+    this.pool.clear();
+  }
+
   applyDelta(delta: EntityDelta): void {
     const removed = new Uint32Array(delta.removedIdsBuffer);
     for (let i = 0; i < removed.length; i++) {

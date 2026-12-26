@@ -1,7 +1,7 @@
 import { Application, Container, TextureStyle } from 'pixi.js';
 import { DB32 } from '../shared/constants';
 import type { DirtyChunkDiff, EntityDelta } from '../shared/protocol';
-import type { TileRect } from '../shared/types';
+import type { TileRect, ToolMode } from '../shared/types';
 import { type LoadedAtlas, loadTileAtlas } from './AtlasLoader';
 import { CameraController } from './CameraController';
 import { ChunkCache } from './ChunkCache';
@@ -16,7 +16,7 @@ export class PixiRenderer {
   private chunkCache = new ChunkCache();
   private chunkMeshes: ChunkMeshManager | null = null;
   private entityLayer: EntityLayer | null = null;
-  private overlayLayer = new OverlayLayer();
+  private overlayLayer: OverlayLayer;
   private host: HTMLElement;
   private onContextLossChange?: (lost: boolean) => void;
   private resizeObserver: ResizeObserver | null = null;
@@ -26,6 +26,7 @@ export class PixiRenderer {
   constructor(host: HTMLElement, onContextLossChange?: (lost: boolean) => void) {
     this.host = host;
     this.onContextLossChange = onContextLossChange;
+    this.overlayLayer = new OverlayLayer(this.chunkCache);
   }
 
   async init(): Promise<void> {
@@ -42,10 +43,14 @@ export class PixiRenderer {
     });
     this.app = app;
 
+    app.canvas.classList.add('fortress-canvas');
     app.canvas.style.display = 'block';
     app.canvas.style.width = '100%';
     app.canvas.style.height = '100%';
     app.canvas.style.touchAction = 'none';
+    app.canvas.style.userSelect = 'none';
+    (app.canvas.style as CSSStyleDeclaration & { webkitUserSelect?: string }).webkitUserSelect =
+      'none';
     app.canvas.setAttribute('data-testid', 'fortress-canvas');
     this.host.appendChild(app.canvas);
 
@@ -55,6 +60,7 @@ export class PixiRenderer {
       this.onContextLossChange?.(true);
     });
     app.canvas.addEventListener('webglcontextrestored', () => {
+      this.atlas?.baseTexture.source.update();
       this.chunkMeshes?.rebuildAllVisible();
       app.ticker.start();
       this.onContextLossChange?.(false);
@@ -72,8 +78,31 @@ export class PixiRenderer {
     app.stage.addChild(this.worldContainer);
 
     this.syncViewport();
-    this.resizeObserver = new ResizeObserver(() => this.syncViewport());
+    this.resizeObserver = new ResizeObserver(() => this.onResize());
     this.resizeObserver.observe(this.host);
+    window.addEventListener('resize', this.onResize);
+    window.visualViewport?.addEventListener('resize', this.onResize);
+  }
+
+  private onResize = (): void => {
+    this.app?.resize();
+    this.syncViewport();
+  };
+
+  resetWorld(): void {
+    this.chunkCache.clear();
+    this.entityLayer?.clear();
+    this.overlayLayer.setMarquee(null, false);
+    this.overlayLayer.setInspectedTile(null, null);
+    this.chunkMeshes?.rebuildAllVisible();
+  }
+
+  getChunkCache(): ChunkCache {
+    return this.chunkCache;
+  }
+
+  getLoadedAtlas(): LoadedAtlas | null {
+    return this.atlas;
   }
 
   syncViewport(): void {
@@ -105,8 +134,14 @@ export class PixiRenderer {
     this.entityLayer?.applyDelta(delta);
   }
 
-  setMarquee(rect: TileRect | null, confirmed = false): void {
-    this.overlayLayer.setMarquee(rect, confirmed);
+  setMarquee(
+    rect: TileRect | null,
+    confirmed = false,
+    activeZ?: number,
+    tool: ToolMode = 'dig',
+    subTool?: string
+  ): void {
+    this.overlayLayer.setMarquee(rect, confirmed, activeZ, tool, subTool);
   }
 
   setInspectedTile(tx: number | null, ty: number | null): void {
@@ -124,6 +159,8 @@ export class PixiRenderer {
 
   dispose(): void {
     this.resizeObserver?.disconnect();
+    window.removeEventListener('resize', this.onResize);
+    window.visualViewport?.removeEventListener('resize', this.onResize);
     this.app?.destroy(true, { children: true });
     this.app = null;
   }

@@ -13,6 +13,8 @@ export class ContextMenu {
 
     const actions: Array<{ id: string; label: string }> = [
       { id: 'inspect', label: '🔍 Inspect Tile' },
+      { id: 'prioritize_job', label: '★ Prioritize Job' },
+      { id: 'forbid_toggle', label: '⊘ Forbid / Claim' },
       { id: 'cancel_designation', label: '✕ Cancel Designation' },
       { id: 'center_here', label: '⌖ Center Camera' },
     ];
@@ -20,6 +22,7 @@ export class ContextMenu {
     for (const a of actions) {
       const btn = document.createElement('button');
       btn.textContent = a.label;
+      btn.setAttribute('data-testid', `context-${a.id}`);
       btn.addEventListener('click', () => {
         this.hide();
         callbacks.onAction(a.id, this.tx, this.ty);
@@ -31,8 +34,8 @@ export class ContextMenu {
   show(tx: number, ty: number, clientX: number, clientY: number): void {
     this.tx = tx;
     this.ty = ty;
-    const left = Math.max(12, Math.min(window.innerWidth - 196, clientX - 88));
-    const top = Math.max(56, Math.min(window.innerHeight - 190, clientY - 24));
+    const left = Math.max(12, Math.min(window.innerWidth - 208, clientX - 96));
+    const top = Math.max(56, Math.min(window.innerHeight - 280, clientY - 24));
     this.el.style.left = `${left}px`;
     this.el.style.top = `${top}px`;
     this.el.classList.add('open');

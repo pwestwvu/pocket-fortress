@@ -31,12 +31,16 @@ html,
 body {
   margin: 0;
   padding: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
   background: var(--db-bg);
   color: var(--db-white);
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto,
     sans-serif;
   font-size: 13px;
   overflow: hidden;
+  overflow-x: clip;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -66,12 +70,14 @@ button {
 }
 
 button:active {
-  transform: scale(0.97);
+  filter: brightness(1.15);
 }
 
 .app-shell {
   position: fixed;
   inset: 0;
+  width: 100%;
+  max-width: 100vw;
   overflow: hidden;
   height: var(--app-height, 100vh);
   background: var(--db-bg);
@@ -87,7 +93,24 @@ button:active {
   position: absolute;
   inset: 0;
   z-index: 1;
+  overflow: hidden;
+  max-width: 100%;
   touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.canvas-host canvas,
+.fortress-canvas,
+[data-testid='fortress-canvas'] {
+  display: block;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 /* Top Bar */
@@ -96,6 +119,7 @@ button:active {
   top: env(safe-area-inset-top, 0px);
   left: env(safe-area-inset-left, 0px);
   right: env(safe-area-inset-right, 0px);
+  max-width: 100%;
   height: 48px;
   z-index: 20;
   background: rgba(34, 32, 52, 0.92);
@@ -111,12 +135,21 @@ button:active {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .top-cluster::-webkit-scrollbar {
   display: none;
+}
+
+[data-testid='pause-btn'],
+[data-testid='speed-btn'] {
+  width: 44px;
+  min-width: 44px;
+  flex-shrink: 0;
+  padding: 0;
 }
 
 .stat-pill {
@@ -497,4 +530,262 @@ button:active {
   .confirm-bar {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
   }
+}
+
+/* Alerts Bell & Popover */
+.alerts-btn {
+  position: relative;
+}
+
+.alerts-badge {
+  display: none;
+  background: var(--db-coral);
+  color: var(--db-void);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  line-height: 1.2;
+}
+
+.alerts-badge.has-alerts {
+  display: inline-block;
+}
+
+.alerts-popover {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 52px);
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
+  width: min(320px, calc(100vw - 16px));
+  max-height: 46vh;
+  z-index: 36;
+  background: rgba(34, 32, 52, 0.97);
+  border: 1px solid var(--db-sand);
+  border-radius: 12px;
+  padding: 10px;
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.alerts-popover.open {
+  display: flex;
+}
+
+.alert-row {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 11px;
+  line-height: 1.3;
+  padding: 6px 10px;
+}
+
+.alert-row.alert-warn {
+  border-color: var(--db-amber);
+}
+
+.alert-row.alert-critical {
+  border-color: var(--db-coral);
+  background: var(--db-plum);
+}
+
+/* Sub-Tool Flyout (48pt) */
+.subtool-flyout {
+  position: absolute;
+  left: env(safe-area-inset-left, 0px);
+  right: env(safe-area-inset-right, 0px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 56px);
+  height: 48px;
+  z-index: 19;
+  background: rgba(34, 32, 52, 0.92);
+  border-top: 1px solid var(--db-divider);
+  display: none;
+  align-items: center;
+  padding: 2px 8px;
+  gap: 8px;
+  overflow-x: auto;
+  touch-action: pan-x;
+  scrollbar-width: none;
+}
+
+.subtool-flyout::-webkit-scrollbar {
+  display: none;
+}
+
+.subtool-flyout.open {
+  display: flex;
+}
+
+.subtool-pill {
+  flex: 0 0 auto;
+  min-width: 48px;
+  height: 44px;
+  padding: 0 10px;
+  font-size: 11px;
+  border-color: var(--db-divider);
+}
+
+.subtool-pill.active {
+  background: var(--db-panel);
+  border-color: var(--db-cyan);
+  color: var(--db-cyan);
+}
+
+.app-shell.flyout-open .confirm-bar {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 112px);
+}
+
+/* Landscape Rail Scroll Cue */
+.rail-scroll-cue {
+  display: none;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .rail-scroll-cue {
+    display: inline-flex;
+    position: sticky;
+    bottom: 0;
+    background: var(--db-panel);
+    border-color: var(--db-sky);
+  }
+
+  .subtool-flyout {
+    left: calc(env(safe-area-inset-left, 0px) + 68px);
+    right: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    max-width: calc(100vw - 140px);
+    border: 1px solid var(--db-divider);
+    border-radius: 10px;
+  }
+
+  .app-shell.flyout-open .confirm-bar {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 64px);
+  }
+}
+
+/* 96x96pt Magnifier Loupe */
+.magnifier-loupe {
+  position: fixed;
+  width: 96px;
+  height: 96px;
+  z-index: 34;
+  border: 2px solid var(--db-cyan);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  display: none;
+  image-rendering: pixelated;
+}
+
+.magnifier-loupe.open {
+  display: block;
+}
+
+/* Live Marquee Dimensions Pill */
+.marquee-pill {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 56px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  background: rgba(34, 32, 52, 0.94);
+  border: 1px solid var(--db-royal);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--db-gold);
+  pointer-events: none;
+  display: none;
+}
+
+.marquee-pill.open {
+  display: block;
+}
+
+/* Long-Press Radial Progress Ring */
+.long-press-ring {
+  position: fixed;
+  width: 48px;
+  height: 48px;
+  z-index: 34;
+  pointer-events: none;
+  display: none;
+}
+
+.long-press-ring.open {
+  display: block;
+}
+
+.long-press-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.long-press-ring .lp-track {
+  fill: none;
+  stroke: rgba(155, 173, 183, 0.25);
+  stroke-width: 4;
+}
+
+.long-press-ring .lp-fill {
+  fill: none;
+  stroke: var(--db-cyan);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+/* Save Modal */
+.save-banner {
+  border-color: var(--db-amber);
+  background: var(--db-plum);
+}
+
+.save-slot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.save-slot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.save-slot-title {
+  font-weight: 700;
+  color: var(--db-white);
+  font-size: 13px;
+}
+
+.save-slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.save-slot-actions button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.save-import-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sr-only-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }

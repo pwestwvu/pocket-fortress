@@ -1,7 +1,14 @@
 import {
+  CHUNK_SIZE,
   CHUNK_TILES,
+  CHUNKS_PER_AXIS,
   CHUNKS_PER_SLICE,
+  MAP_DEPTH,
+  MAP_HEIGHT,
+  MAP_WIDTH,
   SPARSE_CELL_BYTES,
+  unpackVisualMaterial,
+  unpackVisualShape,
 } from '../shared/constants';
 import { ChunkDiffMode, type DirtyChunkDiff } from '../shared/protocol';
 
@@ -11,8 +18,19 @@ export interface CachedChunkData {
   overlay: Uint16Array;
 }
 
+export interface CachedTileInfo {
+  shape: number;
+  materialId: number;
+  flags: number;
+  overlay: number;
+}
+
 export class ChunkCache {
   private slices = new Map<number, CachedChunkData[]>();
+
+  clear(): void {
+    this.slices.clear();
+  }
 
   private getOrCreateSlice(z: number): CachedChunkData[] {
     let slice = this.slices.get(z);
@@ -30,12 +48,40 @@ export class ChunkCache {
   getChunk(z: number, cx: number, cy: number): CachedChunkData | null {
     const slice = this.slices.get(z);
     if (!slice) return null;
-    return slice[cy * 3 + cx] ?? null;
+    return slice[cy * CHUNKS_PER_AXIS + cx] ?? null;
+  }
+
+  getTile(x: number, y: number, z: number): CachedTileInfo | null {
+    if (
+      x < 0 ||
+      x >= MAP_WIDTH ||
+      y < 0 ||
+      y >= MAP_HEIGHT ||
+      z < 0 ||
+      z >= MAP_DEPTH
+    ) {
+      return null;
+    }
+    const cx = Math.floor(x / CHUNK_SIZE);
+    const cy = Math.floor(y / CHUNK_SIZE);
+    const chunk = this.getChunk(z, cx, cy);
+    if (!chunk) return null;
+
+    const lx = x % CHUNK_SIZE;
+    const ly = y % CHUNK_SIZE;
+    const localIdx = ly * CHUNK_SIZE + lx;
+    const code = chunk.material[localIdx];
+    return {
+      shape: unpackVisualShape(code),
+      materialId: unpackVisualMaterial(code),
+      flags: chunk.flags[localIdx],
+      overlay: chunk.overlay[localIdx],
+    };
   }
 
   applyDiff(diff: DirtyChunkDiff): void {
     const slice = this.getOrCreateSlice(diff.z);
-    const chunk = slice[diff.cy * 3 + diff.cx];
+    const chunk = slice[diff.cy * CHUNKS_PER_AXIS + diff.cx];
     if (!chunk) return;
 
     if (diff.mode === ChunkDiffMode.FullChunk) {

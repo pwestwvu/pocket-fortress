@@ -1,9 +1,12 @@
-import { Container, Mesh, MeshGeometry } from 'pixi.js';
+import { Container, Graphics, Mesh, MeshGeometry } from 'pixi.js';
 import {
   CHUNK_SIZE,
   CHUNK_TILES,
   CHUNKS_PER_AXIS,
+  DB32,
+  SpriteId,
   TILE_PX,
+  TileFlag,
   TileShape,
   unpackVisualMaterial,
   unpackVisualShape,
@@ -14,6 +17,7 @@ import type { ChunkCache } from './ChunkCache';
 interface ChunkMeshPair {
   terrainMesh: Mesh;
   overlayMesh: Mesh;
+  forbidGraphics: Graphics;
   terrainPos: Float32Array;
   terrainUv: Float32Array;
   overlayPos: Float32Array;
@@ -65,7 +69,11 @@ export class ChunkMeshManager {
 
         const activePair = this.createChunkPair(cx, cy);
         this.activeChunks.push(activePair);
-        this.activeLayer.addChild(activePair.terrainMesh, activePair.overlayMesh);
+        this.activeLayer.addChild(
+          activePair.terrainMesh,
+          activePair.overlayMesh,
+          activePair.forbidGraphics
+        );
       }
     }
   }
@@ -89,14 +97,18 @@ export class ChunkMeshManager {
 
     const terrainMesh = new Mesh({ geometry: terrainGeom, texture: this.atlas.baseTexture });
     const overlayMesh = new Mesh({ geometry: overlayGeom, texture: this.atlas.baseTexture });
+    const forbidGraphics = new Graphics();
     terrainMesh.x = cx * CHUNK_SIZE * TILE_PX;
     terrainMesh.y = cy * CHUNK_SIZE * TILE_PX;
     overlayMesh.x = terrainMesh.x;
     overlayMesh.y = terrainMesh.y;
+    forbidGraphics.x = terrainMesh.x;
+    forbidGraphics.y = terrainMesh.y;
 
     return {
       terrainMesh,
       overlayMesh,
+      forbidGraphics,
       terrainPos,
       terrainUv,
       overlayPos,
@@ -140,6 +152,10 @@ export class ChunkMeshManager {
     const invW = 1 / this.atlas.atlasWidth;
     const invH = 1 / this.atlas.atlasHeight;
 
+    if (!isBelow) {
+      pair.forbidGraphics.clear();
+    }
+
     for (let localIdx = 0; localIdx < CHUNK_TILES; localIdx++) {
       const lx = localIdx % CHUNK_SIZE;
       const ly = Math.floor(localIdx / CHUNK_SIZE);
@@ -149,6 +165,16 @@ export class ChunkMeshManager {
 
       if (!data) {
         pair.terrainPos.fill(0, vOff, vOff + 8);
+        pair.overlayPos.fill(0, vOff, vOff + 8);
+        continue;
+      }
+
+      const flags = data.flags[localIdx];
+      const isRevealed = (flags & TileFlag.REVEALED) !== 0;
+
+      if (!isRevealed) {
+        const voidFrame = this.atlas.framesById[SpriteId.AIR_VOID] ?? this.atlas.framesById[0];
+        this.writeQuad(pair.terrainPos, pair.terrainUv, vOff, px, py, voidFrame, invW, invH);
         pair.overlayPos.fill(0, vOff, vOff + 8);
         continue;
       }
@@ -171,6 +197,13 @@ export class ChunkMeshManager {
         this.writeQuad(pair.overlayPos, pair.overlayUv, vOff, px, py, frame, invW, invH);
       } else {
         pair.overlayPos.fill(0, vOff, vOff + 8);
+      }
+
+      if (!isBelow && (flags & TileFlag.FORBIDDEN) !== 0) {
+        pair.forbidGraphics
+          .rect(px + 1, py + 1, TILE_PX - 2, TILE_PX - 2)
+          .fill({ color: DB32.CORAL_RED, alpha: 0.32 })
+          .stroke({ color: DB32.CRIMSON_RED, width: 1, alpha: 0.9 });
       }
     }
 

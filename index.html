@@ -22,15 +22,25 @@
     <title>Pocket Fortress</title>
     <script>
       (function () {
-        function syncHeight() {
+        function syncViewport() {
           document.documentElement.style.setProperty(
             '--app-height',
             window.innerHeight + 'px'
           );
+          var meta = document.querySelector('meta[name="viewport"]');
+          if (meta && window.innerWidth > 0) {
+            meta.setAttribute(
+              'content',
+              'width=' + window.innerWidth + ', initial-scale=1, viewport-fit=cover'
+            );
+          }
         }
-        syncHeight();
-        window.addEventListener('resize', syncHeight);
-        window.addEventListener('orientationchange', syncHeight);
+        syncViewport();
+        window.addEventListener('resize', syncViewport);
+        window.addEventListener('orientationchange', syncViewport);
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener('resize', syncViewport);
+        }
       })();
     </script>
   </head>

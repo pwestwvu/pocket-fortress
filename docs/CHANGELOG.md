@@ -5,6 +5,20 @@ All notable design, asset, engine, and gameplay updates for **Pocket Fortress** 
 
 ---
 
+## [M1] — Engine, Touch Shell, Save System & Offline PWA (In Progress)
+
+### Added
+- **PixiJS v8 Renderer (`src/render/`)**: Added `ChunkCache.clear()` and `getTile(x, y, z)`, `EntityLayer.clear()`, `PixiRenderer.resetWorld()`, `atlas.baseTexture.source.update()` on `webglcontextrestored`, `TileFlag.REVEALED` & `TileFlag.FORBIDDEN` chunk rendering in `ChunkMeshManager`, and per-tile `#d95763` (`DB32.CORAL_RED`) invalid-tile marquee highlights in `OverlayLayer`.
+- **Touch UX, Gestures & Adaptive HUD (`src/render/`, `src/ui/`)**:
+  - Added 1-finger pan inertia/deceleration and `150 ms -> 450 ms` long-press radial fill ring in `GestureInput` + `AppShell`.
+  - Added `96×96 pt` 2D `<canvas>` `MagnifierLoupe` (`3×` tile zoom, `1 px` `#5fcde4` crosshair, `-72 pt` / `+72 pt` top-edge flip) and toggle in Settings.
+  - Added `48 pt` horizontal-scroll `SubToolFlyout` for `Dig`, `Build`, `Zone`, `Stockpile`, `Orders`, and `Military` (toggles on re-tap of active mode).
+  - Added live `W × H (N tiles)` marquee pill, `ConfirmBar` resize re-drag flow, `▼ +2` landscape mode rail scroll cue, Alerts bell badge + event log popover, and `Prioritize Job` / `Forbid / Claim` context menu actions.
+- **Saves & Offline PWA (`src/ui/SaveModal.ts`, `src/ui/AppShell.ts`)**: Added `SaveModal` (Safari storage-isolation banner, `Autosave` + `3` Manual Slots, `.pfsave` export download & file import), periodic/visibility-hidden autosave, and autosave flush before `updateSW(true)` on Service Worker reload.
+- **E2E Verification (`tests/e2e/m1.spec.ts`)**: Added Playwright WebKit iPhone 13 portrait & landscape tests covering Z-slider, `SubToolFlyout`, drag-rect + `MagnifierLoupe` + `ConfirmBar`, long-press `ContextMenu`, `SaveModal` save/load + `.pfsave` export, and offline `context.setOffline(true)` reload.
+
+---
+
 ## [M0.2] — Web Worker Multi-Z Diorama, Touch Shell, PWA, CI & GitHub Pages (Complete)
 
 ### Added

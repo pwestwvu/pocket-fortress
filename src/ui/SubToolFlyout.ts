@@ -1,0 +1,129 @@
+import type { ToolMode } from '../shared/types';
+
+export interface SubToolDef {
+  id: string;
+  label: string;
+}
+
+const SUBTOOLS_BY_MODE: Record<Exclude<ToolMode, 'look'>, SubToolDef[]> = {
+  dig: [
+    { id: 'mine', label: 'Mine' },
+    { id: 'channel', label: 'Chan' },
+    { id: 'ramp', label: 'Ramp' },
+    { id: 'stair', label: 'Stair' },
+    { id: 'chop', label: 'Chop' },
+    { id: 'gather', label: 'Gather' },
+    { id: 'smooth', label: 'Smooth' },
+    { id: 'cancel', label: 'Cancel' },
+  ],
+  build: [
+    { id: 'wall', label: 'Wall' },
+    { id: 'floor', label: 'Floor' },
+    { id: 'door', label: 'Door' },
+    { id: 'workshop', label: 'Bench' },
+    { id: 'furniture', label: 'Furn' },
+  ],
+  zone: [
+    { id: 'meeting', label: 'Meeting' },
+    { id: 'dining', label: 'Dining' },
+    { id: 'dorm', label: 'Dorm' },
+    { id: 'safe_zone', label: 'Safe' },
+    { id: 'farm', label: 'Farm' },
+  ],
+  stockpile: [
+    { id: 'stone', label: 'Stone' },
+    { id: 'wood', label: 'Wood' },
+    { id: 'food', label: 'Food' },
+    { id: 'ore', label: 'Ore' },
+    { id: 'refuse', label: 'Refuse' },
+    { id: 'all', label: 'All' },
+  ],
+  orders: [
+    { id: 'workshops', label: 'Workshops' },
+    { id: 'standing', label: 'Standing' },
+    { id: 'labors', label: 'Labors' },
+  ],
+  military: [
+    { id: 'squads', label: 'Squads' },
+    { id: 'station', label: 'Station' },
+    { id: 'patrol', label: 'Patrol' },
+    { id: 'recall', label: 'Recall' },
+  ],
+};
+
+export class SubToolFlyout {
+  readonly el = document.createElement('div');
+  private currentMode: ToolMode = 'look';
+  private open = false;
+  private selectedByMode = new Map<ToolMode, string>();
+  private onSelectSubTool: (mode: ToolMode, subTool: string) => void;
+
+  constructor(onSelectSubTool: (mode: ToolMode, subTool: string) => void) {
+    this.onSelectSubTool = onSelectSubTool;
+    this.el.className = 'subtool-flyout';
+    this.el.setAttribute('data-testid', 'subtool-flyout');
+    this.el.setAttribute('role', 'toolbar');
+    this.el.setAttribute('aria-label', 'Sub-Tools');
+
+    for (const [mode, list] of Object.entries(SUBTOOLS_BY_MODE)) {
+      this.selectedByMode.set(mode as ToolMode, list[0].id);
+    }
+  }
+
+  getSubTool(mode: ToolMode): string | undefined {
+    return this.selectedByMode.get(mode);
+  }
+
+  isOpen(): boolean {
+    return this.open;
+  }
+
+  setMode(mode: ToolMode, toggleIfSame = false): void {
+    if (mode === 'look') {
+      this.currentMode = 'look';
+      this.hide();
+      return;
+    }
+
+    if (toggleIfSame && mode === this.currentMode) {
+      if (this.open) {
+        this.hide();
+      } else {
+        this.showForMode(mode);
+      }
+      return;
+    }
+
+    this.currentMode = mode;
+    this.showForMode(mode);
+  }
+
+  hide(): void {
+    this.open = false;
+    this.el.classList.remove('open');
+  }
+
+  private showForMode(mode: Exclude<ToolMode, 'look'>): void {
+    const items = SUBTOOLS_BY_MODE[mode];
+    const activeId = this.selectedByMode.get(mode) ?? items[0].id;
+    this.el.innerHTML = '';
+
+    for (const item of items) {
+      const btn = document.createElement('button');
+      btn.className = 'subtool-pill';
+      if (item.id === activeId) btn.classList.add('active');
+      btn.textContent = item.label;
+      btn.setAttribute('data-testid', `subtool-${item.id}`);
+      btn.setAttribute('aria-pressed', item.id === activeId ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        this.selectedByMode.set(mode, item.id);
+        this.showForMode(mode);
+        this.onSelectSubTool(mode, item.id);
+      });
+      this.el.appendChild(btn);
+    }
+
+    this.open = true;
+    this.el.classList.add('open');
+  }
+}

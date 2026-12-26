@@ -11,7 +11,7 @@ export type SimCommand =
   | { type: 'INIT_WORLD'; seed: number; scenario: 'm0_diorama' | 'fortress' }
   | { type: 'GENERATE_WORLD'; seed: number; size: 'tiny' | 'small'; historyYears: 50 | 100 }
   | { type: 'SELECT_EMBARK'; wx: number; wy: number; cursorSize: 2 | 3; settlementName: string; crew?: unknown }
-  | { type: 'SET_SPEED'; speed: SimSpeed }
+  | { type: 'SET_SPEED'; speed: SimSpeed; seq?: number }
   | { type: 'STEP_TICKS'; count: number }
   | { type: 'SET_VIEW_Z'; z: number }
   | {

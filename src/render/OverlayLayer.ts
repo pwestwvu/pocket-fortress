@@ -1,28 +1,107 @@
 import { Container, Graphics } from 'pixi.js';
-import { DB32, TILE_PX } from '../shared/constants';
-import type { TileRect } from '../shared/types';
+import { DB32, MaterialId, TILE_PX, TileShape } from '../shared/constants';
+import type { TileRect, ToolMode } from '../shared/types';
+import type { ChunkCache } from './ChunkCache';
+
+export function isMarqueeTileValid(
+  cache: ChunkCache,
+  tx: number,
+  ty: number,
+  z: number,
+  tool: ToolMode,
+  subTool?: string
+): boolean {
+  const tile = cache.getTile(tx, ty, z);
+  if (!tile) return false;
+
+  if (tool === 'dig') {
+    if (subTool === 'cancel') return true;
+    if (subTool === 'chop') {
+      return tile.shape === TileShape.TREE_TRUNK || tile.shape === TileShape.TREE_CANOPY;
+    }
+    if (subTool === 'gather') {
+      return tile.materialId === MaterialId.CRIMSONBERRY_SHRUB;
+    }
+    if (subTool === 'smooth') {
+      return tile.shape === TileShape.WALL || tile.shape === TileShape.FLOOR;
+    }
+    if (tile.materialId === MaterialId.BEDROCK || tile.shape === TileShape.OPEN_SPACE) {
+      return false;
+    }
+    if (tile.shape === TileShape.RIVER_DEEP) return false;
+    return true;
+  }
+
+  if (tool === 'build' || tool === 'zone' || tool === 'stockpile') {
+    if (
+      tile.materialId === MaterialId.BEDROCK ||
+      tile.shape === TileShape.OPEN_SPACE ||
+      tile.shape === TileShape.WALL ||
+      tile.shape === TileShape.RIVER_DEEP
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  return true;
+}
 
 export class OverlayLayer {
   readonly container = new Container();
   private marqueeGraphics = new Graphics();
   private inspectGraphics = new Graphics();
+  private chunkCache: ChunkCache | null;
 
-  constructor() {
+  constructor(chunkCache: ChunkCache | null = null) {
+    this.chunkCache = chunkCache;
     this.container.addChild(this.marqueeGraphics, this.inspectGraphics);
   }
 
-  setMarquee(rect: TileRect | null, confirmed = false): void {
+  setChunkCache(cache: ChunkCache): void {
+    this.chunkCache = cache;
+  }
+
+  setMarquee(
+    rect: TileRect | null,
+    confirmed = false,
+    activeZ?: number,
+    tool: ToolMode = 'dig',
+    subTool?: string
+  ): void {
     this.marqueeGraphics.clear();
     if (!rect) return;
     const x0 = Math.min(rect.x0, rect.x1);
     const y0 = Math.min(rect.y0, rect.y1);
-    const w = (Math.abs(rect.x1 - rect.x0) + 1) * TILE_PX;
-    const h = (Math.abs(rect.y1 - rect.y0) + 1) * TILE_PX;
-    const color = confirmed ? DB32.BRIGHT_GOLD : DB32.ROYAL_BLUE;
+    const x1 = Math.max(rect.x0, rect.x1);
+    const y1 = Math.max(rect.y0, rect.y1);
+    const w = (x1 - x0 + 1) * TILE_PX;
+    const h = (y1 - y0 + 1) * TILE_PX;
+    const validColor = confirmed ? DB32.BRIGHT_GOLD : DB32.ROYAL_BLUE;
+
+    if (this.chunkCache && activeZ !== undefined) {
+      for (let ty = y0; ty <= y1; ty++) {
+        for (let tx = x0; tx <= x1; tx++) {
+          const valid = isMarqueeTileValid(this.chunkCache, tx, ty, activeZ, tool, subTool);
+          if (valid) {
+            this.marqueeGraphics
+              .rect(tx * TILE_PX, ty * TILE_PX, TILE_PX, TILE_PX)
+              .fill({ color: validColor, alpha: 0.22 });
+          } else {
+            this.marqueeGraphics
+              .rect(tx * TILE_PX, ty * TILE_PX, TILE_PX, TILE_PX)
+              .fill({ color: DB32.CORAL_RED, alpha: 0.42 });
+          }
+        }
+      }
+    } else {
+      this.marqueeGraphics
+        .rect(x0 * TILE_PX, y0 * TILE_PX, w, h)
+        .fill({ color: validColor, alpha: 0.22 });
+    }
 
     this.marqueeGraphics
       .rect(x0 * TILE_PX, y0 * TILE_PX, w, h)
-      .fill({ color, alpha: 0.22 })
       .stroke({ color: DB32.BRIGHT_GOLD, width: 1.5, alpha: 0.95 });
   }
 

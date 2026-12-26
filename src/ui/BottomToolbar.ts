@@ -13,6 +13,7 @@ const MODES: Array<{ id: ToolMode; label: string }> = [
 export class BottomToolbar {
   readonly el = document.createElement('nav');
   private buttons = new Map<ToolMode, HTMLButtonElement>();
+  private scrollCueBtn = document.createElement('button');
   private activeMode: ToolMode = 'look';
 
   constructor(onSelectMode: (mode: ToolMode) => void) {
@@ -30,6 +31,25 @@ export class BottomToolbar {
       this.buttons.set(m.id, btn);
       this.el.appendChild(btn);
     }
+
+    this.scrollCueBtn.className = 'mode-pill rail-scroll-cue';
+    this.scrollCueBtn.setAttribute('data-testid', 'rail-scroll-cue');
+    this.scrollCueBtn.setAttribute('aria-label', 'Scroll More Modes');
+    this.scrollCueBtn.textContent = '▼ +2';
+    this.scrollCueBtn.addEventListener('click', () => {
+      const atBottom =
+        this.el.scrollTop + this.el.clientHeight >= this.el.scrollHeight - 8;
+      this.el.scrollTo({
+        top: atBottom ? 0 : this.el.scrollHeight,
+        behavior: 'smooth',
+      });
+    });
+    this.el.addEventListener('scroll', () => {
+      const atBottom =
+        this.el.scrollTop + this.el.clientHeight >= this.el.scrollHeight - 8;
+      this.scrollCueBtn.textContent = atBottom ? '▲ Top' : '▼ +2';
+    });
+    this.el.appendChild(this.scrollCueBtn);
   }
 
   setMode(mode: ToolMode): void {

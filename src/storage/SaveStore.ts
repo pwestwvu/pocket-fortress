@@ -7,6 +7,13 @@ export interface SaveSlotRecord {
   bytes: Uint8Array;
 }
 
+export interface StorageQuotaInfo {
+  usage: number;
+  quota: number;
+  available: number;
+  supported: boolean;
+}
+
 export interface SaveStorageAdapter {
   saveSlot(id: string, meta: Omit<SaveSlotMeta, 'byteLength'>, bytes: Uint8Array): Promise<void>;
   loadSlot(id: string): Promise<SaveSlotRecord | null>;
@@ -30,7 +37,7 @@ export class WebHapticsAdapter implements HapticsAdapter {
   }
 }
 
-function crc32(data: Uint8Array): number {
+export function crc32(data: Uint8Array): number {
   let crc = 0xffffffff;
   for (let i = 0; i < data.length; i++) {
     crc ^= data[i];
@@ -40,6 +47,20 @@ function crc32(data: Uint8Array): number {
   }
   return (crc ^ 0xffffffff) >>> 0;
 }
+
+function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; message?: string; code?: number };
+  return (
+    e.name === 'QuotaExceededError' ||
+    e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    e.code === 22 ||
+    (typeof e.message === 'string' && /quota/i.test(e.message))
+  );
+}
+
+const QUOTA_ERROR_MESSAGE =
+  'Storage quota exceeded. Delete an old save slot or export a .pfsave file to free space.';
 
 const DB_NAME = 'pocket-fortress-saves';
 const DB_VERSION = 1;
@@ -72,18 +93,53 @@ export class IndexedDbStorageAdapter implements SaveStorageAdapter {
     return false;
   }
 
+  async checkQuota(): Promise<StorageQuotaInfo> {
+    if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+      try {
+        const est = await navigator.storage.estimate();
+        const usage = est.usage ?? 0;
+        const quota = est.quota ?? 0;
+        return {
+          usage,
+          quota,
+          available: quota > 0 ? Math.max(0, quota - usage) : Infinity,
+          supported: true,
+        };
+      } catch {
+        return { usage: 0, quota: 0, available: Infinity, supported: false };
+      }
+    }
+    return { usage: 0, quota: 0, available: Infinity, supported: false };
+  }
+
   async saveSlot(
     id: string,
     meta: Omit<SaveSlotMeta, 'byteLength'>,
     bytes: Uint8Array
   ): Promise<void> {
     await this.ensurePersistentStorage();
+    const quotaInfo = await this.checkQuota();
+    if (
+      quotaInfo.supported &&
+      quotaInfo.quota > 0 &&
+      bytes.byteLength > quotaInfo.available
+    ) {
+      throw new Error(QUOTA_ERROR_MESSAGE);
+    }
+
     const db = await this.getDb();
     const record: SaveSlotRecord = {
       meta: { ...meta, id, byteLength: bytes.byteLength },
       bytes,
     };
-    await db.put(STORE_NAME, record);
+    try {
+      await db.put(STORE_NAME, record);
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        throw new Error(QUOTA_ERROR_MESSAGE);
+      }
+      throw err;
+    }
   }
 
   async loadSlot(id: string): Promise<SaveSlotRecord | null> {
@@ -120,25 +176,72 @@ export class IndexedDbStorageAdapter implements SaveStorageAdapter {
   }
 
   async importPfSave(bytes: Uint8Array): Promise<SaveSlotRecord> {
-    const files = unzipSync(bytes);
+    if (!bytes || bytes.byteLength === 0) {
+      throw new Error('Invalid .pfsave archive: empty input');
+    }
+
+    let files: Record<string, Uint8Array>;
+    try {
+      files = unzipSync(bytes);
+    } catch {
+      throw new Error('Invalid .pfsave archive: unable to decompress zip container');
+    }
+
     const headerBytes = files['header.json'];
     const payload = files['payload.bin'];
     if (!headerBytes || !payload) {
       throw new Error('Invalid .pfsave archive: missing header.json or payload.bin');
     }
-    const header = JSON.parse(new TextDecoder().decode(headerBytes)) as {
-      format: string;
-      version: number;
-      meta: SaveSlotMeta;
-      crc32: number;
+
+    let header: {
+      format?: unknown;
+      version?: unknown;
+      meta?: unknown;
+      crc32?: unknown;
     };
+    try {
+      header = JSON.parse(new TextDecoder().decode(headerBytes)) as {
+        format?: unknown;
+        version?: unknown;
+        meta?: unknown;
+        crc32?: unknown;
+      };
+    } catch {
+      throw new Error('Invalid .pfsave archive: malformed header.json');
+    }
+
     if (header.format !== 'pfsave' || header.version !== 1) {
       throw new Error('Unsupported .pfsave version');
     }
-    if (crc32(payload) !== header.crc32) {
+
+    const meta = header.meta as Partial<SaveSlotMeta> | undefined;
+    if (
+      !meta ||
+      typeof meta.id !== 'string' ||
+      typeof meta.label !== 'string' ||
+      typeof meta.savedAt !== 'number' ||
+      typeof meta.tick !== 'number' ||
+      typeof meta.calendarLabel !== 'string' ||
+      typeof meta.population !== 'number'
+    ) {
+      throw new Error('Invalid .pfsave archive: incomplete save metadata');
+    }
+
+    if (typeof header.crc32 !== 'number' || crc32(payload) !== (header.crc32 >>> 0)) {
       throw new Error('Corrupted .pfsave payload (CRC32 mismatch)');
     }
-    await this.saveSlot(header.meta.id, header.meta, payload);
-    return { meta: header.meta, bytes: payload };
+
+    const normalizedMeta: SaveSlotMeta = {
+      id: meta.id,
+      label: meta.label,
+      savedAt: meta.savedAt,
+      tick: meta.tick,
+      calendarLabel: meta.calendarLabel,
+      population: meta.population,
+      byteLength: payload.byteLength,
+    };
+
+    await this.saveSlot(normalizedMeta.id, normalizedMeta, payload);
+    return { meta: normalizedMeta, bytes: payload };
   }
 }
