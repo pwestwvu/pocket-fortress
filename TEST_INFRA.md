@@ -56,16 +56,16 @@ Mapped 1:1 from `PROJECT.md § Feature Inventory`:
 
 | ID | Feature | Milestone | Tier 1 & 2 Spec File | Status |
 |---|---|---|---|---|
-| **F06** | Deterministic Web Worker Sim Loop & Transferable Diffs (`10 Hz`, `0×/1×/2×/4×`, `<8ms`) | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Active (M1) |
-| **F07** | PixiJS v8 Single-Context `32×32` Chunked Tilemap Renderer (`z` + `z-1`, 60fps) | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Active (M1) |
-| **F08** | Responsive Touch Shell, Gestures, Z-Slider, Confirm Bar & Loupe | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Active (M1) |
-| **F09** | PWA Manifest, Offline Service Worker & Safe-Area Engine | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Active (M1) |
-| **F10** | IndexedDB Autosave, Manual Slots & `.pfsave` Skeleton | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Active (M1) |
-| **F11** | Procedural `33×33` World Grid & Climate Biomes (14 biomes, rivers) | M2 | `tier1-m2-worldgen.spec.ts` (planned) | Planned (M2) |
-| **F12** | Light Civilizations & Historical Figures (`50–100 yr`, 4 factions) | M2 | `tier1-m2-worldgen.spec.ts` (planned) | Planned (M2) |
-| **F13** | Embark Site Picker & Filter Ratings (`2×2`/`3×3`, Ocean/Peak block) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` (planned) | Planned (M2) |
-| **F14** | `96×96×40` Local Map & Geological Strata Generator | M2 | `tier1-m2-worldgen.spec.ts` (planned) | Planned (M2) |
-| **F15** | Starting 7 Settlers, Point-Buy (`1,500` pt) & Expedition Supply Cart | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` (planned) | Planned (M2) |
+| **F06** | Deterministic Web Worker Sim Loop & Transferable Diffs (`10 Hz`, `0×/1×/2×/4×`, `<8ms`) | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Complete (M1) |
+| **F07** | PixiJS v8 Single-Context `32×32` Chunked Tilemap Renderer (`z` + `z-1`, 60fps) | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Complete (M1) |
+| **F08** | Responsive Touch Shell, Gestures, Z-Slider, Confirm Bar & Loupe | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Complete (M1) |
+| **F09** | PWA Manifest, Offline Service Worker & Safe-Area Engine | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Complete (M1) |
+| **F10** | IndexedDB Autosave, Manual Slots & `.pfsave` Skeleton | M1 | `tier1-m1-shell.spec.ts`, `tier2-m1-boundaries.spec.ts` | Complete (M1) |
+| **F11** | Procedural `33×33` World Grid & Climate Biomes (14 biomes, rivers) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Active (M2) |
+| **F12** | Light Civilizations & Historical Figures (`50–100 yr`, 4 factions) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Active (M2) |
+| **F13** | Embark Site Picker & Filter Ratings (`2×2`/`3×3`, Ocean/Peak block) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Active (M2) |
+| **F14** | `96×96×40` Local Map & Geological Strata Generator | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Active (M2) |
+| **F15** | Starting 7 Settlers, Point-Buy (`1,500` pt) & Expedition Supply Cart | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Active (M2) |
 | **F16** | Tile Geometry (13 shapes), `OUTSIDE/LIGHT/REVEALED` & Structural Collapse | M3 | `tier1-m3-jobs.spec.ts` (planned) | Planned (M3) |
 | **F17** | Tile Designations (`Mine`, `Channel`, `Ramp`, `Stair`, `Chop`, `Gather`, `Smooth`) | M3 | `tier1-m3-jobs.spec.ts` (planned) | Planned (M3) |
 | **F18** | Incremental `regionId` Flood Fill & Weighted 3D A* Pathing | M3 | `tier1-m3-jobs.spec.ts` (planned) | Planned (M3) |
@@ -93,7 +93,9 @@ tests/e2e/
 └── suite/                           # Opaque-Box E2E Suite (owned by E2E Testing Track)
     ├── helpers.ts                   # Viewport, gesture, safe-area, console/pageerror helpers
     ├── tier1-m1-shell.spec.ts       # Tier 1 Feature Coverage for F06–F10
-    └── tier2-m1-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F06–F10
+    ├── tier2-m1-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F06–F10
+    ├── tier1-m2-worldgen.spec.ts    # Tier 1 Feature Coverage for F11–F15
+    └── tier2-m2-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F11–F15
 ```
 
 ### Commands

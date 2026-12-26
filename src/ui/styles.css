@@ -789,3 +789,284 @@ button:active {
   opacity: 0;
   pointer-events: none;
 }
+
+/* WorldGen & Embark Modal */
+.worldgen-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: var(--db-bg);
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px)
+    calc(env(safe-area-inset-right, 0px) + 12px)
+    calc(env(safe-area-inset-bottom, 0px) + 16px)
+    calc(env(safe-area-inset-left, 0px) + 12px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.worldgen-modal.open {
+  display: flex;
+}
+
+.worldgen-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.worldgen-main,
+.worldgen-crew-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.worldgen-inputs-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.worldgen-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--db-mist);
+  min-width: 0;
+}
+
+.worldgen-seed-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.worldgen-input,
+.worldgen-filter-select select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+  padding: 6px 10px;
+  background: var(--db-bg);
+  color: var(--db-white);
+  border: 1px solid var(--db-silver);
+  border-radius: 8px;
+}
+
+.worldgen-toggles-row,
+.worldgen-chip-row,
+.worldgen-embark-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.worldgen-gen-btn {
+  flex: 1 1 160px;
+}
+
+.worldgen-picker-section {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  min-width: 0;
+}
+
+.worldgen-canvas-col,
+.worldgen-preview-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.worldgen-picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.world-canvas {
+  width: min(100%, 264px);
+  height: auto;
+  aspect-ratio: 1 / 1;
+  align-self: center;
+  image-rendering: pixelated;
+  touch-action: none;
+  border: 2px solid var(--db-silver);
+  border-radius: 6px;
+  background: var(--db-void);
+}
+
+.worldgen-filter-drawer {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--db-divider);
+}
+
+.worldgen-filter-drawer.open {
+  display: flex;
+}
+
+.worldgen-filter-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.worldgen-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  background: var(--db-bg);
+  border: 1px solid var(--db-divider);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.worldgen-filter-chip input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--db-cyan);
+}
+
+.worldgen-reject-banner {
+  background: var(--db-plum);
+  border: 1px solid var(--db-coral);
+  color: var(--db-white);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-weight: 600;
+}
+
+.chronicle-factions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.chronicle-faction {
+  background: var(--db-bg);
+  border: 1px solid var(--db-gold);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.chronicle-cols {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.chronicle-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.worldgen-crew-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.worldgen-points-badge {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--db-panel);
+  border: 1px solid var(--db-gold);
+  color: var(--db-gold);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.worldgen-points-badge.warn {
+  background: var(--db-plum);
+  border-color: var(--db-coral);
+  color: var(--db-coral);
+}
+
+.worldgen-crew-warnings {
+  background: var(--db-plum);
+  border: 1px solid var(--db-amber);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--db-sand);
+  font-size: 12px;
+}
+
+.worldgen-crew-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.crew-settler-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  color: var(--db-white);
+}
+
+.crew-skills-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.crew-skill-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.crew-stepper-group {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.worldgen-modal button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .worldgen-inputs-grid,
+  .worldgen-picker-section,
+  .chronicle-cols,
+  .crew-skills-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .world-canvas {
+    width: min(100%, 210px);
+  }
+}

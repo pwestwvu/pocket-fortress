@@ -7,6 +7,7 @@ export interface SaveModalCallbacks {
   onExportPfSave: (slotId: string) => Promise<void>;
   onImportPfSave: (bytes: Uint8Array) => Promise<void>;
   listSlots: () => Promise<SaveSlotMeta[]>;
+  onOpenWorldGen?: () => void;
 }
 
 const SLOT_DEFS: Array<{ id: string; title: string }> = [
@@ -89,11 +90,20 @@ export class SaveModal {
     importBtn.setAttribute('data-testid', 'import-pfsave-btn');
     importBtn.addEventListener('click', () => this.fileInput.click());
 
+    const newWorldBtn = document.createElement('button');
+    newWorldBtn.className = 'btn-confirm';
+    newWorldBtn.textContent = '🌍 New World & Embark';
+    newWorldBtn.setAttribute('data-testid', 'save-new-world-btn');
+    newWorldBtn.addEventListener('click', () => {
+      this.hide();
+      this.callbacks.onOpenWorldGen?.();
+    });
+
     this.statusEl.className = 'inspect-meta';
     this.statusEl.setAttribute('data-testid', 'save-status');
     this.statusEl.textContent = 'Saves stored locally in IndexedDB.';
 
-    importCard.append(importBtn, this.fileInput, this.statusEl);
+    importCard.append(importBtn, newWorldBtn, this.fileInput, this.statusEl);
     this.el.append(this.listEl, importCard);
   }
 

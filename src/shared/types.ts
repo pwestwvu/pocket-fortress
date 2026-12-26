@@ -1,3 +1,9 @@
+import type {
+  BiomeIdValue,
+  FactionIdValue,
+  SkillIdValue,
+} from './constants';
+
 export type ToolMode =
   | 'look'
   | 'dig'
@@ -82,11 +88,111 @@ export interface UiSnapshot {
   perf: UiPerf;
 }
 
+export interface WorldCell {
+  wx: number;
+  wy: number;
+  elevation: number;
+  temperature: number;
+  rainfall: number;
+  drainage: number;
+  savagery: number;
+  biomeId: BiomeIdValue;
+  riverFlow: 0 | 1 | 2;
+  riverOutDir: number;
+  strataProfileId: number;
+  ownerFactionId: number;
+  flags: number;
+  siteId: number;
+}
+
+export interface WorldCiv {
+  id: FactionIdValue;
+  name: string;
+  kind: 'cragkin' | 'boughkin' | 'sunreach' | 'ashfang';
+  population: number;
+  siteCount: number;
+  relation: 'allied' | 'trade' | 'neutral' | 'hostile';
+}
+
+export interface WorldSite {
+  id: number;
+  name: string;
+  factionId: FactionIdValue;
+  kind: 'capital' | 'outpost' | 'grove' | 'town' | 'stronghold';
+  wx: number;
+  wy: number;
+  population: number;
+  foundedYear: number;
+}
+
+export interface HistoricalFigure {
+  id: number;
+  name: string;
+  factionId: FactionIdValue;
+  role: string;
+  birthYear: number;
+  deed: string;
+}
+
 export interface WorldChronicle {
   seed: number;
   worldName: string;
-  factions: string[];
+  historyYears: 50 | 100;
+  factions: WorldCiv[];
+  sites: WorldSite[];
+  figures: HistoricalFigure[];
   events: string[];
+}
+
+export interface EmbarkFilter {
+  river?: boolean;
+  trees?: 'any' | 'sparse' | 'dense';
+  soil?: 'any' | 'shallow' | 'deep';
+  shallowMetals?: boolean;
+  deepMetals?: boolean;
+  fluxStone?: boolean;
+  savagery?: 'any' | 'calm' | 'moderate' | 'savage';
+}
+
+export interface EmbarkSitePreview {
+  wx: number;
+  wy: number;
+  cursorSize: 2 | 3;
+  valid: boolean;
+  rejectReason?: 'NO_VALID_LAND';
+  rejectMessage?: string;
+  biomes: string[];
+  relief: 'Flat' | 'Rolling' | 'Steep' | 'Impassable';
+  hasRiver: boolean;
+  treeCover: 'None' | 'Sparse' | 'Dense';
+  soilDepth: 'None' | 'Shallow' | 'Deep';
+  shallowMetals: boolean;
+  deepMetals: boolean;
+  fluxStone: boolean;
+  savageryLabel: 'Calm' | 'Moderate' | 'Savage';
+  avgElevation: number;
+  avgTemperature: number;
+  avgRainfall: number;
+  reachableFactions: FactionIdValue[];
+}
+
+export interface SettlerDraft {
+  name: string;
+  skills: Partial<Record<SkillIdValue, number>>;
+}
+
+export interface SupplyItem {
+  id: string;
+  label: string;
+  category: 'tool' | 'drink' | 'food' | 'seed' | 'textile' | 'ammo' | 'medical';
+  quantity: number;
+  unitCost: number;
+}
+
+export interface EmbarkCrewPayload {
+  clanName: string;
+  settlers: SettlerDraft[];
+  supplies: SupplyItem[];
 }
 
 export interface EntityMetaEntry {

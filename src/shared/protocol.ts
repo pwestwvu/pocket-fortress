@@ -1,16 +1,22 @@
-import { ENTITY_RECORD_BYTES } from './constants';
+import {
+  type BiomeIdValue,
+  ENTITY_RECORD_BYTES,
+  WORLD_CELL_BYTES,
+} from './constants';
 import type {
+  EmbarkCrewPayload,
   EntityMetaEntry,
   SimSpeed,
   TileRect,
   UiSnapshot,
+  WorldCell,
   WorldChronicle,
 } from './types';
 
 export type SimCommand =
   | { type: 'INIT_WORLD'; seed: number; scenario: 'm0_diorama' | 'fortress' }
   | { type: 'GENERATE_WORLD'; seed: number; size: 'tiny' | 'small'; historyYears: 50 | 100 }
-  | { type: 'SELECT_EMBARK'; wx: number; wy: number; cursorSize: 2 | 3; settlementName: string; crew?: unknown }
+  | { type: 'SELECT_EMBARK'; wx: number; wy: number; cursorSize: 2 | 3; settlementName: string; crew?: EmbarkCrewPayload }
   | { type: 'SET_SPEED'; speed: SimSpeed; seq?: number }
   | { type: 'STEP_TICKS'; count: number }
   | { type: 'SET_VIEW_Z'; z: number }
@@ -156,5 +162,47 @@ export function readEntityRecord(view: DataView, index: number): UnpackedEntityR
     hpPct: view.getUint8(off + 12),
     status: view.getUint8(off + 13),
     badge: view.getUint16(off + 14, true),
+  };
+}
+
+export function writeWorldCell(
+  view: DataView,
+  index: number,
+  cell: WorldCell
+): void {
+  const off = index * WORLD_CELL_BYTES;
+  view.setUint16(off + 0, cell.elevation & 0xffff, true);
+  view.setInt8(off + 2, cell.temperature);
+  view.setUint8(off + 3, cell.rainfall & 0xff);
+  view.setUint8(off + 4, cell.drainage & 0xff);
+  view.setUint8(off + 5, cell.savagery & 0xff);
+  view.setUint8(off + 6, cell.biomeId & 0xff);
+  view.setUint8(off + 7, cell.riverFlow & 0xff);
+  view.setInt8(off + 8, cell.riverOutDir);
+  view.setUint8(off + 9, cell.strataProfileId & 0xff);
+  view.setInt8(off + 10, cell.ownerFactionId);
+  view.setUint8(off + 11, cell.flags & 0xff);
+  view.setUint8(off + 12, cell.wx & 0xff);
+  view.setUint8(off + 13, cell.wy & 0xff);
+  view.setUint16(off + 14, cell.siteId & 0xffff, true);
+}
+
+export function readWorldCell(view: DataView, index: number): WorldCell {
+  const off = index * WORLD_CELL_BYTES;
+  return {
+    elevation: view.getUint16(off + 0, true),
+    temperature: view.getInt8(off + 2),
+    rainfall: view.getUint8(off + 3),
+    drainage: view.getUint8(off + 4),
+    savagery: view.getUint8(off + 5),
+    biomeId: view.getUint8(off + 6) as BiomeIdValue,
+    riverFlow: (view.getUint8(off + 7) & 0x03) as 0 | 1 | 2,
+    riverOutDir: view.getInt8(off + 8),
+    strataProfileId: view.getUint8(off + 9),
+    ownerFactionId: view.getInt8(off + 10),
+    flags: view.getUint8(off + 11),
+    wx: view.getUint8(off + 12),
+    wy: view.getUint8(off + 13),
+    siteId: view.getUint16(off + 14, true),
   };
 }

@@ -140,11 +140,13 @@ export function resolveTerrainSpriteId(shape: number, materialId: number): numbe
     case TileShape.RIVER_DEEP:
       return SpriteId.RIVER_DEEP;
     case TileShape.TREE_TRUNK:
-      return materialId === MaterialId.HIGHLAND_PINE
+      return materialId === MaterialId.HIGHLAND_PINE ||
+        materialId === MaterialId.FROST_LARCH
         ? SpriteId.TREE_PINE_TRUNK
         : SpriteId.TREE_OAK_TRUNK;
     case TileShape.TREE_CANOPY:
-      return materialId === MaterialId.HIGHLAND_PINE
+      return materialId === MaterialId.HIGHLAND_PINE ||
+        materialId === MaterialId.FROST_LARCH
         ? SpriteId.TREE_PINE_CANOPY
         : SpriteId.TREE_OAK_CANOPY;
     case TileShape.CONSTRUCTED_FLOOR:
@@ -152,17 +154,45 @@ export function resolveTerrainSpriteId(shape: number, materialId: number): numbe
     case TileShape.WALL:
       switch (materialId) {
         case MaterialId.BEDROCK:
+        case MaterialId.BLACKSEAM_COAL:
+        case MaterialId.BROWN_LIGNITE:
           return SpriteId.BEDROCK;
         case MaterialId.VERDIGRIS_ORE:
           return SpriteId.ORE_COPPER;
         case MaterialId.RUSTSPIRE_ORE:
+        case MaterialId.TINSTONE_ORE:
           return SpriteId.ORE_IRON;
         case MaterialId.SUNFLAKE_ORE:
+        case MaterialId.GLIMMERVEIN_ORE:
           return SpriteId.ORE_GOLD;
         case MaterialId.SKYGEM_CLUSTER:
+        case MaterialId.BLOODRUBY_CLUSTER:
+        case MaterialId.FORESTEMERALD_CLUSTER:
+        case MaterialId.SUNAMBER_CLUSTER:
+        case MaterialId.NIGHTONYX_CLUSTER:
+        case MaterialId.STARLIGHT_DIAMOND_CLUSTER:
           return SpriteId.GEM_CLUSTER;
         case MaterialId.SPECKLE_GRANITE:
+        case MaterialId.DARK_GABBRO:
+        case MaterialId.GRAY_DIORITE:
+        case MaterialId.QUARRY_SLATE:
+        case MaterialId.BANDED_GNEISS:
+        case MaterialId.VEINED_MARBLE:
+        case MaterialId.MICA_SCHIST:
+        case MaterialId.STARQUARTZ:
+        case MaterialId.ASHBASALT:
+        case MaterialId.FELSITE_ROCK:
+        case MaterialId.DARKGLASS:
           return SpriteId.STONE_WALL_GRANITE;
+        case MaterialId.TOPSOIL_LOAM:
+        case MaterialId.PEAT:
+        case MaterialId.POTTERS_CLAY:
+          return SpriteId.SOIL_LOAM;
+        case MaterialId.RIVER_SILT:
+        case MaterialId.DUNE_SAND:
+          return SpriteId.SOIL_SILT;
+        case MaterialId.SUPPLY_CART:
+          return SpriteId.FURNITURE_CRATE;
         case MaterialId.DRESSED_STONE:
         case MaterialId.TIMBER_PLANK:
           return SpriteId.WALL_CONSTRUCTED;
@@ -173,16 +203,57 @@ export function resolveTerrainSpriteId(shape: number, materialId: number): numbe
     default:
       switch (materialId) {
         case MaterialId.GRASS_TURF:
-        case MaterialId.CRIMSONBERRY_SHRUB:
           return SpriteId.GRASS_SURFACE;
+        case MaterialId.CRIMSONBERRY_SHRUB:
+        case MaterialId.GOLDSTALK_SHRUB:
+        case MaterialId.FLAXREED_SHRUB:
+        case MaterialId.BITTERROOT_SHRUB:
+        case MaterialId.SUNPLUM_SHRUB:
+        case MaterialId.SAFFRONPETAL_SHRUB:
+          return SpriteId.SHRUB_BERRY;
         case MaterialId.TOPSOIL_LOAM:
+        case MaterialId.PEAT:
+        case MaterialId.POTTERS_CLAY:
           return SpriteId.SOIL_LOAM;
         case MaterialId.RIVER_SILT:
+        case MaterialId.DUNE_SAND:
           return SpriteId.SOIL_SILT;
         case MaterialId.SPECKLE_GRANITE:
+        case MaterialId.DARK_GABBRO:
+        case MaterialId.GRAY_DIORITE:
+        case MaterialId.QUARRY_SLATE:
+        case MaterialId.BANDED_GNEISS:
+        case MaterialId.VEINED_MARBLE:
+        case MaterialId.MICA_SCHIST:
+        case MaterialId.STARQUARTZ:
+        case MaterialId.ASHBASALT:
+        case MaterialId.FELSITE_ROCK:
+        case MaterialId.DARKGLASS:
+        case MaterialId.BEDROCK:
           return SpriteId.STONE_FLOOR_GRANITE;
         case MaterialId.SILT_SHALE:
+        case MaterialId.DUNESAND_ROCK:
+        case MaterialId.MUDSHALE:
+        case MaterialId.CHALKSTONE:
+        case MaterialId.WHITESTONE:
+        case MaterialId.DOLOSTONE:
+        case MaterialId.FLINTROCK:
+        case MaterialId.BLACKSEAM_COAL:
+        case MaterialId.BROWN_LIGNITE:
+        case MaterialId.VERDIGRIS_ORE:
+        case MaterialId.TINSTONE_ORE:
+        case MaterialId.RUSTSPIRE_ORE:
+        case MaterialId.GLIMMERVEIN_ORE:
+        case MaterialId.SUNFLAKE_ORE:
+        case MaterialId.SKYGEM_CLUSTER:
+        case MaterialId.BLOODRUBY_CLUSTER:
+        case MaterialId.FORESTEMERALD_CLUSTER:
+        case MaterialId.SUNAMBER_CLUSTER:
+        case MaterialId.NIGHTONYX_CLUSTER:
+        case MaterialId.STARLIGHT_DIAMOND_CLUSTER:
           return SpriteId.STONE_FLOOR_SEDIMENTARY;
+        case MaterialId.SUPPLY_CART:
+          return SpriteId.FURNITURE_CRATE;
         case MaterialId.TIMBER_PLANK:
         case MaterialId.DRESSED_STONE:
           return SpriteId.FLOOR_CONSTRUCTED;

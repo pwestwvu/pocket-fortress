@@ -21,6 +21,12 @@ export const MONTHS_PER_YEAR = 12;
 export const FULL_CHUNK_BYTES = 5120; // 2048 (u16 material) + 1024 (u8 flags) + 2048 (u16 overlay)
 export const SPARSE_CELL_BYTES = 8;
 export const ENTITY_RECORD_BYTES = 16;
+export const WORLD_CELL_BYTES = 16;
+
+export const EMBARK_POINTS_BUDGET = 1500;
+export const MAX_SKILLS_PER_SETTLER = 10;
+export const MAX_STARTING_SKILL_RANK = 5;
+export const STARTING_SETTLER_COUNT = 7;
 
 export const MONTH_NAMES = [
   'Thawmarch',
@@ -86,7 +92,66 @@ export const TrafficCost = {
   RESTRICTED: 3,
 } as const;
 
+export const WorldCellFlag = {
+  SHALLOW_METALS: 1 << 0,
+  DEEP_METALS: 1 << 1,
+  FLUX_STONE: 1 << 2,
+  HAS_TREES: 1 << 3,
+  HAS_SITE: 1 << 4,
+} as const;
+
+export const BiomeId = {
+  OCEAN: 1,
+  MOUNTAIN_PEAK: 2,
+  GLACIER: 3,
+  TUNDRA: 4,
+  BADLANDS: 5,
+  ROCKY_WASTELAND: 6,
+  SAND_DESERT: 7,
+  HIGHLAND_HILLS: 8,
+  GRASSLAND: 9,
+  SAVANNA: 10,
+  FRESHWATER_MARSH: 11,
+  SHRUBLAND: 12,
+  SWAMP: 13,
+  FOREST: 14,
+} as const;
+export type BiomeIdValue = (typeof BiomeId)[keyof typeof BiomeId];
+
+export const BIOME_NAMES: Record<number, string> = {
+  [BiomeId.OCEAN]: 'Ocean',
+  [BiomeId.MOUNTAIN_PEAK]: 'Mountain Peak',
+  [BiomeId.GLACIER]: 'Glacier',
+  [BiomeId.TUNDRA]: 'Tundra',
+  [BiomeId.BADLANDS]: 'Badlands',
+  [BiomeId.ROCKY_WASTELAND]: 'Rocky Wasteland',
+  [BiomeId.SAND_DESERT]: 'Sand Desert',
+  [BiomeId.HIGHLAND_HILLS]: 'Highland Hills',
+  [BiomeId.GRASSLAND]: 'Grassland',
+  [BiomeId.SAVANNA]: 'Savanna',
+  [BiomeId.FRESHWATER_MARSH]: 'Freshwater Marsh',
+  [BiomeId.SHRUBLAND]: 'Shrubland',
+  [BiomeId.SWAMP]: 'Swamp',
+  [BiomeId.FOREST]: 'Forest',
+};
+
+export const FactionId = {
+  CRAGHOLD_LEAGUE: 0,
+  BOUGHKIN_CONCLAVE: 1,
+  SUNREACH_FREEHOLDS: 2,
+  ASHFANG_HORDE: 3,
+} as const;
+export type FactionIdValue = (typeof FactionId)[keyof typeof FactionId];
+
+export const FACTION_NAMES: Record<number, string> = {
+  [FactionId.CRAGHOLD_LEAGUE]: 'Craghold League',
+  [FactionId.BOUGHKIN_CONCLAVE]: 'Boughkin Conclave',
+  [FactionId.SUNREACH_FREEHOLDS]: 'Sunreach Freeholds',
+  [FactionId.ASHFANG_HORDE]: 'Ashfang Horde',
+};
+
 export const MaterialId = {
+  // M1 preserved IDs (0..17)
   AIR: 0,
   TOPSOIL_LOAM: 1,
   RIVER_SILT: 2,
@@ -105,6 +170,69 @@ export const MaterialId = {
   CRIMSONBERRY_SHRUB: 15,
   TIMBER_PLANK: 16,
   DRESSED_STONE: 17,
+
+  // M2 Soils
+  PEAT: 18,
+  POTTERS_CLAY: 19,
+  DUNE_SAND: 20,
+
+  // M2 Sedimentary Stones
+  DUNESAND_ROCK: 21,
+  MUDSHALE: 22,
+  CHALKSTONE: 23,
+  WHITESTONE: 24,
+  DOLOSTONE: 25,
+  FLINTROCK: 26,
+
+  // M2 Igneous Extrusive Stones
+  ASHBASALT: 27,
+  FELSITE_ROCK: 28,
+  DARKGLASS: 29,
+
+  // M2 Metamorphic Stones
+  QUARRY_SLATE: 30,
+  BANDED_GNEISS: 31,
+  VEINED_MARBLE: 32,
+  MICA_SCHIST: 33,
+  STARQUARTZ: 34,
+
+  // M2 Igneous Intrusive Stones
+  DARK_GABBRO: 35,
+  GRAY_DIORITE: 36,
+
+  // M2 Fuels
+  BLACKSEAM_COAL: 37,
+  BROWN_LIGNITE: 38,
+
+  // M2 Metal Ores
+  TINSTONE_ORE: 39,
+  GLIMMERVEIN_ORE: 40,
+
+  // M2 Precious Gems
+  BLOODRUBY_CLUSTER: 41,
+  FORESTEMERALD_CLUSTER: 42,
+  SUNAMBER_CLUSTER: 43,
+  NIGHTONYX_CLUSTER: 44,
+  STARLIGHT_DIAMOND_CLUSTER: 45,
+
+  // M2 Surface Trees
+  SILVER_BIRCH: 46,
+  WEEPING_ALDER: 47,
+  FROST_LARCH: 48,
+  SUNAPPLE_TREE: 49,
+  EMBER_MAPLE: 50,
+  DUNE_PALM: 51,
+  TIDE_MANGROVE: 52,
+
+  // M2 Surface Wild Shrubs
+  GOLDSTALK_SHRUB: 53,
+  FLAXREED_SHRUB: 54,
+  BITTERROOT_SHRUB: 55,
+  SUNPLUM_SHRUB: 56,
+  SAFFRONPETAL_SHRUB: 57,
+
+  // M2 Embark Staging Feature
+  SUPPLY_CART: 58,
 } as const;
 export type MaterialIdValue = (typeof MaterialId)[keyof typeof MaterialId];
 
@@ -117,9 +245,9 @@ export const MATERIAL_NAMES: Record<number, string> = {
   [MaterialId.RIVER_DEEP]: 'Deep River Channel',
   [MaterialId.SILT_SHALE]: 'Siltshale',
   [MaterialId.SPECKLE_GRANITE]: 'Specklegranite',
-  [MaterialId.VERDIGRIS_ORE]: 'Verdigris Ore Vein',
-  [MaterialId.RUSTSPIRE_ORE]: 'Rustspire Ore Vein',
-  [MaterialId.SUNFLAKE_ORE]: 'Sunflake Ore Vein',
+  [MaterialId.VERDIGRIS_ORE]: 'Verdigris Vein',
+  [MaterialId.RUSTSPIRE_ORE]: 'Rustspire Ore',
+  [MaterialId.SUNFLAKE_ORE]: 'Sunflake Vein',
   [MaterialId.SKYGEM_CLUSTER]: 'Skygem Cluster',
   [MaterialId.BEDROCK]: 'Bedrock',
   [MaterialId.IRONBARK_OAK]: 'Ironbark Oak',
@@ -127,6 +255,180 @@ export const MATERIAL_NAMES: Record<number, string> = {
   [MaterialId.CRIMSONBERRY_SHRUB]: 'Crimsonberry Shrub',
   [MaterialId.TIMBER_PLANK]: 'Timber Plank',
   [MaterialId.DRESSED_STONE]: 'Dressed Stone',
+  [MaterialId.PEAT]: 'Peat',
+  [MaterialId.POTTERS_CLAY]: "Potter's Clay",
+  [MaterialId.DUNE_SAND]: 'Dune Sand',
+  [MaterialId.DUNESAND_ROCK]: 'Dunesand Rock',
+  [MaterialId.MUDSHALE]: 'Mudshale',
+  [MaterialId.CHALKSTONE]: 'Chalkstone',
+  [MaterialId.WHITESTONE]: 'Whitestone',
+  [MaterialId.DOLOSTONE]: 'Dolostone',
+  [MaterialId.FLINTROCK]: 'Flintrock',
+  [MaterialId.ASHBASALT]: 'Ashbasalt',
+  [MaterialId.FELSITE_ROCK]: 'Felsite Rock',
+  [MaterialId.DARKGLASS]: 'Darkglass',
+  [MaterialId.QUARRY_SLATE]: 'Quarry Slate',
+  [MaterialId.BANDED_GNEISS]: 'Banded Gneiss',
+  [MaterialId.VEINED_MARBLE]: 'Veined Marble',
+  [MaterialId.MICA_SCHIST]: 'Mica Schist',
+  [MaterialId.STARQUARTZ]: 'Starquartz',
+  [MaterialId.DARK_GABBRO]: 'Dark Gabbro',
+  [MaterialId.GRAY_DIORITE]: 'Gray Diorite',
+  [MaterialId.BLACKSEAM_COAL]: 'Blackseam Coal',
+  [MaterialId.BROWN_LIGNITE]: 'Brown Lignite',
+  [MaterialId.TINSTONE_ORE]: 'Tinstone',
+  [MaterialId.GLIMMERVEIN_ORE]: 'Glimmervein',
+  [MaterialId.BLOODRUBY_CLUSTER]: 'Bloodruby Cluster',
+  [MaterialId.FORESTEMERALD_CLUSTER]: 'Forestemerald Cluster',
+  [MaterialId.SUNAMBER_CLUSTER]: 'Sunamber Cluster',
+  [MaterialId.NIGHTONYX_CLUSTER]: 'Nightonyx Cluster',
+  [MaterialId.STARLIGHT_DIAMOND_CLUSTER]: 'Starlight Diamond Cluster',
+  [MaterialId.SILVER_BIRCH]: 'Silver Birch',
+  [MaterialId.WEEPING_ALDER]: 'Weeping Alder',
+  [MaterialId.FROST_LARCH]: 'Frost Larch',
+  [MaterialId.SUNAPPLE_TREE]: 'Sunapple Tree',
+  [MaterialId.EMBER_MAPLE]: 'Ember Maple',
+  [MaterialId.DUNE_PALM]: 'Dune Palm',
+  [MaterialId.TIDE_MANGROVE]: 'Tide Mangrove',
+  [MaterialId.GOLDSTALK_SHRUB]: 'Goldstalk Shrub',
+  [MaterialId.FLAXREED_SHRUB]: 'Flaxreed Shrub',
+  [MaterialId.BITTERROOT_SHRUB]: 'Bitterroot Shrub',
+  [MaterialId.SUNPLUM_SHRUB]: 'Sunplum Shrub',
+  [MaterialId.SAFFRONPETAL_SHRUB]: 'Saffronpetal Shrub',
+  [MaterialId.SUPPLY_CART]: 'Expedition Supply Cart',
+};
+
+export const SOIL_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.TOPSOIL_LOAM,
+  MaterialId.RIVER_SILT,
+  MaterialId.PEAT,
+  MaterialId.POTTERS_CLAY,
+  MaterialId.DUNE_SAND,
+];
+
+export const SEDIMENTARY_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.DUNESAND_ROCK,
+  MaterialId.SILT_SHALE,
+  MaterialId.MUDSHALE,
+  MaterialId.CHALKSTONE,
+  MaterialId.WHITESTONE,
+  MaterialId.DOLOSTONE,
+  MaterialId.FLINTROCK,
+];
+
+export const EXTRUSIVE_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.ASHBASALT,
+  MaterialId.FELSITE_ROCK,
+  MaterialId.DARKGLASS,
+];
+
+export const METAMORPHIC_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.QUARRY_SLATE,
+  MaterialId.BANDED_GNEISS,
+  MaterialId.VEINED_MARBLE,
+  MaterialId.MICA_SCHIST,
+  MaterialId.STARQUARTZ,
+];
+
+export const INTRUSIVE_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.SPECKLE_GRANITE,
+  MaterialId.DARK_GABBRO,
+  MaterialId.GRAY_DIORITE,
+];
+
+export const FLUX_STONE_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.CHALKSTONE,
+  MaterialId.WHITESTONE,
+  MaterialId.DOLOSTONE,
+  MaterialId.VEINED_MARBLE,
+];
+
+export const FUEL_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.BLACKSEAM_COAL,
+  MaterialId.BROWN_LIGNITE,
+];
+
+export const ORE_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.VERDIGRIS_ORE,
+  MaterialId.TINSTONE_ORE,
+  MaterialId.RUSTSPIRE_ORE,
+  MaterialId.GLIMMERVEIN_ORE,
+  MaterialId.SUNFLAKE_ORE,
+];
+
+export const GEM_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.SKYGEM_CLUSTER,
+  MaterialId.BLOODRUBY_CLUSTER,
+  MaterialId.FORESTEMERALD_CLUSTER,
+  MaterialId.SUNAMBER_CLUSTER,
+  MaterialId.NIGHTONYX_CLUSTER,
+  MaterialId.STARLIGHT_DIAMOND_CLUSTER,
+];
+
+export const TREE_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.IRONBARK_OAK,
+  MaterialId.SILVER_BIRCH,
+  MaterialId.WEEPING_ALDER,
+  MaterialId.HIGHLAND_PINE,
+  MaterialId.FROST_LARCH,
+  MaterialId.SUNAPPLE_TREE,
+  MaterialId.EMBER_MAPLE,
+  MaterialId.DUNE_PALM,
+  MaterialId.TIDE_MANGROVE,
+];
+
+export const SHRUB_MATERIALS: readonly MaterialIdValue[] = [
+  MaterialId.CRIMSONBERRY_SHRUB,
+  MaterialId.GOLDSTALK_SHRUB,
+  MaterialId.FLAXREED_SHRUB,
+  MaterialId.BITTERROOT_SHRUB,
+  MaterialId.SUNPLUM_SHRUB,
+  MaterialId.SAFFRONPETAL_SHRUB,
+];
+
+export const SkillId = {
+  MINING: 0,
+  WOODCUTTING: 1,
+  CARPENTRY: 2,
+  STONECUTTING: 3,
+  MASONRY: 4,
+  CRAFTING: 5,
+  FARMING: 6,
+  BREWING: 7,
+  COOKING: 8,
+  BUTCHERING: 9,
+  TANNING: 10,
+  HERBALISM: 11,
+  SMITHING: 12,
+  AXE_COMBAT: 13,
+  CROSSBOW_COMBAT: 14,
+  MEDICINE: 15,
+  APPRAISAL: 16,
+  STALKING: 17,
+  CONSTRUCTION: 18,
+} as const;
+export type SkillIdValue = (typeof SkillId)[keyof typeof SkillId];
+
+export const SKILL_NAMES: Record<number, string> = {
+  [SkillId.MINING]: 'Mining',
+  [SkillId.WOODCUTTING]: 'Woodcutting',
+  [SkillId.CARPENTRY]: 'Woodwright',
+  [SkillId.STONECUTTING]: 'Stonecutting',
+  [SkillId.MASONRY]: 'Masonry',
+  [SkillId.CRAFTING]: 'Artisanry',
+  [SkillId.FARMING]: 'Farming',
+  [SkillId.BREWING]: 'Brewing',
+  [SkillId.COOKING]: 'Cooking',
+  [SkillId.BUTCHERING]: 'Butchering',
+  [SkillId.TANNING]: 'Tanning',
+  [SkillId.HERBALISM]: 'Herbalism',
+  [SkillId.SMITHING]: 'Smithing',
+  [SkillId.AXE_COMBAT]: 'Axeguard',
+  [SkillId.CROSSBOW_COMBAT]: 'Marksman',
+  [SkillId.MEDICINE]: 'Medicine',
+  [SkillId.APPRAISAL]: 'Appraisal',
+  [SkillId.STALKING]: 'Stalker',
+  [SkillId.CONSTRUCTION]: 'Construction',
 };
 
 export const SHAPE_NAMES: Record<number, string> = {
@@ -226,6 +528,30 @@ export const DB32 = {
   PALE_PARCHMENT: 0xeec39a,
   BLOSSOM_PINK: 0xd77bba,
 } as const;
+
+export const BIOME_COLORS: Record<number, number> = {
+  [BiomeId.OCEAN]: DB32.DEEP_COBALT,
+  [BiomeId.MOUNTAIN_PEAK]: DB32.ASH_GREY,
+  [BiomeId.GLACIER]: DB32.MIST_WHITE_BLUE,
+  [BiomeId.TUNDRA]: DB32.STEEL_SILVER,
+  [BiomeId.BADLANDS]: DB32.AMBER_ORANGE,
+  [BiomeId.ROCKY_WASTELAND]: DB32.BASALT_GREY,
+  [BiomeId.SAND_DESERT]: DB32.WARM_SAND,
+  [BiomeId.HIGHLAND_HILLS]: DB32.SLATE_GREY,
+  [BiomeId.GRASSLAND]: DB32.EMERALD_GREEN,
+  [BiomeId.SAVANNA]: DB32.MOSS_OLIVE,
+  [BiomeId.FRESHWATER_MARSH]: DB32.TEAL_MOSS,
+  [BiomeId.SHRUBLAND]: DB32.BRONZE_OLIVE,
+  [BiomeId.SWAMP]: DB32.OLIVE_DIRT,
+  [BiomeId.FOREST]: DB32.FOREST_GREEN,
+};
+
+export const FACTION_COLORS: Record<number, number> = {
+  [FactionId.CRAGHOLD_LEAGUE]: DB32.BRIGHT_GOLD,
+  [FactionId.BOUGHKIN_CONCLAVE]: DB32.EMERALD_GREEN,
+  [FactionId.SUNREACH_FREEHOLDS]: DB32.SKY_CYAN_BLUE,
+  [FactionId.ASHFANG_HORDE]: DB32.CRIMSON_RED,
+};
 
 export function packVisualTileCode(shape: number, materialId: number): number {
   return ((shape & 0x0f) << 12) | (materialId & 0x0fff);

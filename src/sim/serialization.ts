@@ -1,5 +1,5 @@
 import { MAP_DEPTH, TOTAL_TILES } from '../shared/constants';
-import type { SimSpeed, UiAlert } from '../shared/types';
+import type { SimSpeed, SupplyItem, UiAlert } from '../shared/types';
 import type { WorldGrid } from './world/WorldGrid';
 
 export const SIM_SAVE_MAGIC = 'PFSTATE1';
@@ -49,6 +49,9 @@ export interface SimSaveMetadata {
   alerts: UiAlert[];
   entities: SerializedEntity[];
   prioritizedTiles?: number[];
+  worldName?: string;
+  settlementName?: string;
+  supplies?: SupplyItem[];
 }
 
 export interface DecodedSimSave {

@@ -31,15 +31,34 @@ import {
   type WorkerOutMessage,
   writeEntityRecord,
 } from '../shared/protocol';
-import { Mulberry32 } from '../shared/rng';
+import { Mulberry32, splitMix32 } from '../shared/rng';
 import type {
   EntityMetaEntry,
   InspectedTarget,
   SimSpeed,
+  SupplyItem,
   TileRect,
   UiAlert,
   UiSnapshot,
+  WorldCell,
+  WorldChronicle,
 } from '../shared/types';
+import {
+  evaluateEmbarkSite,
+  getSelectedWorldCells,
+} from './gen/embarkEval';
+import { generateHistory } from './gen/historyGen';
+import { generateLocalMap } from './gen/localMapGen';
+import {
+  createDefaultSupplies,
+  createQuickStartCrew,
+  resolveSettlerPrimaryRoleAndSprite,
+  validateEmbarkCrew,
+} from './gen/startingCrew';
+import {
+  generateWorld,
+  packWorldGridBuffer,
+} from './gen/worldGen';
 import {
   decodeSimSave,
   encodeSimSave,
@@ -84,6 +103,18 @@ export class SimEngine {
   private minZ = 0;
   private maxZ = 4;
   private activeZ = 3;
+
+  private currentWorld: {
+    seed: number;
+    size: 'tiny' | 'small';
+    width: 17 | 33;
+    height: 17 | 33;
+    cells: WorldCell[];
+    chronicle: WorldChronicle;
+  } | null = null;
+  private worldName = 'High Craghold';
+  private settlementName = 'Craghold Outpost';
+  private supplies: SupplyItem[] = createDefaultSupplies();
 
   private entities: SettlerEntity[] = [];
   private metaDirty = true;
@@ -481,6 +512,183 @@ export class SimEngine {
       case 'INIT_WORLD':
         return this.initWorld(cmd.seed, cmd.scenario);
 
+      case 'GENERATE_WORLD': {
+        const world = generateWorld(cmd.seed, cmd.size);
+        const chronicle = generateHistory(
+          cmd.seed,
+          world.cells,
+          world.width,
+          world.height,
+          cmd.historyYears
+        );
+        const gridBuffer = packWorldGridBuffer(world.cells);
+        this.currentWorld = {
+          seed: world.seed,
+          size: world.size,
+          width: world.width,
+          height: world.height,
+          cells: world.cells,
+          chronicle,
+        };
+        this.worldName = chronicle.worldName;
+        return [
+          {
+            type: 'WORLD_GENERATED',
+            width: world.width,
+            height: world.height,
+            gridBuffer,
+            chronicle,
+          },
+        ];
+      }
+
+      case 'SELECT_EMBARK': {
+        if (!this.currentWorld) {
+          const fallbackWorld = generateWorld(this.seed, 'small');
+          const fallbackChronicle = generateHistory(
+            this.seed,
+            fallbackWorld.cells,
+            fallbackWorld.width,
+            fallbackWorld.height,
+            50
+          );
+          this.currentWorld = {
+            seed: fallbackWorld.seed,
+            size: fallbackWorld.size,
+            width: fallbackWorld.width,
+            height: fallbackWorld.height,
+            cells: fallbackWorld.cells,
+            chronicle: fallbackChronicle,
+          };
+          this.worldName = fallbackChronicle.worldName;
+        }
+
+        const preview = evaluateEmbarkSite(
+          this.currentWorld.cells,
+          this.currentWorld.width,
+          this.currentWorld.height,
+          cmd.wx,
+          cmd.wy,
+          cmd.cursorSize
+        );
+        if (!preview.valid) {
+          return [
+            {
+              type: 'EMBARK_REJECTED',
+              reasonCode: preview.rejectReason ?? 'NO_VALID_LAND',
+              message:
+                preview.rejectMessage ?? 'No valid valley or flat land for camp',
+            },
+          ];
+        }
+
+        const crew = cmd.crew ?? createQuickStartCrew(cmd.settlementName);
+        const crewCheck = validateEmbarkCrew(crew);
+        if (!crewCheck.valid) {
+          return [
+            {
+              type: 'ERROR',
+              message: crewCheck.errors[0] ?? 'Invalid embark crew configuration',
+            },
+          ];
+        }
+
+        const { selected } = getSelectedWorldCells(
+          this.currentWorld.cells,
+          this.currentWorld.width,
+          this.currentWorld.height,
+          cmd.wx,
+          cmd.wy,
+          cmd.cursorSize
+        );
+        const embarkSeed = splitMix32(
+          (this.currentWorld.seed ^
+            ((preview.wx + 1) * 73856093) ^
+            ((preview.wy + 1) * 19349663)) |
+            0
+        );
+
+        this.seed = embarkSeed;
+        this.rng = new Mulberry32(this.seed);
+        this.tickCount = 0;
+        this.speed = 1;
+        this.paused = false;
+        this.lastSpeedSeq = 0;
+        this.pauseReason = null;
+        this.designatedDigCount = 0;
+        this.inspectedEntityId = null;
+        this.inspectedTile = null;
+        this.dirtyFullSlices.clear();
+        this.dirtyCells.clear();
+        this.sentSlices.clear();
+        this.prioritizedTiles.clear();
+
+        const local = generateLocalMap(this.grid, embarkSeed, preview, selected);
+        this.surfaceZ = local.surfaceZ;
+        this.minZ = 0;
+        this.maxZ = MAP_DEPTH - 1;
+        this.activeZ = local.surfaceZ;
+
+        this.settlementName =
+          cmd.settlementName.trim() || crew.clanName.trim() || 'Craghold Expedition';
+        this.supplies = crew.supplies.map((item) => ({ ...item }));
+        this.foodCount =
+          this.supplies.find((i) => i.id === 'provisions')?.quantity ?? 30;
+        this.drinkCount =
+          this.supplies.find((i) => i.id === 'brewed_drink')?.quantity ?? 60;
+
+        const offsets: ReadonlyArray<[number, number]> = [
+          [-2, -1],
+          [2, -1],
+          [-2, 1],
+          [2, 1],
+          [0, -2],
+          [0, 2],
+          [-1, 0],
+        ];
+        const roster: FortressSettlerSpawn[] = crew.settlers.map((s, idx) => {
+          const [ox, oy] = offsets[idx % offsets.length];
+          const { role, sprite } = resolveSettlerPrimaryRoleAndSprite(s);
+          return {
+            name: s.name || `Delver ${idx + 1}`,
+            role,
+            sprite,
+            x: local.clearingCenter.x + ox,
+            y: local.clearingCenter.y + oy,
+            z: local.clearingCenter.z,
+          };
+        });
+        this.spawnInitialSettlers(roster);
+
+        this.alerts = [
+          {
+            id: 'welcome-m2',
+            tick: 0,
+            severity: 'info',
+            text: `${this.settlementName} embarked in ${preview.biomes.join(' / ')}`,
+            x: local.clearingCenter.x,
+            y: local.clearingCenter.y,
+            z: local.clearingCenter.z,
+          },
+        ];
+
+        this.markSliceNeeded(this.activeZ);
+        if (this.activeZ - 1 >= this.minZ) {
+          this.markSliceNeeded(this.activeZ - 1);
+        }
+
+        const ready: WorkerOutMessage = {
+          type: 'READY',
+          protocolVersion: PROTOCOL_VERSION,
+          mapWidth: MAP_WIDTH,
+          mapHeight: MAP_HEIGHT,
+          mapDepth: MAP_DEPTH,
+          defaultZ: this.activeZ,
+        };
+        const delta = this.flushFrameDelta(true);
+        return [ready, delta];
+      }
+
       case 'SET_SPEED': {
         if (cmd.seq !== undefined) {
           this.lastSpeedSeq = cmd.seq;
@@ -555,6 +763,9 @@ export class SimEngine {
             alerts: this.alerts,
             entities: this.entities.map((e) => ({ ...e })),
             prioritizedTiles: Array.from(this.prioritizedTiles),
+            worldName: this.worldName,
+            settlementName: this.settlementName,
+            supplies: this.supplies.map((s) => ({ ...s })),
           },
           this.grid
         );
@@ -587,6 +798,11 @@ export class SimEngine {
         this.alerts = meta.alerts.map((a) => ({ ...a }));
         this.entities = meta.entities.map((e) => ({ ...e }));
         this.prioritizedTiles = new Set(meta.prioritizedTiles ?? []);
+        this.worldName = meta.worldName ?? 'High Craghold';
+        this.settlementName = meta.settlementName ?? 'Craghold Outpost';
+        this.supplies = meta.supplies
+          ? meta.supplies.map((s) => ({ ...s }))
+          : createDefaultSupplies();
         this.inspectedEntityId = null;
         this.inspectedTile = null;
         this.metaDirty = true;
@@ -1035,6 +1251,26 @@ export class SimEngine {
             tick: this.tickCount,
             severity: 'info',
             text: `Prioritized job at (${tx}, ${ty}, Z${tz - this.surfaceZ})`,
+            x: tx,
+            y: ty,
+            z: tz,
+          },
+          ...this.alerts.slice(0, 5),
+        ];
+      }
+    } else if (actionId === 'dismantle_cart') {
+      if (this.grid.materialId[idx] === MaterialId.SUPPLY_CART) {
+        this.grid.shape[idx] = TileShape.FLOOR;
+        this.grid.materialId[idx] = MaterialId.TIMBER_PLANK;
+        this.grid.overlay[idx] = 0;
+        this.grid.flags[idx] &= ~TileFlag.CONSTRUCTED;
+        this.markTileDirty(tx, ty, tz);
+        this.alerts = [
+          {
+            id: `cart-${this.tickCount}-${idx}`,
+            tick: this.tickCount,
+            severity: 'info',
+            text: 'Expedition Supply Cart dismantled into 3 Timber Logs',
             x: tx,
             y: ty,
             z: tz,

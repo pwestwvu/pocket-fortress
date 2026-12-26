@@ -13,6 +13,7 @@ import { MagnifierLoupe } from './MagnifierLoupe';
 import { SaveModal } from './SaveModal';
 import { SubToolFlyout } from './SubToolFlyout';
 import { TopBar } from './TopBar';
+import { WorldGenModal } from './WorldGenModal';
 import { ZSlider } from './ZSlider';
 
 export class AppShell {
@@ -41,6 +42,7 @@ export class AppShell {
   private contextMenu: ContextMenu;
   private docsDrawer: DocsDrawer;
   private saveModal: SaveModal;
+  private worldGenModal: WorldGenModal;
 
   private mode: ToolMode = 'look';
   private pendingRect: TileRect | null = null;
@@ -131,6 +133,10 @@ export class AppShell {
         this.showToast(`Imported ${imported.meta.label}`);
       },
       listSlots: () => this.storage.listSlots(),
+      onOpenWorldGen: () => {
+        void this.audio.play('tap');
+        this.worldGenModal.show();
+      },
     });
 
     this.docsDrawer = new DocsDrawer({
@@ -139,6 +145,28 @@ export class AppShell {
       },
       onOpenSaves: () => {
         void this.saveModal.show();
+      },
+      onOpenWorldGen: () => {
+        void this.audio.play('tap');
+        this.worldGenModal.show();
+      },
+    });
+
+    this.worldGenModal = new WorldGenModal({
+      onGenerateWorld: (seed, size, historyYears) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'GENERATE_WORLD', seed, size, historyYears });
+      },
+      onSelectEmbark: (wx, wy, cursorSize, settlementName, crew) => {
+        void this.audio.play('confirm');
+        this.postCommand({
+          type: 'SELECT_EMBARK',
+          wx,
+          wy,
+          cursorSize,
+          settlementName,
+          crew,
+        });
       },
     });
 
@@ -299,7 +327,8 @@ export class AppShell {
       this.toolbar.el,
       this.contextMenu.el,
       this.docsDrawer.el,
-      this.saveModal.el
+      this.saveModal.el,
+      this.worldGenModal.el
     );
 
     this.worker = new Worker(new URL('../sim/worker.ts', import.meta.url), {
@@ -499,7 +528,30 @@ export class AppShell {
       case 'READY':
         this.renderer.resetWorld();
         this.activeZ = msg.defaultZ;
+        this.surfaceZ = msg.defaultZ;
         this.renderer.setActiveZ(msg.defaultZ);
+        this.renderer.centerOnTile(
+          Math.floor(msg.mapWidth / 2),
+          Math.floor(msg.mapHeight / 2)
+        );
+        if (this.worldGenModal.isOpen()) {
+          this.worldGenModal.hide();
+          this.showToast(`Embarked at ${this.worldGenModal.getSettlementName()}`);
+        }
+        break;
+
+      case 'WORLD_GENERATED':
+        this.worldGenModal.setWorldData(
+          msg.width,
+          msg.height,
+          msg.gridBuffer,
+          msg.chronicle
+        );
+        break;
+
+      case 'EMBARK_REJECTED':
+        this.worldGenModal.setEmbarkRejected(msg.message);
+        this.showToast(msg.message);
         break;
 
       case 'FRAME_DELTA':

@@ -1,6 +1,7 @@
 export interface DocsDrawerCallbacks {
   onToggleLoupe?: (enabled: boolean) => void;
   onOpenSaves?: () => void;
+  onOpenWorldGen?: () => void;
 }
 
 export class DocsDrawer {
@@ -54,7 +55,16 @@ export class DocsDrawer {
       callbacks.onOpenSaves?.();
     });
 
-    settingsRow.append(this.loupeBtn, openSavesBtn);
+    const openWorldGenBtn = document.createElement('button');
+    openWorldGenBtn.textContent = '🌍 New World & Embark';
+    openWorldGenBtn.className = 'btn-confirm';
+    openWorldGenBtn.setAttribute('data-testid', 'open-worldgen-btn');
+    openWorldGenBtn.addEventListener('click', () => {
+      this.hide();
+      callbacks.onOpenWorldGen?.();
+    });
+
+    settingsRow.append(this.loupeBtn, openSavesBtn, openWorldGenBtn);
     settingsCard.append(settingsHeading, settingsRow);
 
     const controlsCard = document.createElement('div');

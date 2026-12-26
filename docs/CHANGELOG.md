@@ -5,7 +5,19 @@ All notable design, asset, engine, and gameplay updates for **Pocket Fortress** 
 
 ---
 
-## [M1] — Engine, Touch Shell, Save System & Offline PWA (In Progress)
+## [M2] — World Generation, Civilizations, Embark Site Picker & Starting Crew (In Progress)
+
+### Added
+- **Procedural World & History Generator (`src/sim/gen/`)**: Deterministic `33×33` / `17×17` world grid (`Mulberry32`) with elevation (`0..400`), latitude/altitude temperature, west-to-east rain shadow, drainage, savagery, `14` biomes, static river/brook routing, `4` factions (*Craghold League*, *Boughkin Conclave*, *Sunreach Freeholds*, *Ashfang Horde*), `50–100 yr` history simulation, `10–30` named historical figures, and chronicle events.
+- **Local `96×96×40` Map & Crew (`src/sim/gen/`, `src/sim/engine.ts`)**: Geological strata (`0–4 z` soils, sedimentary/igneous extrusive/metamorphic/intrusive stone), meandering ore veins, gem clusters, static river beds (`RIVER_FORD` / `RIVER_DEEP`), biome trees & shrubs, `9×9` Embark Staging Clearing with dismantlable *Expedition Supply Cart*, Quick-Start `7` Cragkin preset, and `1,500`-pt custom crew validator.
+- **Touch UI & 2D World Canvas (`src/ui/WorldGenModal.ts`, `DocsDrawer.ts`, `SaveModal.ts`, `AppShell.ts`, `styles.css`)**:
+  - Full-screen DB32 `WorldGenModal` (`>= 44×44 pt` targets, `>= 16 px` inputs, portrait & landscape adaptive) launched from `DocsDrawer` (`🌍 New World & Embark`) and `SaveModal`.
+  - 2D `<canvas>` (`world-canvas`, single WebGL context preserved) with `Biome / Elevation / Civs / Rivers` overlays, `2×2` / `3×3` cursor toggle, tap/drag selection, Site Finder filter drawer, Ocean/Peak `NO_VALID_LAND` block banner, Quick Embark, and `1,500`-pt Crew Point-Buy subview.
+- **E2E Verification (`tests/e2e/m2.spec.ts`)**: Playwright WebKit iPhone 13 portrait & landscape tests covering WorldGenModal open, seed/world generation, Chronicle display, 2D Site Picker overlays/filters, Ocean/Peak rejection, Quick Embark, and Custom 1,500-pt Crew Embark.
+
+---
+
+## [M1] — Engine, Touch Shell, Save System & Offline PWA (Complete)
 
 ### Added
 - **PixiJS v8 Renderer (`src/render/`)**: Added `ChunkCache.clear()` and `getTile(x, y, z)`, `EntityLayer.clear()`, `PixiRenderer.resetWorld()`, `atlas.baseTexture.source.update()` on `webglcontextrestored`, `TileFlag.REVEALED` & `TileFlag.FORBIDDEN` chunk rendering in `ChunkMeshManager`, and per-tile `#d95763` (`DB32.CORAL_RED`) invalid-tile marquee highlights in `OverlayLayer`.
