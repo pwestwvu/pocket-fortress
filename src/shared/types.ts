@@ -1,12 +1,21 @@
 import type {
+  AutoPauseHookId,
   BiomeIdValue,
+  BreakdownState,
   ContainerKindValue,
+  CropId,
   FactionIdValue,
   ItemKindValue,
   ItemQualityValue,
   LaborIdValue,
+  RoomGradeName,
+  SeasonName,
   SkillIdValue,
   StockpileCategoryValue,
+  StrangeMoodKind,
+  Temperament,
+  WorkshopKind,
+  ZoneKind,
 } from './constants';
 
 export type ToolMode =
@@ -96,6 +105,89 @@ export interface JobSummary {
   assignedUnitId?: number;
 }
 
+export interface WorkshopOrderSummary {
+  id: number;
+  recipeId: string;
+  label: string;
+  repeat: boolean;
+  suspend: boolean;
+  remainingCount: number;
+  progressPct: number;
+  missingMaterial?: string;
+}
+
+export interface WorkshopSummary {
+  id: number;
+  kind: WorkshopKind;
+  label: string;
+  x: number;
+  y: number;
+  z: number;
+  clutterCount: number;
+  clutterPenalty: number;
+  orders: WorkshopOrderSummary[];
+  claimedByUnitId?: number;
+}
+
+export interface StandingOrderRule {
+  id: string;
+  label: string;
+  recipeId: string;
+  workshopKind: WorkshopKind;
+  targetStock: number;
+  threshold: number;
+  enabled: boolean;
+}
+
+export interface RoomZoneSummary {
+  id: number;
+  kind: ZoneKind;
+  label: string;
+  rect: TileRect;
+  z: number;
+  tileCount: number;
+  enclosed: boolean;
+  overlapped: boolean;
+  score: number;
+  grade: RoomGradeName;
+  ownerUnitId?: number;
+  ownerName?: string;
+}
+
+export interface FarmPlotSummary {
+  id: number;
+  rect: TileRect;
+  z: number;
+  seasonCrop: Record<SeasonName, CropId | 'fallow'>;
+  mixedLightWarning: boolean;
+  plantedTiles: number;
+  matureTiles: number;
+}
+
+export interface RelicSummary {
+  id: number;
+  name: string;
+  creatorName: string;
+  itemKind: string;
+  valueMk: number;
+  createdTick: number;
+}
+
+export interface KitchenPermission {
+  cropId: CropId;
+  brewEnabled: boolean;
+  cookEnabled: boolean;
+}
+
+export interface AutoPauseModalInfo {
+  hook: AutoPauseHookId;
+  title: string;
+  detail: string;
+  x?: number;
+  y?: number;
+  z?: number;
+}
+
 export interface InspectedTileInfo {
   kind: 'tile';
   x: number;
@@ -110,6 +202,9 @@ export interface InspectedTileInfo {
   stockpileId?: number | null;
   miasmaLevel?: number;
   regionId?: number;
+  workshopId?: number | null;
+  roomZoneId?: number | null;
+  farmPlotId?: number | null;
 }
 
 export interface InspectedEntityInfo {
@@ -129,6 +224,16 @@ export interface InspectedEntityInfo {
   equippedTool?: string | null;
   carriedItem?: string | null;
   assignedLabors?: string[];
+  stress?: number;
+  temperament?: Temperament;
+  breakdown?: BreakdownState;
+  strangeMood?: {
+    kind: StrangeMoodKind;
+    demands: string[];
+    deadlineTick: number;
+  } | null;
+  recentThoughts?: Array<{ label: string; delta: number }>;
+  topSkills?: Array<{ name: string; rank: number; xp: number }>;
 }
 
 export type InspectedTarget = InspectedTileInfo | InspectedEntityInfo;
@@ -173,6 +278,15 @@ export interface UiSnapshot {
   activeJobsCount?: number;
   miasmaTileCount?: number;
   selectedStockpile?: StockpileZoneSummary | null;
+  workshops?: WorkshopSummary[];
+  standingOrders?: StandingOrderRule[];
+  zones?: RoomZoneSummary[];
+  farmPlots?: FarmPlotSummary[];
+  relics?: RelicSummary[];
+  kitchenPermissions?: KitchenPermission[];
+  createdWealthMk?: number;
+  currentSeason?: SeasonName;
+  autoPauseModal?: AutoPauseModalInfo | null;
 }
 
 export interface WorldCell {

@@ -66,17 +66,18 @@ Mapped 1:1 from `PROJECT.md § Feature Inventory`:
 | **F13** | Embark Site Picker & Filter Ratings (`2×2`/`3×3`, Ocean/Peak block) | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Complete (M2) |
 | **F14** | `96×96×40` Local Map & Geological Strata Generator | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Complete (M2) |
 | **F15** | Starting 7 Settlers, Point-Buy (`1,500` pt) & Expedition Supply Cart | M2 | `tier1-m2-worldgen.spec.ts`, `tier2-m2-boundaries.spec.ts` | Complete (M2) |
-| **F16** | Tile Geometry (13 shapes), `OUTSIDE/LIGHT/REVEALED` & Structural Collapse | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
-| **F17** | Tile Designations (`Mine`, `Channel`, `Ramp`, `Stair`, `Chop`, `Gather`, `Smooth`) | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
-| **F18** | Incremental `regionId` Flood Fill & Weighted 3D A* Pathing | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
-| **F19** | 7-Stage Job Lifecycle, Reservations & Hauling | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
-| **F20** | Stockpiles (13 Categories), Containers, `Give/Take` Links & Miasma | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
-| **F21** | Auto-Labor Heuristic + Settler × Labor Override Grid (`• / ✓ / ✕`) | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Active (M3) |
-| **F22** | 8 Core Workshops, Order Queues & Standing Orders | M4 | `tier1-m4-colony.spec.ts` (planned) | Planned (M4) |
-| **F23** | Skill Progression (`400+100*L`) & 7-Tier Quality Formula | M4 | `tier1-m4-colony.spec.ts` (planned) | Planned (M4) |
-| **F24** | Furniture Placement, Rooms/Zones & Quality Scoring (`-75%` overlap) | M4 | `tier1-m4-colony.spec.ts` (planned) | Planned (M4) |
-| **F25** | 4-Season Farming (`120 ticks/day`) & 12 Crops | M4 | `tier1-m4-colony.spec.ts` (planned) | Planned (M4) |
-| **F26** | Settler Needs, Thoughts, Stress, Breakdowns & Strange Moods | M4 | `tier1-m4-colony.spec.ts`, `tier2-m4-boundaries.spec.ts` (planned) | Planned (M4) |
+| **F16** | Tile Geometry (13 shapes), `OUTSIDE/LIGHT/REVEALED` & Structural Collapse | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Complete (M3) |
+| **F17** | Tile Designations (`Mine`, `Channel`, `Ramp`, `Stair`, `Chop`, `Gather`, `Smooth`) | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Complete (M3) |
+| **F18** | Incremental `regionId` Flood Fill & Weighted 3D A* Pathing | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Complete (M3) |
+| **F19** | 7-Stage Job Lifecycle, Reservations & Hauling | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Complete (M3) |
+| **F20** | Stockpiles (13 Categories), Containers, `Give/Take` Links & Miasma | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Complete (M3) |
+| **F21** | Auto-Labor Heuristic + Settler × Labor Override Grid (`• / ✓ / ✕`) | M3 | `tier1-m3-jobs.spec.ts`, `tier2-m3-boundaries.spec.ts` | Complete (M3) |
+| **Home** | Catchy Animated Home Screen (`home-art-canvas`, Quick Start / Continue / New / Save / Settings / Docs) | M4 | `tier1-m4-homescreen.spec.ts`, `tier2-m4-boundaries.spec.ts` | Active (M4) |
+| **F22** | 8 Core Workshops, Order Queues & Standing Orders | M4 | `tier1-m4-colony.spec.ts`, `tier2-m4-boundaries.spec.ts` | Active (M4) |
+| **F23** | Skill Progression (`400+100*L`) & 7-Tier Quality Formula | M4 | `tier1-m4-colony.spec.ts` | Active (M4) |
+| **F24** | Furniture Placement, Rooms/Zones & Quality Scoring (`-75%` overlap) | M4 | `tier1-m4-colony.spec.ts`, `tier2-m4-boundaries.spec.ts` | Active (M4) |
+| **F25** | 4-Season Farming (`120 ticks/day`) & 12 Crops | M4 | `tier1-m4-colony.spec.ts`, `tier2-m4-boundaries.spec.ts` | Active (M4) |
+| **F26** | Settler Needs, Thoughts, Stress, Breakdowns & Strange Moods | M4 | `tier1-m4-colony.spec.ts`, `tier2-m4-boundaries.spec.ts` | Active (M4) |
 | **F27** | Ambient Wildlife & Crossbow Hunting | M5 | `tier1-m5-combat-trade.spec.ts` (planned) | Planned (M5) |
 | **F28** | 8-Zone Body-Part Combat, Wounds, Infirmary & Combat Log | M5 | `tier1-m5-combat-trade.spec.ts` (planned) | Planned (M5) |
 | **F29** | Military Squads (`<=4`), Uniforms, Barracks & *Ashfang* Sieges | M5 | `tier1-m5-combat-trade.spec.ts` (planned) | Planned (M5) |
@@ -91,13 +92,16 @@ Mapped 1:1 from `PROJECT.md § Feature Inventory`:
 tests/e2e/
 ├── fortress.spec.ts                 # M0/M1 implementation smoke test (owned by Impl Track)
 └── suite/                           # Opaque-Box E2E Suite (owned by E2E Testing Track)
-    ├── helpers.ts                   # Viewport, gesture, safe-area, console/pageerror helpers
+    ├── helpers.ts                   # Viewport, gesture, safe-area, Home Screen & console/pageerror helpers
     ├── tier1-m1-shell.spec.ts       # Tier 1 Feature Coverage for F06–F10
     ├── tier2-m1-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F06–F10
     ├── tier1-m2-worldgen.spec.ts    # Tier 1 Feature Coverage for F11–F15
     ├── tier2-m2-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F11–F15
     ├── tier1-m3-jobs.spec.ts        # Tier 1 Feature Coverage for F16–F21
-    └── tier2-m3-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F16–F21
+    ├── tier2-m3-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F16–F21
+    ├── tier1-m4-homescreen.spec.ts  # Tier 1 Feature Coverage for Animated Home Screen & Boot Flows
+    ├── tier1-m4-colony.spec.ts      # Tier 1 Feature Coverage for F22–F26 (Workshops, Zones, Farming, Needs)
+    └── tier2-m4-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for Home Screen & M4 Modals
 ```
 
 ### Commands

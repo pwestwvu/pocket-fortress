@@ -75,6 +75,10 @@ test.describe('Tier 2 — F06 Boundaries: Sim Loop & Speed/Pause Corner Cases', 
 
     await page.getByTestId('speed-btn').click();
     await page.reload({ waitUntil: 'networkidle' });
+    const quickStartBtn = page.getByTestId('home-quick-start-btn');
+    if (await quickStartBtn.isVisible().catch(() => false)) {
+      await quickStartBtn.click();
+    }
     await expect(page.getByTestId('fortress-canvas')).toBeVisible();
     await expect(page.getByTestId('speed-btn')).toHaveText('1×');
 

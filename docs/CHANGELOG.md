@@ -5,6 +5,17 @@ All notable design, asset, engine, and gameplay updates for **Pocket Fortress** 
 
 ---
 
+## [M4] — Workshops, Zones, Farming, Needs, Moods & Animated Home Screen (`F22–F26`) (Complete)
+
+### Added
+- **Animated Home Screen & Auto-Pause (`src/ui/HomeScreen.ts`, `src/ui/AutoPauseModal.ts`, `src/ui/AppShell.ts`)**: Added a DB32 animated pixel-art `home-art-canvas` title screen with Quick Start, Continue, New World, Save/Load, Settings, and Docs actions, plus configurable auto-pause triggers.
+- **Workshops, Standing Orders, Skills & Quality (`src/sim/workshops/`, `src/ui/WorkshopModal.ts`)**: Implemented all `8` core `3×3` workshops (`Carpentry Bench`, `Stonecutter`, `Kiln`, `Smithy`, `Brewery`, `Kitchen`, `Loom`, `Jeweler`), order queues, Standing Orders, `16`-rank skill progression (`400 + 100 * L`), and `7`-tier quality (`Plain`–`Mastercraft` + `Legendary Relic`).
+- **Furniture, Rooms/Zones & 4-Season Farming (`src/sim/rooms/`, `src/sim/farming/`, `src/ui/ZoneModal.ts`)**: Added furniture placement, room/zone designation and quality scoring (`-75%` overlap penalty), and `4`-season soil farming (`120 ticks/day`) across `12` crops with seed lifecycle.
+- **Needs, Thoughts, Stress, Breakdowns & Strange Moods (`src/sim/needs/`, `src/ui/InspectSheet.ts`, `src/sim/engine.ts`)**: Implemented Thirst, Hunger, Sleep, and Clothing Wear needs, thought/stress modifiers, breakdowns, and Strange Moods.
+- **Unit & E2E Verification (`tests/unit/m4-*.test.ts`, `tests/e2e/suite/tier*-m4-*.spec.ts`)**: Added Vitest unit tests (`m4-workshops-quality`, `m4-rooms-farming`, `m4-needs-moods`) and Playwright WebKit iPhone 13 portrait & landscape E2E tests covering the Animated Home Screen, workshops, zones, farming, needs, and moods.
+
+---
+
 ## [M3] — Designations, Pathing, Hauling & Labors (`F16–F21`) (Complete)
 
 ### Added

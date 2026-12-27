@@ -1,9 +1,30 @@
+import {
+  FURNITURE_KINDS,
+  FURNITURE_META,
+  WORKSHOP_KINDS,
+  WORKSHOP_META,
+  ZONE_KINDS,
+  ZONE_LABELS,
+} from '../shared/constants';
 import type { DesignationPriority, ToolMode } from '../shared/types';
 
 export interface SubToolDef {
   id: string;
   label: string;
 }
+
+const BUILD_SUBTOOLS: SubToolDef[] = [
+  { id: 'wall', label: 'Wall' },
+  { id: 'floor', label: 'Floor' },
+  { id: 'door', label: 'Door' },
+  ...WORKSHOP_KINDS.map((k) => ({ id: k, label: WORKSHOP_META[k].label })),
+  ...FURNITURE_KINDS.map((k) => ({ id: k, label: FURNITURE_META[k].label })),
+];
+
+const ZONE_SUBTOOLS: SubToolDef[] = [
+  ...ZONE_KINDS.map((k) => ({ id: k, label: ZONE_LABELS[k] })),
+  { id: 'manage_zones', label: '⚙ Manage' },
+];
 
 const SUBTOOLS_BY_MODE: Record<Exclude<ToolMode, 'look'>, SubToolDef[]> = {
   dig: [
@@ -21,20 +42,8 @@ const SUBTOOLS_BY_MODE: Record<Exclude<ToolMode, 'look'>, SubToolDef[]> = {
     { id: 'forbid', label: 'Forbid' },
     { id: 'cancel', label: 'Cancel' },
   ],
-  build: [
-    { id: 'wall', label: 'Wall' },
-    { id: 'floor', label: 'Floor' },
-    { id: 'door', label: 'Door' },
-    { id: 'workshop', label: 'Bench' },
-    { id: 'furniture', label: 'Furn' },
-  ],
-  zone: [
-    { id: 'meeting', label: 'Meeting' },
-    { id: 'dining', label: 'Dining' },
-    { id: 'dorm', label: 'Dorm' },
-    { id: 'safe_zone', label: 'Safe' },
-    { id: 'farm', label: 'Farm' },
-  ],
+  build: BUILD_SUBTOOLS,
+  zone: ZONE_SUBTOOLS,
   stockpile: [
     { id: 'food', label: 'Food' },
     { id: 'wood', label: 'Wood' },
@@ -48,6 +57,7 @@ const SUBTOOLS_BY_MODE: Record<Exclude<ToolMode, 'look'>, SubToolDef[]> = {
   orders: [
     { id: 'workshops', label: 'Workshops' },
     { id: 'standing', label: 'Standing' },
+    { id: 'kitchen', label: 'Kitchen' },
     { id: 'labors', label: 'Labors' },
   ],
   military: [

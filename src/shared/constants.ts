@@ -876,9 +876,13 @@ export const OverlayFlag = {
   MIASMA: 1 << 10,
 } as const;
 
-/** Reserved overlay base IDs: 100..116 (designation sub-types), 120..132 (stockpile categories). */
+/** Reserved overlay base IDs: 100..116 (designations), 120..132 (stockpiles), 140..149 (zones), 150..169 (crops), 170..177 (workshops), 180..195 (furniture). */
 export const OVERLAY_DESIGNATION_BASE = 100;
 export const OVERLAY_STOCKPILE_BASE = 120;
+export const OVERLAY_ZONE_BASE = 140;
+export const OVERLAY_CROP_BASE = 150;
+export const OVERLAY_WORKSHOP_BASE = 170;
+export const OVERLAY_FURNITURE_BASE = 180;
 
 export function packOverlay(
   baseId: number,
@@ -901,3 +905,1339 @@ export function unpackOverlayBase(v: number): number {
 export function unpackOverlayPriority(v: number): number {
   return (v >>> 11) & 0x07;
 }
+
+// ---------------------------------------------------------------------------
+// M4: Skills, Quality Tiers, Workshops, Furniture, Zones, Crops, Needs & Moods
+// ---------------------------------------------------------------------------
+
+export const SKILL_RANK_NAMES: readonly string[] = [
+  'Dabbling',
+  'Novice',
+  'Adequate',
+  'Competent',
+  'Skilled',
+  'Proficient',
+  'Talented',
+  'Adept',
+  'Expert',
+  'Professional',
+  'Accomplished',
+  'Great',
+  'Master',
+  'High Master',
+  'Grand Master',
+  'Legendary',
+] as const;
+
+export function xpForNextSkillRank(nextRank: number): number {
+  return 400 + 100 * nextRank;
+}
+
+export const QUALITY_COMBAT_MULT: Record<ItemQualityValue, number> = {
+  [ItemQuality.PLAIN]: 1.0,
+  [ItemQuality.NEAT]: 1.2,
+  [ItemQuality.FINE]: 1.4,
+  [ItemQuality.SUPERIOR]: 1.6,
+  [ItemQuality.EXQUISITE]: 1.8,
+  [ItemQuality.MASTERCRAFT]: 2.0,
+  [ItemQuality.RELIC]: 3.0,
+};
+
+export const QUALITY_VALUE_MULT: Record<ItemQualityValue, number> = {
+  [ItemQuality.PLAIN]: 1.0,
+  [ItemQuality.NEAT]: 1.1,
+  [ItemQuality.FINE]: 1.2,
+  [ItemQuality.SUPERIOR]: 1.33,
+  [ItemQuality.EXQUISITE]: 1.5,
+  [ItemQuality.MASTERCRAFT]: 2.0,
+  [ItemQuality.RELIC]: 12.0,
+};
+
+export type WorkshopKind =
+  | 'woodwright'
+  | 'stonecutter'
+  | 'artisan'
+  | 'brewery'
+  | 'kitchen'
+  | 'butcher'
+  | 'tannery'
+  | 'smithy';
+
+export const WORKSHOP_KINDS: readonly WorkshopKind[] = [
+  'woodwright',
+  'stonecutter',
+  'artisan',
+  'brewery',
+  'kitchen',
+  'butcher',
+  'tannery',
+  'smithy',
+] as const;
+
+export type FurnitureKind =
+  | 'bunk'
+  | 'table'
+  | 'infirmary_table'
+  | 'seat'
+  | 'doorway'
+  | 'chest'
+  | 'cabinet'
+  | 'burial_stone'
+  | 'armor_pedestal'
+  | 'weapon_rack'
+  | 'statue'
+  | 'anvil';
+
+export const FURNITURE_KINDS: readonly FurnitureKind[] = [
+  'bunk',
+  'table',
+  'infirmary_table',
+  'seat',
+  'doorway',
+  'chest',
+  'cabinet',
+  'burial_stone',
+  'armor_pedestal',
+  'weapon_rack',
+  'statue',
+  'anvil',
+] as const;
+
+export interface FurnitureMeta {
+  id: FurnitureKind;
+  index: number;
+  label: string;
+  baseValue: number;
+  blocksMovement: boolean;
+  sleepDrainPerTick?: number;
+  diningBonus?: number;
+}
+
+export const FURNITURE_META: Record<FurnitureKind, FurnitureMeta> = {
+  bunk: {
+    id: 'bunk',
+    index: 0,
+    label: 'Timber Bunk',
+    baseValue: 20,
+    blocksMovement: false,
+    sleepDrainPerTick: 35,
+  },
+  table: {
+    id: 'table',
+    index: 1,
+    label: 'Dining Table',
+    baseValue: 20,
+    blocksMovement: false,
+    diningBonus: 15,
+  },
+  infirmary_table: {
+    id: 'infirmary_table',
+    index: 2,
+    label: 'Infirmary Table',
+    baseValue: 25,
+    blocksMovement: false,
+  },
+  seat: {
+    id: 'seat',
+    index: 3,
+    label: 'Carved Seat',
+    baseValue: 15,
+    blocksMovement: false,
+    diningBonus: 10,
+  },
+  doorway: {
+    id: 'doorway',
+    index: 4,
+    label: 'Doorway',
+    baseValue: 15,
+    blocksMovement: false,
+  },
+  chest: {
+    id: 'chest',
+    index: 5,
+    label: 'Storage Chest',
+    baseValue: 20,
+    blocksMovement: false,
+  },
+  cabinet: {
+    id: 'cabinet',
+    index: 6,
+    label: 'Gear Cabinet',
+    baseValue: 20,
+    blocksMovement: false,
+  },
+  burial_stone: {
+    id: 'burial_stone',
+    index: 7,
+    label: 'Burial Stone',
+    baseValue: 30,
+    blocksMovement: true,
+  },
+  armor_pedestal: {
+    id: 'armor_pedestal',
+    index: 8,
+    label: 'Armor Pedestal',
+    baseValue: 25,
+    blocksMovement: false,
+  },
+  weapon_rack: {
+    id: 'weapon_rack',
+    index: 9,
+    label: 'Weapon Rack',
+    baseValue: 25,
+    blocksMovement: false,
+  },
+  statue: {
+    id: 'statue',
+    index: 10,
+    label: 'Stone Statue',
+    baseValue: 50,
+    blocksMovement: true,
+  },
+  anvil: {
+    id: 'anvil',
+    index: 11,
+    label: "Smith's Anvil",
+    baseValue: 100,
+    blocksMovement: true,
+  },
+};
+
+export interface WorkshopBuildRequirement {
+  kind: 'log' | 'boulder' | 'log_or_boulder' | 'anvil';
+  count: number;
+}
+
+export interface WorkshopMeta {
+  id: WorkshopKind;
+  index: number;
+  label: string;
+  buildCost: readonly WorkshopBuildRequirement[];
+  laborId: LaborIdValue;
+  skillId: SkillIdValue;
+  /** 9-element row-major 3x3 mask: true = passable, false = workbench/blocked. */
+  passableMask: readonly boolean[];
+  accentColor: number;
+}
+
+export const WORKSHOP_META: Record<WorkshopKind, WorkshopMeta> = {
+  woodwright: {
+    id: 'woodwright',
+    index: 0,
+    label: "Woodwright's Bench",
+    buildCost: [{ kind: 'log', count: 1 }],
+    laborId: LaborId.CARPENTRY,
+    skillId: SkillId.CARPENTRY,
+    passableMask: [true, true, true, true, false, true, true, true, true],
+    accentColor: DB32.OCHRE_WOOD,
+  },
+  stonecutter: {
+    id: 'stonecutter',
+    index: 1,
+    label: "Stonecutter's Yard",
+    buildCost: [{ kind: 'boulder', count: 1 }],
+    laborId: LaborId.MASONRY,
+    skillId: SkillId.MASONRY,
+    passableMask: [false, true, true, true, false, true, true, true, true],
+    accentColor: DB32.STEEL_SILVER,
+  },
+  artisan: {
+    id: 'artisan',
+    index: 2,
+    label: "Artisan's Bench",
+    buildCost: [{ kind: 'log_or_boulder', count: 1 }],
+    laborId: LaborId.CRAFTING,
+    skillId: SkillId.CRAFTING,
+    passableMask: [true, false, true, true, false, true, true, true, true],
+    accentColor: DB32.ROYAL_VIOLET,
+  },
+  brewery: {
+    id: 'brewery',
+    index: 3,
+    label: 'Brewery Vat',
+    buildCost: [{ kind: 'log_or_boulder', count: 1 }],
+    laborId: LaborId.BREWING,
+    skillId: SkillId.BREWING,
+    passableMask: [true, true, false, true, false, true, true, true, true],
+    accentColor: DB32.AMBER_ORANGE,
+  },
+  kitchen: {
+    id: 'kitchen',
+    index: 4,
+    label: 'Hearth Kitchen',
+    buildCost: [{ kind: 'log_or_boulder', count: 1 }],
+    laborId: LaborId.COOKING,
+    skillId: SkillId.COOKING,
+    passableMask: [false, false, true, true, false, true, true, true, true],
+    accentColor: DB32.CORAL_RED,
+  },
+  butcher: {
+    id: 'butcher',
+    index: 5,
+    label: "Butcher's Block",
+    buildCost: [{ kind: 'log_or_boulder', count: 1 }],
+    laborId: LaborId.BUTCHERY_TANNING,
+    skillId: SkillId.BUTCHERING,
+    passableMask: [true, true, true, true, false, false, true, true, true],
+    accentColor: DB32.CRIMSON_RED,
+  },
+  tannery: {
+    id: 'tannery',
+    index: 6,
+    label: "Currier's Tannery",
+    buildCost: [{ kind: 'log_or_boulder', count: 1 }],
+    laborId: LaborId.BUTCHERY_TANNING,
+    skillId: SkillId.TANNING,
+    passableMask: [true, true, true, false, false, true, true, true, true],
+    accentColor: DB32.DARK_BARK,
+  },
+  smithy: {
+    id: 'smithy',
+    index: 7,
+    label: 'Bloomery Smithy',
+    buildCost: [
+      { kind: 'anvil', count: 1 },
+      { kind: 'log_or_boulder', count: 3 },
+    ],
+    laborId: LaborId.SMITHING,
+    skillId: SkillId.SMITHING,
+    passableMask: [false, false, false, true, false, true, true, true, true],
+    accentColor: DB32.BRIGHT_GOLD,
+  },
+};
+
+export interface WorkshopRecipeInput {
+  label: string;
+  itemKind?: ItemKindValue;
+  count: number;
+  materialTag?: string;
+}
+
+export interface WorkshopRecipeOutput {
+  label: string;
+  itemKind: ItemKindValue;
+  category: StockpileCategoryValue;
+  count: number;
+  furnitureKind?: FurnitureKind;
+  containerKind?: ContainerKindValue;
+}
+
+export interface WorkshopRecipe {
+  id: string;
+  workshopKind: WorkshopKind;
+  label: string;
+  inputs: readonly WorkshopRecipeInput[];
+  outputs: readonly WorkshopRecipeOutput[];
+  baseTicks: number;
+  skillId: SkillIdValue;
+  destroysSeeds?: boolean;
+}
+
+export const WORKSHOP_RECIPES: readonly WorkshopRecipe[] = [
+  // Woodwright's Bench (Carpentry)
+  {
+    id: 'woodwright_bunk',
+    workshopKind: 'woodwright',
+    label: 'Timber Bunk',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Timber Bunk', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'bunk' }],
+    baseTicks: 30,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_cask',
+    workshopKind: 'woodwright',
+    label: 'Storage Cask',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Storage Cask', itemKind: ItemKind.CONTAINER, category: StockpileCategory.FURNITURE, count: 1, containerKind: ContainerKind.CASK }],
+    baseTicks: 25,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_crate',
+    workshopKind: 'woodwright',
+    label: 'Goods Crate',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Goods Crate', itemKind: ItemKind.CONTAINER, category: StockpileCategory.FURNITURE, count: 1, containerKind: ContainerKind.CRATE }],
+    baseTicks: 25,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_table',
+    workshopKind: 'woodwright',
+    label: 'Dining Table',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Dining Table', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'table' }],
+    baseTicks: 30,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_infirmary_table',
+    workshopKind: 'woodwright',
+    label: 'Infirmary Table',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Infirmary Table', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'infirmary_table' }],
+    baseTicks: 35,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_seat',
+    workshopKind: 'woodwright',
+    label: 'Carved Seat',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Carved Seat', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'seat' }],
+    baseTicks: 25,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_doorway',
+    workshopKind: 'woodwright',
+    label: 'Doorway',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Doorway', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'doorway' }],
+    baseTicks: 25,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_chest',
+    workshopKind: 'woodwright',
+    label: 'Storage Chest',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Storage Chest', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'chest' }],
+    baseTicks: 25,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_handcart',
+    workshopKind: 'woodwright',
+    label: 'Handcart',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Handcart', itemKind: ItemKind.CONTAINER, category: StockpileCategory.FURNITURE, count: 1, containerKind: ContainerKind.HANDCART }],
+    baseTicks: 35,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_ladder',
+    workshopKind: 'woodwright',
+    label: 'Step-Ladder',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Step-Ladder', itemKind: ItemKind.TOOL, category: StockpileCategory.FINISHED_GOODS, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_shield',
+    workshopKind: 'woodwright',
+    label: 'Round Shield',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Round Shield', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 30,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_training_weapon',
+    workshopKind: 'woodwright',
+    label: 'Training Weapon',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Training Weapon', itemKind: ItemKind.WEAPON, category: StockpileCategory.WEAPONS, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_crossbow',
+    workshopKind: 'woodwright',
+    label: 'Wooden Crossbow',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Wooden Crossbow', itemKind: ItemKind.WEAPON, category: StockpileCategory.WEAPONS, count: 1 }],
+    baseTicks: 35,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_splint',
+    workshopKind: 'woodwright',
+    label: 'Splint',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Splint', itemKind: ItemKind.MEDICAL, category: StockpileCategory.FINISHED_GOODS, count: 1 }],
+    baseTicks: 20,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_crutch',
+    workshopKind: 'woodwright',
+    label: 'Crutch',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Crutch', itemKind: ItemKind.MEDICAL, category: StockpileCategory.FINISHED_GOODS, count: 1 }],
+    baseTicks: 20,
+    skillId: SkillId.CARPENTRY,
+  },
+  {
+    id: 'woodwright_blocks',
+    workshopKind: 'woodwright',
+    label: 'Timber Blocks (4)',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Timber Block', itemKind: ItemKind.BOULDER, category: StockpileCategory.BARS_BLOCKS, count: 4 }],
+    baseTicks: 25,
+    skillId: SkillId.CARPENTRY,
+  },
+
+  // Stonecutter's Yard (Masonry)
+  {
+    id: 'stonecutter_blocks',
+    workshopKind: 'stonecutter',
+    label: 'Dressed Blocks (4)',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Dressed Block', itemKind: ItemKind.BOULDER, category: StockpileCategory.BARS_BLOCKS, count: 4 }],
+    baseTicks: 25,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_doorway',
+    workshopKind: 'stonecutter',
+    label: 'Stone Doorway',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Doorway', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'doorway' }],
+    baseTicks: 30,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_table',
+    workshopKind: 'stonecutter',
+    label: 'Stone Dining Table',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Dining Table', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'table' }],
+    baseTicks: 30,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_infirmary_table',
+    workshopKind: 'stonecutter',
+    label: 'Stone Infirmary Table',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Infirmary Table', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'infirmary_table' }],
+    baseTicks: 35,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_seat',
+    workshopKind: 'stonecutter',
+    label: 'Stone Carved Seat',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Carved Seat', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'seat' }],
+    baseTicks: 25,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_chest',
+    workshopKind: 'stonecutter',
+    label: 'Stone Chest',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Storage Chest', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'chest' }],
+    baseTicks: 30,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_cabinet',
+    workshopKind: 'stonecutter',
+    label: 'Gear Cabinet',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Gear Cabinet', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'cabinet' }],
+    baseTicks: 30,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_burial_stone',
+    workshopKind: 'stonecutter',
+    label: 'Burial Stone',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Burial Stone', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'burial_stone' }],
+    baseTicks: 35,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_armor_pedestal',
+    workshopKind: 'stonecutter',
+    label: 'Armor Pedestal',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Armor Pedestal', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'armor_pedestal' }],
+    baseTicks: 30,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_weapon_rack',
+    workshopKind: 'stonecutter',
+    label: 'Weapon Rack',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Weapon Rack', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'weapon_rack' }],
+    baseTicks: 30,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_statue',
+    workshopKind: 'stonecutter',
+    label: 'Stone Statue',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Stone Statue', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'statue' }],
+    baseTicks: 45,
+    skillId: SkillId.MASONRY,
+  },
+
+  // Artisan's Bench (Crafting & Tailoring)
+  {
+    id: 'artisan_trinket',
+    workshopKind: 'artisan',
+    label: 'Carved Trinket',
+    inputs: [{ label: 'Log or Boulder', count: 1, materialTag: 'craft_raw' }],
+    outputs: [{ label: 'Carved Trinket', itemKind: ItemKind.TOOL, category: StockpileCategory.FINISHED_GOODS, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_mug',
+    workshopKind: 'artisan',
+    label: 'Carved Mug',
+    inputs: [{ label: 'Log or Boulder', count: 1, materialTag: 'craft_raw' }],
+    outputs: [{ label: 'Carved Mug', itemKind: ItemKind.TOOL, category: StockpileCategory.FINISHED_GOODS, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_figurine',
+    workshopKind: 'artisan',
+    label: 'Figurine',
+    inputs: [{ label: 'Log or Boulder', count: 1, materialTag: 'craft_raw' }],
+    outputs: [{ label: 'Figurine', itemKind: ItemKind.TOOL, category: StockpileCategory.FINISHED_GOODS, count: 1 }],
+    baseTicks: 30,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_stone_vat',
+    workshopKind: 'artisan',
+    label: 'Stone Vat',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Stone Vat', itemKind: ItemKind.CONTAINER, category: StockpileCategory.FURNITURE, count: 1, containerKind: ContainerKind.VAT }],
+    baseTicks: 30,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_wooden_bolts',
+    workshopKind: 'artisan',
+    label: 'Wooden Bolts (10)',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Wooden Bolt', itemKind: ItemKind.AMMO, category: StockpileCategory.AMMO, count: 10 }],
+    baseTicks: 25,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_bone_helm',
+    workshopKind: 'artisan',
+    label: 'Bone Helm',
+    inputs: [{ label: 'Bone', count: 1, materialTag: 'bone' }],
+    outputs: [{ label: 'Bone Helm', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 30,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_process_fiber',
+    workshopKind: 'artisan',
+    label: 'Process Fiber',
+    inputs: [{ label: 'Spindlewort or Flaxreed', itemKind: ItemKind.FOOD, count: 1, materialTag: 'fiber_crop' }],
+    outputs: [{ label: 'Spool of Thread', itemKind: ItemKind.THREAD, category: StockpileCategory.CLOTH_THREAD, count: 1 }],
+    baseTicks: 20,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_weave_cloth',
+    workshopKind: 'artisan',
+    label: 'Weave Cloth',
+    inputs: [{ label: 'Spool of Thread', itemKind: ItemKind.THREAD, count: 1 }],
+    outputs: [{ label: 'Woven Cloth', itemKind: ItemKind.CLOTH, category: StockpileCategory.CLOTH_THREAD, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_dye_cloth',
+    workshopKind: 'artisan',
+    label: 'Dye Cloth',
+    inputs: [
+      { label: 'Woven Cloth', itemKind: ItemKind.CLOTH, count: 1 },
+      { label: 'Plant Dye', count: 1, materialTag: 'dye' },
+    ],
+    outputs: [{ label: 'Dyed Cloth', itemKind: ItemKind.CLOTH, category: StockpileCategory.CLOTH_THREAD, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_sew_tunic',
+    workshopKind: 'artisan',
+    label: 'Sew Padded Tunic',
+    inputs: [{ label: 'Woven Cloth', itemKind: ItemKind.CLOTH, count: 1 }],
+    outputs: [{ label: 'Padded Tunic', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 30,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_sew_trousers',
+    workshopKind: 'artisan',
+    label: 'Sew Trousers',
+    inputs: [{ label: 'Woven Cloth', itemKind: ItemKind.CLOTH, count: 1 }],
+    outputs: [{ label: 'Trousers', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_sew_boots',
+    workshopKind: 'artisan',
+    label: 'Sew Boots',
+    inputs: [{ label: 'Woven Cloth', itemKind: ItemKind.CLOTH, count: 1 }],
+    outputs: [{ label: 'Cloth Boots', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_sew_sack',
+    workshopKind: 'artisan',
+    label: 'Sew Woven Sack',
+    inputs: [{ label: 'Woven Cloth', itemKind: ItemKind.CLOTH, count: 1 }],
+    outputs: [{ label: 'Woven Sack', itemKind: ItemKind.CONTAINER, category: StockpileCategory.FURNITURE, count: 1, containerKind: ContainerKind.SACK }],
+    baseTicks: 20,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_cut_gem',
+    workshopKind: 'artisan',
+    label: 'Cut Rough Gem',
+    inputs: [{ label: 'Rough Gem', itemKind: ItemKind.GEM, count: 1 }],
+    outputs: [{ label: 'Cut Gem', itemKind: ItemKind.GEM, category: StockpileCategory.GEMS, count: 1 }],
+    baseTicks: 30,
+    skillId: SkillId.CRAFTING,
+  },
+  {
+    id: 'artisan_encrust_item',
+    workshopKind: 'artisan',
+    label: 'Encrust Item',
+    inputs: [
+      { label: 'Cut Gem', itemKind: ItemKind.GEM, count: 1 },
+      { label: 'Finished Good', count: 1, materialTag: 'finished_good' },
+    ],
+    outputs: [{ label: 'Gem-Encrusted Good', itemKind: ItemKind.TOOL, category: StockpileCategory.FINISHED_GOODS, count: 1 }],
+    baseTicks: 35,
+    skillId: SkillId.CRAFTING,
+  },
+
+  // Brewery Vat (Brewing)
+  {
+    id: 'brewery_brew_drink',
+    workshopKind: 'brewery',
+    label: 'Brew Drink from Crop',
+    inputs: [
+      { label: 'Brewable Crop', itemKind: ItemKind.FOOD, count: 1, materialTag: 'brewable_crop' },
+      { label: 'Empty Cask or Vat', itemKind: ItemKind.CONTAINER, count: 1 },
+    ],
+    outputs: [{ label: 'Brewed Drink', itemKind: ItemKind.DRINK, category: StockpileCategory.FOOD, count: 5 }],
+    baseTicks: 30,
+    skillId: SkillId.BREWING,
+    destroysSeeds: false,
+  },
+
+  // Hearth Kitchen (Cooking & Milling)
+  {
+    id: 'kitchen_mill_plant',
+    workshopKind: 'kitchen',
+    label: 'Mill Crop / Dye Plant',
+    inputs: [{ label: 'Millable Crop', itemKind: ItemKind.FOOD, count: 1, materialTag: 'millable_crop' }],
+    outputs: [{ label: 'Milled Flour / Dye', itemKind: ItemKind.FOOD, category: StockpileCategory.FOOD, count: 1 }],
+    baseTicks: 20,
+    skillId: SkillId.COOKING,
+    destroysSeeds: false,
+  },
+  {
+    id: 'kitchen_prepare_greens',
+    workshopKind: 'kitchen',
+    label: 'Prepare Greens / Syrup',
+    inputs: [{ label: 'Stonefern or Honeybulb', itemKind: ItemKind.FOOD, count: 1, materialTag: 'prep_crop' }],
+    outputs: [{ label: 'Prepared Greens / Syrup', itemKind: ItemKind.FOOD, category: StockpileCategory.FOOD, count: 1 }],
+    baseTicks: 20,
+    skillId: SkillId.COOKING,
+    destroysSeeds: false,
+  },
+  {
+    id: 'kitchen_simple_ration',
+    workshopKind: 'kitchen',
+    label: 'Cook Simple Ration (10)',
+    inputs: [{ label: 'Food Stack', itemKind: ItemKind.FOOD, count: 2 }],
+    outputs: [{ label: 'Simple Ration', itemKind: ItemKind.FOOD, category: StockpileCategory.FOOD, count: 10 }],
+    baseTicks: 25,
+    skillId: SkillId.COOKING,
+    destroysSeeds: true,
+  },
+  {
+    id: 'kitchen_hearty_stew',
+    workshopKind: 'kitchen',
+    label: 'Cook Hearty Stew (15)',
+    inputs: [{ label: 'Food Stack', itemKind: ItemKind.FOOD, count: 3 }],
+    outputs: [{ label: 'Hearty Stew', itemKind: ItemKind.FOOD, category: StockpileCategory.FOOD, count: 15 }],
+    baseTicks: 35,
+    skillId: SkillId.COOKING,
+    destroysSeeds: true,
+  },
+  {
+    id: 'kitchen_feast_platter',
+    workshopKind: 'kitchen',
+    label: 'Cook Feast Platter (20)',
+    inputs: [{ label: 'Food Stack', itemKind: ItemKind.FOOD, count: 4 }],
+    outputs: [{ label: 'Feast Platter', itemKind: ItemKind.FOOD, category: StockpileCategory.FOOD, count: 20 }],
+    baseTicks: 45,
+    skillId: SkillId.COOKING,
+    destroysSeeds: true,
+  },
+
+  // Butcher's Block (Butchering)
+  {
+    id: 'butcher_carcass',
+    workshopKind: 'butcher',
+    label: 'Butcher Carcass',
+    inputs: [{ label: 'Animal Carcass', itemKind: ItemKind.CORPSE, count: 1 }],
+    outputs: [
+      { label: 'Butchered Meat', itemKind: ItemKind.FOOD, category: StockpileCategory.FOOD, count: 4 },
+      { label: 'Raw Hide', itemKind: ItemKind.LEATHER, category: StockpileCategory.LEATHER, count: 1 },
+    ],
+    baseTicks: 35,
+    skillId: SkillId.BUTCHERING,
+  },
+
+  // Currier's Tannery (Tanning)
+  {
+    id: 'tannery_cure_hide',
+    workshopKind: 'tannery',
+    label: 'Cure Raw Hide',
+    inputs: [{ label: 'Raw Hide', itemKind: ItemKind.LEATHER, count: 1, materialTag: 'raw_hide' }],
+    outputs: [{ label: 'Tanned Hide', itemKind: ItemKind.LEATHER, category: StockpileCategory.LEATHER, count: 1 }],
+    baseTicks: 30,
+    skillId: SkillId.TANNING,
+  },
+  {
+    id: 'tannery_leather_jerkin',
+    workshopKind: 'tannery',
+    label: 'Leather Jerkin',
+    inputs: [{ label: 'Tanned Hide', itemKind: ItemKind.LEATHER, count: 1 }],
+    outputs: [{ label: 'Leather Jerkin', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 30,
+    skillId: SkillId.TANNING,
+  },
+  {
+    id: 'tannery_leather_leggings',
+    workshopKind: 'tannery',
+    label: 'Leather Leggings',
+    inputs: [{ label: 'Tanned Hide', itemKind: ItemKind.LEATHER, count: 1 }],
+    outputs: [{ label: 'Leather Leggings', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 30,
+    skillId: SkillId.TANNING,
+  },
+  {
+    id: 'tannery_leather_cap',
+    workshopKind: 'tannery',
+    label: 'Leather Cap',
+    inputs: [{ label: 'Tanned Hide', itemKind: ItemKind.LEATHER, count: 1 }],
+    outputs: [{ label: 'Leather Cap', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.TANNING,
+  },
+  {
+    id: 'tannery_leather_boots',
+    workshopKind: 'tannery',
+    label: 'Leather Boots',
+    inputs: [{ label: 'Tanned Hide', itemKind: ItemKind.LEATHER, count: 1 }],
+    outputs: [{ label: 'Leather Boots', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.TANNING,
+  },
+  {
+    id: 'tannery_leather_quiver',
+    workshopKind: 'tannery',
+    label: 'Leather Quiver',
+    inputs: [{ label: 'Tanned Hide', itemKind: ItemKind.LEATHER, count: 1 }],
+    outputs: [{ label: 'Leather Quiver', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 25,
+    skillId: SkillId.TANNING,
+  },
+  {
+    id: 'tannery_leather_flask',
+    workshopKind: 'tannery',
+    label: 'Leather Flask',
+    inputs: [{ label: 'Tanned Hide', itemKind: ItemKind.LEATHER, count: 1 }],
+    outputs: [{ label: 'Leather Flask', itemKind: ItemKind.TOOL, category: StockpileCategory.FINISHED_GOODS, count: 1 }],
+    baseTicks: 20,
+    skillId: SkillId.TANNING,
+  },
+
+  // Bloomery Smithy (Smithing & Smelting - Fuel-fired, zero magma)
+  {
+    id: 'smithy_burn_charcoal',
+    workshopKind: 'smithy',
+    label: 'Burn Charcoal (2 Fuel)',
+    inputs: [{ label: 'Timber Log', itemKind: ItemKind.LOG, count: 1 }],
+    outputs: [{ label: 'Charcoal Fuel', itemKind: ItemKind.FUEL, category: StockpileCategory.BARS_BLOCKS, count: 2 }],
+    baseTicks: 25,
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: 'smithy_refine_coke',
+    workshopKind: 'smithy',
+    label: 'Refine Coke (3 Fuel)',
+    inputs: [
+      { label: 'Coal or Lignite', itemKind: ItemKind.FUEL, count: 1, materialTag: 'raw_coal' },
+      { label: 'Fuel', itemKind: ItemKind.FUEL, count: 1 },
+    ],
+    outputs: [{ label: 'Refined Coke', itemKind: ItemKind.FUEL, category: StockpileCategory.BARS_BLOCKS, count: 3 }],
+    baseTicks: 25,
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: 'smithy_smelt_ore',
+    workshopKind: 'smithy',
+    label: 'Smelt Ore (4 Ingots)',
+    inputs: [
+      { label: 'Metal Ore', itemKind: ItemKind.ORE, count: 1 },
+      { label: 'Fuel', itemKind: ItemKind.FUEL, count: 1 },
+    ],
+    outputs: [{ label: 'Metal Ingot', itemKind: ItemKind.BOULDER, category: StockpileCategory.BARS_BLOCKS, count: 4 }],
+    baseTicks: 30,
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: 'smithy_alloy_bronze',
+    workshopKind: 'smithy',
+    label: 'Alloy Cast Bronze (8 Ingots)',
+    inputs: [
+      { label: 'Verdigris Ore', itemKind: ItemKind.ORE, count: 1, materialTag: 'copper_ore' },
+      { label: 'Tinstone Ore', itemKind: ItemKind.ORE, count: 1, materialTag: 'tin_ore' },
+      { label: 'Fuel', itemKind: ItemKind.FUEL, count: 1 },
+    ],
+    outputs: [{ label: 'Cast Bronze Ingot', itemKind: ItemKind.BOULDER, category: StockpileCategory.BARS_BLOCKS, count: 8 }],
+    baseTicks: 35,
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: 'smithy_smelt_steel',
+    workshopKind: 'smithy',
+    label: 'Smelt Hardened Steel (2 Ingots)',
+    inputs: [
+      { label: 'Forged Iron Ingot', count: 1, materialTag: 'iron_ingot' },
+      { label: 'Flux Stone', itemKind: ItemKind.BOULDER, count: 1, materialTag: 'flux_stone' },
+      { label: 'Fuel', itemKind: ItemKind.FUEL, count: 2 },
+    ],
+    outputs: [{ label: 'Hardened Steel Ingot', itemKind: ItemKind.BOULDER, category: StockpileCategory.BARS_BLOCKS, count: 2 }],
+    baseTicks: 40,
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: 'smithy_forge_pick',
+    workshopKind: 'smithy',
+    label: 'Forge Mining Pick',
+    inputs: [
+      { label: 'Metal Ingot', count: 1, materialTag: 'metal_ingot' },
+      { label: 'Fuel', itemKind: ItemKind.FUEL, count: 1 },
+    ],
+    outputs: [{ label: 'Mining Pick', itemKind: ItemKind.TOOL, category: StockpileCategory.WEAPONS, count: 1 }],
+    baseTicks: 35,
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: 'smithy_forge_broadaxe',
+    workshopKind: 'smithy',
+    label: 'Forge Broadaxe',
+    inputs: [
+      { label: 'Metal Ingot', count: 1, materialTag: 'metal_ingot' },
+      { label: 'Fuel', itemKind: ItemKind.FUEL, count: 1 },
+    ],
+    outputs: [{ label: 'Broadaxe', itemKind: ItemKind.WEAPON, category: StockpileCategory.WEAPONS, count: 1 }],
+    baseTicks: 35,
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: 'smithy_forge_shortsword',
+    workshopKind: 'smithy',
+    label: 'Forge Shortsword',
+    inputs: [
+      { label: 'Metal Ingot', count: 1, materialTag: 'metal_ingot' },
+      { label: 'Fuel', itemKind: ItemKind.FUEL, count: 1 },
+    ],
+    outputs: [{ label: 'Shortsword', itemKind: ItemKind.WEAPON, category: StockpileCategory.WEAPONS, count: 1 }],
+    baseTicks: 35,
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: 'smithy_forge_cuirass',
+    workshopKind: 'smithy',
+    label: 'Forge Plate Cuirass',
+    inputs: [
+      { label: 'Metal Ingot', count: 3, materialTag: 'metal_ingot' },
+      { label: 'Fuel', itemKind: ItemKind.FUEL, count: 1 },
+    ],
+    outputs: [{ label: 'Plate Cuirass', itemKind: ItemKind.ARMOR, category: StockpileCategory.ARMOR, count: 1 }],
+    baseTicks: 45,
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: 'smithy_forge_anvil',
+    workshopKind: 'smithy',
+    label: "Forge Smith's Anvil",
+    inputs: [
+      { label: 'Metal Ingot', count: 3, materialTag: 'metal_ingot' },
+      { label: 'Fuel', itemKind: ItemKind.FUEL, count: 1 },
+    ],
+    outputs: [{ label: "Smith's Anvil", itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'anvil' }],
+    baseTicks: 50,
+    skillId: SkillId.SMITHING,
+  },
+];
+
+export type ZoneKind =
+  | 'bedroom'
+  | 'dormitory'
+  | 'dining_hall'
+  | 'meeting_hall'
+  | 'barracks'
+  | 'infirmary'
+  | 'tomb'
+  | 'gather_zone'
+  | 'safe_zone'
+  | 'farm_plot';
+
+export const ZONE_KINDS: readonly ZoneKind[] = [
+  'bedroom',
+  'dormitory',
+  'dining_hall',
+  'meeting_hall',
+  'barracks',
+  'infirmary',
+  'tomb',
+  'gather_zone',
+  'safe_zone',
+  'farm_plot',
+] as const;
+
+export const ZONE_LABELS: Record<ZoneKind, string> = {
+  bedroom: 'Bedroom',
+  dormitory: 'Dormitory',
+  dining_hall: 'Dining Hall',
+  meeting_hall: 'Meeting Hall',
+  barracks: 'Barracks',
+  infirmary: 'Infirmary',
+  tomb: 'Tomb',
+  gather_zone: 'Gather Zone',
+  safe_zone: 'Safe Zone',
+  farm_plot: 'Farm Plot',
+};
+
+export type RoomGradeName =
+  | 'Sparse'
+  | 'Plain'
+  | 'Modest'
+  | 'Tidy'
+  | 'Fine'
+  | 'Grand'
+  | 'Splendid'
+  | 'Magnificent';
+
+export const ROOM_GRADE_THRESHOLDS: readonly { minScore: number; grade: RoomGradeName }[] = [
+  { minScore: 0, grade: 'Sparse' },
+  { minScore: 50, grade: 'Plain' },
+  { minScore: 100, grade: 'Modest' },
+  { minScore: 250, grade: 'Tidy' },
+  { minScore: 500, grade: 'Fine' },
+  { minScore: 1000, grade: 'Grand' },
+  { minScore: 2000, grade: 'Splendid' },
+  { minScore: 5000, grade: 'Magnificent' },
+] as const;
+
+export function getRoomGrade(score: number): RoomGradeName {
+  let grade: RoomGradeName = 'Sparse';
+  for (const entry of ROOM_GRADE_THRESHOLDS) {
+    if (score >= entry.minScore) {
+      grade = entry.grade;
+    }
+  }
+  return grade;
+}
+
+export type SeasonName = (typeof SEASON_NAMES)[number];
+export type CropLight = 'subterranean' | 'surface';
+
+export type CropId =
+  | 'glowcap'
+  | 'spindlewort'
+  | 'cavern_rye'
+  | 'honeybulb'
+  | 'stonefern'
+  | 'indigocap'
+  | 'crimsonberry'
+  | 'goldstalk'
+  | 'flaxreed'
+  | 'bitterroot'
+  | 'sunplum'
+  | 'saffronpetal';
+
+export const CROP_IDS: readonly CropId[] = [
+  'glowcap',
+  'spindlewort',
+  'cavern_rye',
+  'honeybulb',
+  'stonefern',
+  'indigocap',
+  'crimsonberry',
+  'goldstalk',
+  'flaxreed',
+  'bitterroot',
+  'sunplum',
+  'saffronpetal',
+] as const;
+
+export interface CropMeta {
+  id: CropId;
+  index: number;
+  label: string;
+  light: CropLight;
+  seasons: readonly SeasonName[];
+  growDays: 25 | 42;
+  growTicks: 3000 | 5040;
+  edibleRaw: boolean;
+  brewable: boolean;
+  cookableDefault: boolean;
+  seedLabel: string;
+  drinkLabel?: string;
+}
+
+export const CROP_META: Record<CropId, CropMeta> = {
+  glowcap: {
+    id: 'glowcap',
+    index: 0,
+    label: 'Glowcap',
+    light: 'subterranean',
+    seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
+    growDays: 25,
+    growTicks: 3000,
+    edibleRaw: true,
+    brewable: true,
+    cookableDefault: false,
+    seedLabel: 'Glowcap Spores',
+    drinkLabel: 'Glowcap Ale',
+  },
+  spindlewort: {
+    id: 'spindlewort',
+    index: 1,
+    label: 'Spindlewort',
+    light: 'subterranean',
+    seasons: ['Summer', 'Autumn'],
+    growDays: 25,
+    growTicks: 3000,
+    edibleRaw: false,
+    brewable: true,
+    cookableDefault: false,
+    seedLabel: 'Spindle Seeds',
+    drinkLabel: 'Spindle Draught',
+  },
+  cavern_rye: {
+    id: 'cavern_rye',
+    index: 2,
+    label: 'Cavern Rye',
+    light: 'subterranean',
+    seasons: ['Summer', 'Autumn'],
+    growDays: 42,
+    growTicks: 5040,
+    edibleRaw: false,
+    brewable: true,
+    cookableDefault: true,
+    seedLabel: 'Rye Seeds',
+    drinkLabel: 'Deepmalt Beer',
+  },
+  honeybulb: {
+    id: 'honeybulb',
+    index: 3,
+    label: 'Honeybulb',
+    light: 'subterranean',
+    seasons: ['Spring', 'Summer'],
+    growDays: 42,
+    growTicks: 5040,
+    edibleRaw: false,
+    brewable: true,
+    cookableDefault: true,
+    seedLabel: 'Honeybulb Seeds',
+    drinkLabel: 'Amber Rum',
+  },
+  stonefern: {
+    id: 'stonefern',
+    index: 4,
+    label: 'Stonefern',
+    light: 'subterranean',
+    seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
+    growDays: 42,
+    growTicks: 5040,
+    edibleRaw: false,
+    brewable: false,
+    cookableDefault: true,
+    seedLabel: 'Stonefern Seeds',
+  },
+  indigocap: {
+    id: 'indigocap',
+    index: 5,
+    label: 'Indigocap',
+    light: 'subterranean',
+    seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
+    growDays: 42,
+    growTicks: 5040,
+    edibleRaw: false,
+    brewable: false,
+    cookableDefault: false,
+    seedLabel: 'Indigocap Spores',
+  },
+  crimsonberry: {
+    id: 'crimsonberry',
+    index: 6,
+    label: 'Crimsonberry',
+    light: 'surface',
+    seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
+    growDays: 25,
+    growTicks: 3000,
+    edibleRaw: true,
+    brewable: true,
+    cookableDefault: true,
+    seedLabel: 'Crimsonberry Seeds',
+    drinkLabel: 'Crimson Wine',
+  },
+  goldstalk: {
+    id: 'goldstalk',
+    index: 7,
+    label: 'Goldstalk',
+    light: 'surface',
+    seasons: ['Spring', 'Summer', 'Autumn', 'Winter'],
+    growDays: 25,
+    growTicks: 3000,
+    edibleRaw: false,
+    brewable: true,
+    cookableDefault: true,
+    seedLabel: 'Goldstalk Seeds',
+    drinkLabel: 'Meadow Beer',
+  },
+  flaxreed: {
+    id: 'flaxreed',
+    index: 8,
+    label: 'Flaxreed',
+    light: 'surface',
+    seasons: ['Spring', 'Summer'],
+    growDays: 25,
+    growTicks: 3000,
+    edibleRaw: false,
+    brewable: false,
+    cookableDefault: false,
+    seedLabel: 'Flaxreed Seeds',
+  },
+  bitterroot: {
+    id: 'bitterroot',
+    index: 9,
+    label: 'Bitterroot',
+    light: 'surface',
+    seasons: ['Spring', 'Autumn'],
+    growDays: 25,
+    growTicks: 3000,
+    edibleRaw: true,
+    brewable: true,
+    cookableDefault: true,
+    seedLabel: 'Bitterroot Seeds',
+    drinkLabel: 'Rootshine',
+  },
+  sunplum: {
+    id: 'sunplum',
+    index: 10,
+    label: 'Sunplum',
+    light: 'surface',
+    seasons: ['Summer', 'Autumn'],
+    growDays: 25,
+    growTicks: 3000,
+    edibleRaw: true,
+    brewable: true,
+    cookableDefault: true,
+    seedLabel: 'Sunplum Seeds',
+    drinkLabel: 'Sunplum Cider',
+  },
+  saffronpetal: {
+    id: 'saffronpetal',
+    index: 11,
+    label: 'Saffronpetal',
+    light: 'surface',
+    seasons: ['Spring', 'Summer'],
+    growDays: 25,
+    growTicks: 3000,
+    edibleRaw: false,
+    brewable: false,
+    cookableDefault: false,
+    seedLabel: 'Saffron Seeds',
+  },
+};
+
+export const THIRST_THRESHOLDS = {
+  IDLE_SEEK: 2000,
+  THIRSTY: 2500,
+  INTERRUPT: 3500,
+  DEHYDRATED: 5000,
+  DEATH: 7500,
+} as const;
+
+export const HUNGER_THRESHOLDS = {
+  IDLE_SEEK: 4000,
+  HUNGRY: 5000,
+  INTERRUPT: 6500,
+  STARVING: 7500,
+  DEATH: 10000,
+} as const;
+
+export const SLEEP_THRESHOLDS = {
+  IDLE_SEEK: 5000,
+  DROWSY: 5760,
+  TIRED: 6500,
+  VERY_DROWSY: 15000,
+  EXHAUSTED: 16000,
+  COLLAPSE: 20000,
+} as const;
+
+export const NEED_THRESHOLDS = {
+  thirst: THIRST_THRESHOLDS,
+  hunger: HUNGER_THRESHOLDS,
+  sleep: SLEEP_THRESHOLDS,
+} as const;
+
+export type Temperament = 'resilient' | 'balanced' | 'volatile';
+
+export type BreakdownState =
+  | 'none'
+  | 'outburst'
+  | 'gloom'
+  | 'stupor'
+  | 'frenzied'
+  | 'broken'
+  | 'vacant'
+  | 'delirious';
+
+export type StrangeMoodKind =
+  | 'inspired_frenzy'
+  | 'guarded_obsession'
+  | 'trance_driven'
+  | 'dark_compulsion'
+  | 'grim_fixation';
+
+export const STRANGE_MOOD_LABELS: Record<StrangeMoodKind, string> = {
+  inspired_frenzy: 'Inspired Frenzy',
+  guarded_obsession: 'Guarded Obsession',
+  trance_driven: 'Trance-Driven',
+  dark_compulsion: 'Dark Compulsion',
+  grim_fixation: 'Grim Fixation',
+};
+
+export type AutoPauseHookId =
+  | 'STRANGE_MOOD_START'
+  | 'SIEGE_ARRIVED'
+  | 'CARAVAN_ARRIVED'
+  | 'SETTLER_DIED'
+  | 'STRUCTURAL_COLLAPSE'
+  | 'STARVATION_CRITICAL';
+

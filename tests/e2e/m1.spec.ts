@@ -19,6 +19,11 @@ test.describe('Pocket Fortress M1 Touch Shell, Saves & Offline PWA', () => {
 
     await page.goto('./', { waitUntil: 'networkidle' });
 
+    const quickStartBtn = page.getByTestId('home-quick-start-btn');
+    if (await quickStartBtn.isVisible()) {
+      await quickStartBtn.click();
+    }
+
     const canvas = page.getByTestId('fortress-canvas');
     await expect(canvas).toBeVisible();
     const canvasBox = await canvas.boundingBox();
@@ -177,6 +182,9 @@ test.describe('Pocket Fortress M1 Touch Shell, Saves & Offline PWA', () => {
     expect(await page.evaluate(() => navigator.onLine)).toBe(true);
 
     await page.reload({ waitUntil: 'networkidle' });
+    if (await quickStartBtn.isVisible()) {
+      await quickStartBtn.click();
+    }
     await expect(page.getByTestId('fortress-canvas')).toBeVisible();
 
     expect(consoleErrors).toEqual([]);

@@ -1,6 +1,9 @@
 import {
   type BiomeIdValue,
+  type CropId,
   type LaborIdValue,
+  type SeasonName,
+  type ZoneKind,
   ENTITY_RECORD_BYTES,
   WORLD_CELL_BYTES,
 } from './constants';
@@ -32,8 +35,44 @@ export type SimCommand =
       subTool?: string;
       priority?: DesignationPriority;
     }
-  | { type: 'PLACE_BUILDING'; kind: string; x: number; y: number; z: number; materialFilter?: number }
-  | { type: 'QUEUE_WORKSHOP_ORDER'; workshopId: number; recipeId: string; repeat?: boolean; suspend?: boolean; standingRule?: unknown }
+  | {
+      type: 'PLACE_BUILDING';
+      kind: string;
+      category?: 'workshop' | 'furniture' | 'wall' | 'floor' | 'door';
+      x: number;
+      y: number;
+      z: number;
+      materialFilter?: number;
+    }
+  | {
+      type: 'QUEUE_WORKSHOP_ORDER';
+      workshopId: number;
+      recipeId: string;
+      repeat?: boolean;
+      suspend?: boolean;
+      standingRule?: unknown;
+      action?: 'add' | 'toggle_repeat' | 'toggle_suspend' | 'move_up' | 'move_down' | 'remove';
+      orderId?: number;
+    }
+  | {
+      type: 'SET_STANDING_ORDER';
+      ruleId: string;
+      enabled?: boolean;
+      targetStock?: number;
+      threshold?: number;
+    }
+  | {
+      type: 'SET_KITCHEN_PERMISSION';
+      cropId: CropId;
+      brewEnabled?: boolean;
+      cookEnabled?: boolean;
+    }
+  | { type: 'CREATE_ZONE'; kind: ZoneKind; rect: TileRect; z: number }
+  | { type: 'DELETE_ZONE'; zoneId: number }
+  | { type: 'ASSIGN_ROOM_OWNER'; zoneId: number; unitId: number | null }
+  | { type: 'SET_FARM_CROP'; plotId: number; season: SeasonName; cropId: CropId | 'fallow' }
+  | { type: 'DECONSTRUCT_BUILDING'; workshopId?: number; x: number; y: number; z: number }
+  | { type: 'DISMISS_AUTOPAUSE'; resumeSpeed?: SimSpeed }
   | {
       type: 'SET_STOCKPILE_FILTER';
       zoneId: number;

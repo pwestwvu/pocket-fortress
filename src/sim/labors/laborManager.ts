@@ -117,6 +117,12 @@ export class LaborManager {
     return rec.skills[skillId] ?? 0;
   }
 
+  setSkillLevel(unitId: number, skillId: SkillIdValue, level: number): void {
+    const rec = this.records.get(unitId);
+    if (!rec) return;
+    rec.skills[skillId] = level;
+  }
+
   isLaborEnabled(unitId: number, laborId: LaborIdValue): boolean {
     const rec = this.records.get(unitId);
     if (!rec) return true;

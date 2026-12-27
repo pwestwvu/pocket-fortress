@@ -18,6 +18,11 @@ test.describe('Pocket Fortress M0.2 Mobile WebKit Shell', () => {
 
     await page.goto('./', { waitUntil: 'networkidle' });
 
+    const quickStartBtn = page.getByTestId('home-quick-start-btn');
+    if (await quickStartBtn.isVisible()) {
+      await quickStartBtn.click();
+    }
+
     // 1. Canvas renders with non-zero bounding box
     const canvas = page.getByTestId('fortress-canvas');
     await expect(canvas).toBeVisible();

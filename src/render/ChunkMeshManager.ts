@@ -5,14 +5,20 @@ import {
   CHUNKS_PER_AXIS,
   DB32,
   DesignationType,
+  OVERLAY_CROP_BASE,
   OVERLAY_DESIGNATION_BASE,
+  OVERLAY_FURNITURE_BASE,
   OVERLAY_STOCKPILE_BASE,
+  OVERLAY_WORKSHOP_BASE,
+  OVERLAY_ZONE_BASE,
   OverlayFlag,
   SpriteId,
   StockpileCategory,
   TILE_PX,
   TileFlag,
   TileShape,
+  WORKSHOP_KINDS,
+  WORKSHOP_META,
   unpackOverlayBase,
   unpackOverlayPriority,
   unpackVisualMaterial,
@@ -93,6 +99,32 @@ function getStockpileTint(catId: number): number {
       return DB32.ROYAL_VIOLET;
     default:
       return DB32.WARM_SAND;
+  }
+}
+
+function getZoneColor(zoneIdx: number): number {
+  switch (zoneIdx) {
+    case 0: // bedroom
+      return DB32.ICE_CYAN;
+    case 1: // dormitory
+      return DB32.SKY_CYAN_BLUE;
+    case 2: // dining_hall
+      return DB32.AMBER_ORANGE;
+    case 3: // meeting_hall
+      return DB32.BRIGHT_GOLD;
+    case 4: // barracks
+      return DB32.CORAL_RED;
+    case 5: // infirmary
+      return DB32.PURE_WHITE;
+    case 6: // tomb
+      return DB32.STEEL_SILVER;
+    case 7: // gather_zone
+      return DB32.SPRING_LIME;
+    case 8: // safe_zone
+      return DB32.EMERALD_GREEN;
+    case 9: // farm_plot
+    default:
+      return DB32.OCHRE_WOOD;
   }
 }
 
@@ -268,6 +300,17 @@ export class ChunkMeshManager {
             : catId === StockpileCategory.FOOD
               ? SpriteId.STOCKPILE_FOOD
               : SpriteId.STOCKPILE_STONE;
+      } else if (baseId >= OVERLAY_WORKSHOP_BASE && baseId <= OVERLAY_WORKSHOP_BASE + 7) {
+        const wsIdx = baseId - OVERLAY_WORKSHOP_BASE;
+        if (wsIdx === 0) resolvedSpriteId = SpriteId.WORKSHOP_WOODWRIGHT_0 + 4;
+        else if (wsIdx === 1) resolvedSpriteId = SpriteId.WORKSHOP_STONECUTTER_0 + 4;
+      } else if (baseId >= OVERLAY_FURNITURE_BASE && baseId <= OVERLAY_FURNITURE_BASE + 15) {
+        const furnIdx = baseId - OVERLAY_FURNITURE_BASE;
+        if (furnIdx === 0) resolvedSpriteId = SpriteId.FURNITURE_BUNK;
+        else if (furnIdx === 1) resolvedSpriteId = SpriteId.FURNITURE_TABLE;
+        else if (furnIdx === 4) resolvedSpriteId = SpriteId.DOOR_WOOD;
+        else if (furnIdx === 5) resolvedSpriteId = SpriteId.FURNITURE_CRATE;
+        else if (furnIdx === 6) resolvedSpriteId = SpriteId.FURNITURE_CASK;
       }
 
       if (resolvedSpriteId > 0 && this.atlas.framesById[resolvedSpriteId]) {
@@ -302,6 +345,74 @@ export class ChunkMeshManager {
             .rect(px + 0.5, py + 0.5, TILE_PX - 1, TILE_PX - 1)
             .fill({ color: tint, alpha: 0.2 })
             .stroke({ color: tint, width: 1, alpha: 0.6 });
+        } else if (baseId >= OVERLAY_ZONE_BASE && baseId < OVERLAY_CROP_BASE) {
+          const zoneIdx = baseId - OVERLAY_ZONE_BASE;
+          const color = getZoneColor(zoneIdx);
+          pair.forbidGraphics
+            .rect(px + 0.5, py + 0.5, TILE_PX - 1, TILE_PX - 1)
+            .fill({ color, alpha: 0.16 })
+            .stroke({ color, width: 1, alpha: 0.7 });
+          pair.forbidGraphics
+            .rect(px + 2, py + 2, 3, 3)
+            .fill({ color, alpha: 0.85 });
+        } else if (baseId >= OVERLAY_CROP_BASE && baseId < OVERLAY_WORKSHOP_BASE) {
+          const cropOffset = baseId - OVERLAY_CROP_BASE;
+          const stage = cropOffset % 4;
+          pair.forbidGraphics
+            .rect(px + 1, py + 3, TILE_PX - 2, 2)
+            .fill({ color: DB32.DARK_BARK, alpha: 0.75 })
+            .rect(px + 1, py + 9, TILE_PX - 2, 2)
+            .fill({ color: DB32.DARK_BARK, alpha: 0.75 });
+          const shootColor =
+            stage === 0
+              ? DB32.TEAL_MOSS
+              : stage === 1
+                ? DB32.EMERALD_GREEN
+                : stage === 2
+                  ? DB32.SPRING_LIME
+                  : DB32.BRIGHT_GOLD;
+          const shootH = 2 + stage * 2;
+          pair.forbidGraphics
+            .rect(px + 4, py + 12 - shootH, 3, shootH)
+            .fill({ color: shootColor, alpha: 0.95 })
+            .rect(px + 10, py + 12 - shootH, 3, shootH)
+            .fill({ color: shootColor, alpha: 0.95 });
+        } else if (baseId >= OVERLAY_WORKSHOP_BASE && baseId < OVERLAY_FURNITURE_BASE) {
+          const wsIdx = baseId - OVERLAY_WORKSHOP_BASE;
+          const kind = WORKSHOP_KINDS[wsIdx] ?? 'woodwright';
+          const accent = WORKSHOP_META[kind].accentColor;
+          pair.forbidGraphics
+            .rect(px + 1, py + 1, TILE_PX - 2, TILE_PX - 2)
+            .fill({ color: accent, alpha: 0.22 })
+            .stroke({ color: accent, width: 1.5, alpha: 0.95 });
+          if (wsIdx > 1) {
+            pair.forbidGraphics
+              .rect(px + 4, py + 4, TILE_PX - 8, TILE_PX - 8)
+              .fill({ color: accent, alpha: 0.85 })
+              .stroke({ color: DB32.DEEP_SLATE_NIGHT, width: 1, alpha: 0.95 });
+          }
+        } else if (baseId >= OVERLAY_FURNITURE_BASE && baseId <= OVERLAY_FURNITURE_BASE + 15) {
+          const furnIdx = baseId - OVERLAY_FURNITURE_BASE;
+          const furnColor =
+            furnIdx === 2
+              ? DB32.PURE_WHITE
+              : furnIdx === 7 || furnIdx === 10
+                ? DB32.STEEL_SILVER
+                : furnIdx === 8 || furnIdx === 9
+                  ? DB32.CORAL_RED
+                  : furnIdx === 11
+                    ? DB32.BRIGHT_GOLD
+                    : DB32.WARM_SAND;
+          if (resolvedSpriteId === 0) {
+            pair.forbidGraphics
+              .rect(px + 3, py + 3, TILE_PX - 6, TILE_PX - 6)
+              .fill({ color: furnColor, alpha: 0.9 })
+              .stroke({ color: DB32.DEEP_SLATE_NIGHT, width: 1, alpha: 0.95 });
+          } else {
+            pair.forbidGraphics
+              .rect(px + 1, py + 1, TILE_PX - 2, TILE_PX - 2)
+              .stroke({ color: furnColor, width: 1, alpha: 0.6 });
+          }
         }
 
         if (hasItem && shape !== TileShape.OPEN_SPACE) {

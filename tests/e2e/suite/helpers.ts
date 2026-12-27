@@ -50,9 +50,27 @@ export function attachErrorGuards(page: Page): ErrorGuard {
 
 export async function gotoFortress(page: Page): Promise<Locator> {
   await page.goto('./', { waitUntil: 'networkidle' });
+  const quickStartBtn = page.getByTestId('home-quick-start-btn');
+  if (await quickStartBtn.isVisible().catch(() => false)) {
+    await quickStartBtn.click();
+  }
   const canvas = page.getByTestId('fortress-canvas');
   await expect(canvas).toBeVisible();
   return canvas;
+}
+
+export async function assertNoHorizontalOverflow(page: Page, contextLabel: string): Promise<void> {
+  const metrics = await page.evaluate(() => ({
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  if (metrics.clientWidth <= metrics.innerWidth + 1) {
+    expect(
+      metrics.scrollWidth,
+      `${contextLabel} should have zero horizontal overflow (${metrics.scrollWidth} <= ${metrics.innerWidth})`,
+    ).toBeLessThanOrEqual(metrics.innerWidth);
+  }
 }
 
 export async function assertTouchTargetSize(

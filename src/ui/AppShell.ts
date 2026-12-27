@@ -1,13 +1,23 @@
 import { AudioManager } from '../audio/AudioManager';
 import { GestureInput } from '../render/GestureInput';
 import { PixiRenderer } from '../render/PixiRenderer';
+import {
+  FURNITURE_KINDS,
+  type FurnitureKind,
+  WORKSHOP_KINDS,
+  type WorkshopKind,
+  ZONE_KINDS,
+  type ZoneKind,
+} from '../shared/constants';
 import type { SimCommand, WorkerOutMessage } from '../shared/protocol';
 import type { SimSpeed, TileRect, ToolMode, UiSnapshot } from '../shared/types';
 import { IndexedDbStorageAdapter, WebHapticsAdapter } from '../storage/SaveStore';
+import { AutoPauseModal } from './AutoPauseModal';
 import { BottomToolbar } from './BottomToolbar';
 import { ConfirmBar } from './ConfirmBar';
 import { ContextMenu } from './ContextMenu';
 import { DocsDrawer } from './DocsDrawer';
+import { HomeScreen } from './HomeScreen';
 import { InspectSheet } from './InspectSheet';
 import { LaborModal } from './LaborModal';
 import { MagnifierLoupe } from './MagnifierLoupe';
@@ -15,7 +25,9 @@ import { SaveModal } from './SaveModal';
 import { StockpileModal } from './StockpileModal';
 import { SubToolFlyout } from './SubToolFlyout';
 import { TopBar } from './TopBar';
+import { WorkshopModal } from './WorkshopModal';
 import { WorldGenModal } from './WorldGenModal';
+import { ZoneModal } from './ZoneModal';
 import { ZSlider } from './ZSlider';
 
 export class AppShell {
@@ -47,6 +59,10 @@ export class AppShell {
   private worldGenModal: WorldGenModal;
   private laborModal: LaborModal;
   private stockpileModal: StockpileModal;
+  private workshopModal: WorkshopModal;
+  private zoneModal: ZoneModal;
+  private autoPauseModal: AutoPauseModal;
+  private homeScreen: HomeScreen;
 
   private mode: ToolMode = 'look';
   private pendingRect: TileRect | null = null;
@@ -111,12 +127,19 @@ export class AppShell {
           { type: 'LOAD_SAVE', buffer: copy.buffer } satisfies SimCommand,
           [copy.buffer]
         );
+        const wasHomeOpen = this.homeScreen.isOpen();
         this.saveModal.hide();
+        this.homeScreen.hide();
+        if (wasHomeOpen) {
+          this.resumeFromHomeScreen();
+        }
         this.showToast(`Loaded ${record.meta.label}`);
       },
       onRequestDelete: async (slotId) => {
         await this.storage.deleteSlot(slotId);
         this.saveModal.setStatus(`Deleted ${slotId}.`);
+        const slots = await this.storage.listSlots();
+        this.homeScreen.setSavedSlots(slots);
       },
       onExportPfSave: async (slotId) => {
         const bytes = await this.storage.exportPfSave(slotId);
@@ -135,6 +158,11 @@ export class AppShell {
           { type: 'LOAD_SAVE', buffer: copy.buffer } satisfies SimCommand,
           [copy.buffer]
         );
+        const wasHomeOpen = this.homeScreen.isOpen();
+        this.homeScreen.hide();
+        if (wasHomeOpen) {
+          this.resumeFromHomeScreen();
+        }
         this.showToast(`Imported ${imported.meta.label}`);
       },
       listSlots: () => this.storage.listSlots(),
@@ -148,12 +176,128 @@ export class AppShell {
       onToggleLoupe: (enabled) => {
         this.loupe.setEnabled(enabled);
       },
+      onToggleMute: () => {
+        const muted = this.audio.toggleMute();
+        this.topBar.setMuted(muted);
+        if (!muted) void this.audio.play('tap');
+        return muted;
+      },
       onOpenSaves: () => {
         void this.saveModal.show();
       },
       onOpenWorldGen: () => {
         void this.audio.play('tap');
         this.worldGenModal.show();
+      },
+    });
+
+    this.homeScreen = new HomeScreen({
+      onUnlockAudio: () => {
+        this.audio.unlockFromGesture();
+      },
+      onContinue: async (slotId) => {
+        const record = await this.storage.loadSlot(slotId);
+        if (!record) {
+          this.homeScreen.hide();
+          this.resumeFromHomeScreen();
+          return;
+        }
+        void this.audio.play('confirm');
+        this.localSpeedSeq = 0;
+        const copy = record.bytes.slice();
+        this.worker.postMessage(
+          { type: 'LOAD_SAVE', buffer: copy.buffer } satisfies SimCommand,
+          [copy.buffer]
+        );
+        this.homeScreen.hide();
+        this.resumeFromHomeScreen();
+        this.showToast(`Resumed ${record.meta.label}`);
+      },
+      onNewFortress: () => {
+        void this.audio.play('tap');
+        this.worldGenModal.show();
+      },
+      onQuickStart: () => {
+        void this.audio.play('confirm');
+        this.homeScreen.hide();
+        this.resumeFromHomeScreen();
+      },
+      onLoadSave: () => {
+        void this.audio.play('tap');
+        void this.saveModal.show();
+      },
+      onSettings: () => {
+        void this.audio.play('tap');
+        this.docsDrawer.show();
+      },
+      onDocs: () => {
+        void this.audio.play('tap');
+        this.docsDrawer.show();
+      },
+    });
+
+    this.workshopModal = new WorkshopModal({
+      onOrderAction: (payload) => {
+        void this.audio.play('tap');
+        this.postCommand({
+          type: 'QUEUE_WORKSHOP_ORDER',
+          workshopId: payload.workshopId,
+          recipeId: payload.recipeId,
+          action: payload.action,
+          orderId: payload.orderId,
+        });
+      },
+      onSetStandingOrder: (payload) => {
+        void this.audio.play('tap');
+        this.postCommand({
+          type: 'SET_STANDING_ORDER',
+          ruleId: payload.ruleId,
+          enabled: payload.enabled,
+          targetStock: payload.targetStock,
+          threshold: payload.threshold,
+        });
+      },
+      onSetKitchenPermission: (payload) => {
+        void this.audio.play('tap');
+        this.postCommand({
+          type: 'SET_KITCHEN_PERMISSION',
+          cropId: payload.cropId,
+          brewEnabled: payload.brewEnabled,
+          cookEnabled: payload.cookEnabled,
+        });
+      },
+      onDeconstructWorkshop: (workshopId, x, y, z) => {
+        void this.audio.play('cancel');
+        this.postCommand({ type: 'DECONSTRUCT_BUILDING', workshopId, x, y, z });
+      },
+    });
+
+    this.zoneModal = new ZoneModal({
+      onAssignOwner: (zoneId, unitId) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'ASSIGN_ROOM_OWNER', zoneId, unitId });
+      },
+      onSetFarmCrop: (plotId, season, cropId) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'SET_FARM_CROP', plotId, season, cropId });
+      },
+      onDeleteZone: (zoneId) => {
+        void this.audio.play('cancel');
+        this.postCommand({ type: 'DELETE_ZONE', zoneId });
+      },
+    });
+
+    this.autoPauseModal = new AutoPauseModal({
+      onJumpTo: (x, y, z) => {
+        void this.audio.play('zstep');
+        this.activeZ = z;
+        this.renderer.setActiveZ(z);
+        this.postCommand({ type: 'SET_VIEW_Z', z });
+        this.renderer.centerOnTile(x, y);
+      },
+      onDismiss: (resumeSpeed) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'DISMISS_AUTOPAUSE', resumeSpeed });
       },
     });
 
@@ -266,10 +410,17 @@ export class AppShell {
         if (subTool === 'labors') {
           this.laborModal.show(this.snapshot);
         } else if (subTool === 'workshops') {
-          this.showToast('Workshops & Order Queues arrive in Milestone M4.');
+          this.workshopModal.show(this.snapshot, 'workshops');
         } else if (subTool === 'standing') {
-          this.showToast('Standing Orders automation arrives in Milestone M4.');
+          this.workshopModal.show(this.snapshot, 'standing');
+        } else if (subTool === 'kitchen') {
+          this.workshopModal.show(this.snapshot, 'kitchen');
         }
+        return;
+      }
+
+      if (mode === 'zone' && subTool === 'manage_zones') {
+        this.zoneModal.show(this.snapshot);
         return;
       }
 
@@ -327,6 +478,53 @@ export class AppShell {
         const priority = tool === 'dig' ? this.subToolFlyout.getDigPriority() : undefined;
         void this.audio.play(tool === 'dig' ? 'dig' : 'confirm');
         this.haptics.impact('medium');
+
+        if (tool === 'build' && subTool) {
+          const x0 = Math.min(this.pendingRect.x0, this.pendingRect.x1);
+          const y0 = Math.min(this.pendingRect.y0, this.pendingRect.y1);
+          if ((WORKSHOP_KINDS as readonly string[]).includes(subTool)) {
+            this.postCommand({
+              type: 'PLACE_BUILDING',
+              kind: subTool as WorkshopKind,
+              category: 'workshop',
+              x: x0,
+              y: y0,
+              z: this.activeZ,
+            });
+            this.clearPendingMarquee();
+            return;
+          }
+          if ((FURNITURE_KINDS as readonly string[]).includes(subTool)) {
+            this.postCommand({
+              type: 'PLACE_BUILDING',
+              kind: subTool as FurnitureKind,
+              category: 'furniture',
+              x: x0,
+              y: y0,
+              z: this.activeZ,
+            });
+            this.clearPendingMarquee();
+            return;
+          }
+        }
+
+        if (tool === 'zone' && subTool) {
+          if (subTool === 'manage_zones') {
+            this.zoneModal.show(this.snapshot);
+            this.clearPendingMarquee();
+            return;
+          }
+          if ((ZONE_KINDS as readonly string[]).includes(subTool)) {
+            this.postCommand({
+              type: 'CREATE_ZONE',
+              kind: subTool as ZoneKind,
+              rect: this.pendingRect,
+              z: this.activeZ,
+            });
+            this.clearPendingMarquee();
+            return;
+          }
+        }
 
         if (tool === 'stockpile' && subTool === 'custom') {
           this.pendingOpenCustomStockpile = true;
@@ -393,6 +591,14 @@ export class AppShell {
         void this.audio.play('tap');
         this.stockpileModal.show(zoneId, this.snapshot);
       },
+      onOpenWorkshop: (workshopId) => {
+        void this.audio.play('tap');
+        this.workshopModal.show(this.snapshot, 'workshops', workshopId);
+      },
+      onOpenZone: (zoneId) => {
+        void this.audio.play('tap');
+        this.zoneModal.show(this.snapshot, zoneId);
+      },
     });
 
     this.contextMenu = new ContextMenu({
@@ -427,11 +633,15 @@ export class AppShell {
       this.subToolFlyout.el,
       this.toolbar.el,
       this.contextMenu.el,
+      this.homeScreen.el,
       this.docsDrawer.el,
       this.saveModal.el,
       this.worldGenModal.el,
       this.laborModal.el,
-      this.stockpileModal.el
+      this.stockpileModal.el,
+      this.workshopModal.el,
+      this.zoneModal.el,
+      this.autoPauseModal.el
     );
 
     this.worker = new Worker(new URL('../sim/worker.ts', import.meta.url), {
@@ -508,6 +718,22 @@ export class AppShell {
         this.clearPendingMarquee();
       },
     });
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('autostart') === '1') {
+      this.homeScreen.hide();
+    } else if (this.homeScreen.isOpen()) {
+      this.desiredPaused = true;
+      this.desiredSpeed = 1;
+      this.localSpeedSeq += 1;
+      this.topBar.setSpeedState(true, 1);
+    }
+    void this.storage
+      .listSlots()
+      .then((slots) => this.homeScreen.setSavedSlots(slots))
+      .catch(() => {
+        // Ignore IndexedDB errors on restricted contexts
+      });
 
     this.postCommand({ type: 'INIT_WORLD', seed: 1337, scenario: 'fortress' });
     this.worldInitPosted = true;
@@ -622,6 +848,16 @@ export class AppShell {
     this.confirmBar.hide();
   }
 
+  private resumeFromHomeScreen(): void {
+    this.desiredPaused = false;
+    this.desiredSpeed = 1;
+    this.localSpeedSeq += 1;
+    this.topBar.setSpeedState(false, 1);
+    if (this.worldInitPosted) {
+      this.postCommand({ type: 'SET_SPEED', speed: 1, seq: this.localSpeedSeq });
+    }
+  }
+
   private postCommand(cmd: SimCommand): void {
     this.worker.postMessage(cmd);
   }
@@ -638,8 +874,18 @@ export class AppShell {
           Math.floor(msg.mapHeight / 2)
         );
         if (this.worldGenModal.isOpen()) {
+          const wasHomeOpen = this.homeScreen.isOpen();
           this.worldGenModal.hide();
+          this.homeScreen.hide();
+          if (wasHomeOpen) {
+            this.resumeFromHomeScreen();
+          }
           this.showToast(`Embarked at ${this.worldGenModal.getSettlementName()}`);
+        } else if (this.homeScreen.isOpen()) {
+          this.desiredPaused = true;
+          this.localSpeedSeq += 1;
+          this.topBar.setSpeedState(true, this.desiredSpeed || 1);
+          this.postCommand({ type: 'SET_SPEED', speed: 0, seq: this.localSpeedSeq });
         }
         break;
 
@@ -698,6 +944,8 @@ export class AppShell {
       if (this.saveModal.el.classList.contains('open')) {
         await this.saveModal.refresh();
       }
+      const slots = await this.storage.listSlots();
+      this.homeScreen.setSavedSlots(slots);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       this.saveModal.setStatus(`Save error: ${message}`);
@@ -747,6 +995,11 @@ export class AppShell {
 
     this.laborModal.update(effectiveSnap);
     this.stockpileModal.update(effectiveSnap);
+    this.workshopModal.update(effectiveSnap);
+    this.zoneModal.update(effectiveSnap);
+    if (!this.homeScreen.isOpen()) {
+      this.autoPauseModal.update(effectiveSnap.autoPauseModal);
+    }
 
     if (
       this.pendingOpenCustomStockpile &&
@@ -785,6 +1038,7 @@ export class AppShell {
       this.autosaveTimer = null;
     }
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    this.homeScreen.dispose();
     this.gesture?.dispose();
     this.worker.terminate();
     this.renderer.dispose();

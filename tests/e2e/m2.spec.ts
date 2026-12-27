@@ -17,6 +17,12 @@ test.describe('Pocket Fortress M2 World Gen & Embark', () => {
     });
 
     await page.goto('./', { waitUntil: 'networkidle' });
+
+    const quickStartBtn = page.getByTestId('home-quick-start-btn');
+    if (await quickStartBtn.isVisible()) {
+      await quickStartBtn.click();
+    }
+
     await expect(page.getByTestId('fortress-canvas')).toBeVisible();
 
     // 1. Open WorldGenModal from SaveModal trigger, then close, then open from DocsDrawer

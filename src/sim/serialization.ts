@@ -59,6 +59,10 @@ export interface SimSaveMetadata {
   stockpiles?: { nextZoneId: number; zones: unknown[]; miasma: Array<[number, number]> };
   jobs?: { nextJobId: number; jobs: unknown[] };
   labors?: { autoLaborEnabled: boolean; records: unknown[] };
+  workshops?: unknown;
+  rooms?: unknown;
+  farming?: unknown;
+  needs?: unknown;
 }
 
 export interface DecodedSimSave {

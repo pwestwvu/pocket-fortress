@@ -6,6 +6,7 @@ import {
   DesignationType,
   ENTITY_RECORD_BYTES,
   FULL_CHUNK_BYTES,
+  ItemKind,
   LaborId,
   MAP_DEPTH,
   MAP_HEIGHT,
@@ -25,6 +26,8 @@ import {
   TICKS_PER_DAY,
   TileFlag,
   TileShape,
+  ZONE_KINDS,
+  type ZoneKind,
   packOverlay,
   packVisualTileCode,
   unpackOverlayBase,
@@ -51,6 +54,7 @@ import type {
   WorldCell,
   WorldChronicle,
 } from '../shared/types';
+import { FarmManager, getSeasonForTick } from './farming/farmManager';
 import {
   evaluateEmbarkSite,
   getSelectedWorldCells,
@@ -75,7 +79,9 @@ import {
   resolveDesignationType,
 } from './jobs/jobManager';
 import { LaborManager, type SettlerLaborRecord } from './labors/laborManager';
+import { NeedsMoodManager } from './needs/needsMoodManager';
 import { type Coord3D, RegionGraph } from './path/regionGraph';
+import { RoomManager, isFurnitureKind } from './rooms/roomManager';
 import {
   decodeSimSave,
   encodeSimSave,
@@ -86,6 +92,8 @@ import {
   type StockpileZone,
   overlayIdForStockpileMask,
 } from './stockpiles/stockpileManager';
+import { getTopSkillsForEntity } from './workshops/skillQuality';
+import { WorkshopManager, isWorkshopKind } from './workshops/workshopManager';
 import { WorldGrid } from './world/WorldGrid';
 import { isWalkable as isTileWalkable } from './world/geometry';
 import {
@@ -120,6 +128,10 @@ export class SimEngine {
   readonly stockpileManager = new StockpileManager();
   readonly jobManager = new JobManager();
   readonly laborManager = new LaborManager();
+  readonly workshopManager = new WorkshopManager();
+  readonly roomManager = new RoomManager();
+  readonly farmManager = new FarmManager();
+  readonly needsMoodManager = new NeedsMoodManager();
 
   private rng = new Mulberry32(1337);
   private seed = 1337;
@@ -209,6 +221,10 @@ export class SimEngine {
     this.stockpileManager.clear();
     this.jobManager.clear();
     this.laborManager.clear();
+    this.workshopManager.clear();
+    this.roomManager.clear();
+    this.farmManager.clear();
+    this.needsMoodManager.clear();
     this.laborDirty = true;
 
     this.grid.clear();
@@ -702,6 +718,10 @@ export class SimEngine {
         this.stockpileManager.clear();
         this.jobManager.clear();
         this.laborManager.clear();
+        this.workshopManager.clear();
+        this.roomManager.clear();
+        this.farmManager.clear();
+        this.needsMoodManager.clear();
         this.laborDirty = true;
 
         const local = generateLocalMap(this.grid, embarkSeed, preview, selected);
@@ -825,6 +845,181 @@ export class SimEngine {
         return [this.flushFrameDelta(true)];
       }
 
+      case 'PLACE_BUILDING': {
+        const markDirty = (x: number, y: number, z: number) =>
+          this.markTileDirty(x, y, z);
+        const tx = Math.max(0, Math.min(MAP_WIDTH - 1, Math.floor(cmd.x)));
+        const ty = Math.max(0, Math.min(MAP_HEIGHT - 1, Math.floor(cmd.y)));
+        const tz = Math.max(this.minZ, Math.min(this.maxZ, Math.floor(cmd.z)));
+
+        if (cmd.category === 'workshop' || (!cmd.category && isWorkshopKind(cmd.kind))) {
+          if (isWorkshopKind(cmd.kind)) {
+            const ws = this.workshopManager.placeWorkshop(
+              this.grid,
+              this.itemStore,
+              cmd.kind,
+              tx,
+              ty,
+              tz,
+              markDirty,
+              this.alerts,
+              this.tickCount
+            );
+            if (ws) {
+              this.laborDirty = true;
+            }
+          }
+        } else if (cmd.category === 'furniture' || (!cmd.category && isFurnitureKind(cmd.kind))) {
+          if (isFurnitureKind(cmd.kind)) {
+            const furn = this.roomManager.placeFurnitureBlueprint(
+              this.grid,
+              cmd.kind,
+              tx,
+              ty,
+              tz,
+              markDirty
+            );
+            if (furn) {
+              this.laborDirty = true;
+            }
+          }
+        } else if (cmd.category === 'wall' || cmd.category === 'floor' || cmd.category === 'door') {
+          const idx = this.grid.index(tx, ty, tz);
+          if (cmd.category === 'wall') {
+            this.grid.shape[idx] = TileShape.WALL;
+            this.grid.materialId[idx] = MaterialId.DRESSED_STONE;
+            this.grid.flags[idx] |= TileFlag.CONSTRUCTED;
+            this.regionGraph.onTileClosed(this.grid, tx, ty, tz);
+          } else if (cmd.category === 'floor') {
+            this.grid.shape[idx] = TileShape.CONSTRUCTED_FLOOR;
+            this.grid.materialId[idx] = MaterialId.DRESSED_STONE;
+            this.grid.flags[idx] |= TileFlag.CONSTRUCTED;
+            this.regionGraph.onTileOpened(this.grid, tx, ty, tz);
+          } else {
+            this.grid.shape[idx] = TileShape.CONSTRUCTED_FLOOR;
+            this.grid.materialId[idx] = MaterialId.TIMBER_PLANK;
+            this.grid.overlay[idx] = SpriteId.DOOR_WOOD;
+            this.grid.flags[idx] |= TileFlag.CONSTRUCTED;
+            this.regionGraph.onTileOpened(this.grid, tx, ty, tz);
+          }
+          this.roomManager.recomputeAllZones(this.grid, tz);
+          markDirty(tx, ty, tz);
+        }
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'QUEUE_WORKSHOP_ORDER': {
+        this.workshopManager.handleOrderCommand(cmd.workshopId, cmd.recipeId, {
+          action: cmd.action,
+          orderId: cmd.orderId,
+          repeat: cmd.repeat,
+          suspend: cmd.suspend,
+        });
+        this.workshopManager.refreshOrderAvailability(this.itemStore);
+        this.laborDirty = true;
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'SET_STANDING_ORDER': {
+        this.workshopManager.setStandingOrder(cmd.ruleId, {
+          enabled: cmd.enabled,
+          targetStock: cmd.targetStock,
+          threshold: cmd.threshold,
+        });
+        this.workshopManager.evaluateStandingOrders(this.itemStore);
+        this.laborDirty = true;
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'SET_KITCHEN_PERMISSION': {
+        this.workshopManager.setKitchenPermission(cmd.cropId, {
+          brewEnabled: cmd.brewEnabled,
+          cookEnabled: cmd.cookEnabled,
+        });
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'CREATE_ZONE': {
+        const markDirty = (x: number, y: number, z: number) =>
+          this.markTileDirty(x, y, z);
+        const tz = Math.max(this.minZ, Math.min(this.maxZ, Math.floor(cmd.z)));
+        if (cmd.kind === 'farm_plot') {
+          this.farmManager.createPlot(
+            this.grid,
+            cmd.rect,
+            tz,
+            markDirty,
+            this.alerts,
+            this.tickCount
+          );
+          this.laborDirty = true;
+        } else {
+          this.roomManager.createZone(this.grid, cmd.kind, cmd.rect, tz, markDirty);
+        }
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'DELETE_ZONE': {
+        const markDirty = (x: number, y: number, z: number) =>
+          this.markTileDirty(x, y, z);
+        if (!this.roomManager.deleteZone(this.grid, cmd.zoneId, markDirty)) {
+          this.farmManager.deletePlot(this.grid, cmd.zoneId, markDirty);
+        }
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'ASSIGN_ROOM_OWNER': {
+        const owner =
+          cmd.unitId !== null
+            ? this.entities.find((e) => e.id === cmd.unitId)?.name
+            : undefined;
+        this.roomManager.assignOwner(cmd.zoneId, cmd.unitId, owner);
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'SET_FARM_CROP': {
+        this.farmManager.setFarmCrop(cmd.plotId, cmd.season, cmd.cropId);
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'DECONSTRUCT_BUILDING': {
+        const markDirty = (x: number, y: number, z: number) =>
+          this.markTileDirty(x, y, z);
+        const tx = Math.max(0, Math.min(MAP_WIDTH - 1, Math.floor(cmd.x)));
+        const ty = Math.max(0, Math.min(MAP_HEIGHT - 1, Math.floor(cmd.y)));
+        const tz = Math.max(this.minZ, Math.min(this.maxZ, Math.floor(cmd.z)));
+        const removedWs = this.workshopManager.deconstructWorkshop(
+          this.grid,
+          tx,
+          ty,
+          tz,
+          cmd.workshopId,
+          markDirty
+        );
+        if (!removedWs) {
+          this.roomManager.deconstructFurnitureAt(
+            this.grid,
+            this.itemStore,
+            tx,
+            ty,
+            tz,
+            markDirty
+          );
+        }
+        this.regionGraph.onTileOpened(this.grid, tx, ty, tz);
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'DISMISS_AUTOPAUSE': {
+        this.needsMoodManager.setAutoPauseModal(null);
+        if (cmd.resumeSpeed !== undefined && cmd.resumeSpeed > 0) {
+          this.paused = false;
+          this.pauseReason = null;
+          this.speed = cmd.resumeSpeed;
+        }
+        return [this.flushFrameDelta(true)];
+      }
+
       case 'SET_STOCKPILE_FILTER': {
         const markDirty = (x: number, y: number, z: number) =>
           this.markTileDirty(x, y, z);
@@ -919,6 +1114,10 @@ export class SimEngine {
             stockpiles: this.stockpileManager.serialize(),
             jobs: this.jobManager.serialize(),
             labors: this.laborManager.serialize(),
+            workshops: this.workshopManager.serialize(),
+            rooms: this.roomManager.serialize(),
+            farming: this.farmManager.serialize(),
+            needs: this.needsMoodManager.serialize(),
           },
           this.grid
         );
@@ -1002,6 +1201,18 @@ export class SimEngine {
           }
           this.recomputeAutoLabor();
         }
+        this.workshopManager.restore(
+          meta.workshops as Parameters<WorkshopManager['restore']>[0]
+        );
+        this.roomManager.restore(
+          meta.rooms as Parameters<RoomManager['restore']>[0]
+        );
+        this.farmManager.restore(
+          meta.farming as Parameters<FarmManager['restore']>[0]
+        );
+        this.needsMoodManager.restore(
+          meta.needs as Parameters<NeedsMoodManager['restore']>[0]
+        );
 
         // Ensure regionGraph is valid if save predated M3 regionId population
         if (this.grid.regionId.every((v) => v === 0)) {
@@ -1044,6 +1255,17 @@ export class SimEngine {
 
   private recomputeAutoLabor(): void {
     const demand = this.jobManager.getDemandByLabor();
+    const wsDemand = this.workshopManager.getDemandByLabor();
+    for (const [k, v] of Object.entries(wsDemand)) {
+      const lid = Number(k) as keyof typeof demand;
+      demand[lid] = (demand[lid] ?? 0) + (v ?? 0);
+    }
+    if (this.farmManager.getPlots().length > 0) {
+      demand[LaborId.FARMING] = (demand[LaborId.FARMING] ?? 0) + 1;
+    }
+    if (this.roomManager.getFurniture().some((f) => !f.installed)) {
+      demand[LaborId.CONSTRUCTION] = (demand[LaborId.CONSTRUCTION] ?? 0) + 1;
+    }
     if ((demand[LaborId.MINING] ?? 0) === 0) demand[LaborId.MINING] = 1;
     if ((demand[LaborId.HAUL_HEAVY] ?? 0) === 0) demand[LaborId.HAUL_HEAVY] = 1;
     if ((demand[LaborId.HAUL_GOODS] ?? 0) === 0) demand[LaborId.HAUL_GOODS] = 1;
@@ -1064,8 +1286,16 @@ export class SimEngine {
     const t0 = performance.now();
     this.tickCount += 1;
 
+    const markDirty = (x: number, y: number, z: number) =>
+      this.markTileDirty(x, y, z);
+
     if (this.laborDirty || this.tickCount % 50 === 0) {
       this.recomputeAutoLabor();
+    }
+
+    if (this.tickCount % 50 === 0) {
+      this.workshopManager.evaluateStandingOrders(this.itemStore);
+      this.workshopManager.refreshOrderAvailability(this.itemStore);
     }
 
     if (this.tickCount % 10 === 0) {
@@ -1077,8 +1307,7 @@ export class SimEngine {
       );
     }
 
-    const markDirty = (x: number, y: number, z: number) =>
-      this.markTileDirty(x, y, z);
+    this.farmManager.stepFarmingTick(this.grid, this.tickCount, markDirty);
 
     this.stockpileManager.updateMiasma(
       this.grid,
@@ -1087,9 +1316,23 @@ export class SimEngine {
       markDirty
     );
 
+    if (this.tickCount % 500 === 0) {
+      this.needsMoodManager.evaluateStrangeMoods(
+        this.entities,
+        this.workshopManager,
+        this.tickCount,
+        this.rng,
+        this.alerts,
+        () => {
+          this.paused = true;
+          this.pauseReason = 'Strange Mood';
+        }
+      );
+    }
+
     const occupiedSet = new Set<number>();
     for (const e of this.entities) {
-      if (this.grid.inBounds(e.x, e.y, e.z)) {
+      if (e.hpPct > 0 && this.grid.inBounds(e.x, e.y, e.z)) {
         occupiedSet.add(this.grid.index(e.x, e.y, e.z));
       }
     }
@@ -1102,12 +1345,17 @@ export class SimEngine {
       .getJobs()
       .filter((j) => j.kind === 'designation').length;
 
-    // Periodic food/drink/needs drift
-    if (this.tickCount % 60 === 0) {
-      for (const s of this.entities) {
-        s.thirst = Math.min(2500, s.thirst + 60);
-        s.hunger = Math.min(4000, s.hunger + 40);
-        s.rest = Math.min(5000, s.rest + 35);
+    if (this.tickCount % 20 === 0) {
+      let food = 0;
+      let drink = 0;
+      for (const it of this.itemStore.getAllItems()) {
+        if (it.forbidden) continue;
+        if (it.kind === ItemKind.FOOD) food += it.stackCount;
+        else if (it.kind === ItemKind.DRINK) drink += it.stackCount;
+      }
+      if (food > 0 || drink > 0) {
+        this.foodCount = food;
+        this.drinkCount = drink;
       }
     }
 
@@ -1165,14 +1413,54 @@ export class SimEngine {
   }
 
   private updateSettler(s: SettlerEntity, occupiedSet: Set<number>): void {
+    if (s.hpPct <= 0) return;
+
+    const markDirty = (x: number, y: number, z: number) =>
+      this.markTileDirty(x, y, z);
+
+    const needsRes = this.needsMoodManager.stepNeedsAndThoughts(
+      s,
+      this.grid,
+      this.itemStore,
+      this.roomManager,
+      this.tickCount,
+      this.rng,
+      this.alerts,
+      (cropId, count, rx, ry, rz) => {
+        this.farmManager.recoverSeedsForCrop(cropId, count, rx, ry, rz, this.itemStore);
+      }
+    );
+    if (needsRes.died) {
+      s.task = 'Deceased';
+      s.badge = 0;
+      return;
+    }
+
+    const mental = this.needsMoodManager.getState(s.id);
+    if (mental.strangeMood) {
+      this.needsMoodManager.stepStrangeMood(
+        s,
+        this.workshopManager,
+        this.itemStore,
+        this.laborManager,
+        this.tickCount,
+        this.rng,
+        this.alerts
+      );
+      return;
+    }
+
+    if (mental.breakdown !== 'none') {
+      s.badge = SpriteId.BADGE_IDLE;
+      s.task = `Breakdown (${mental.breakdown})`;
+      return;
+    }
+
     if (s.pauseTicks > 0) {
       s.pauseTicks -= 1;
       s.badge = SpriteId.BADGE_IDLE;
       return;
     }
-
-    const markDirty = (x: number, y: number, z: number) =>
-      this.markTileDirty(x, y, z);
 
     const w = this.asWorkerView(s);
     const workerViews = this.entities.map((e) =>
@@ -1238,6 +1526,105 @@ export class SimEngine {
 
     this.syncFromWorkerView(s, w);
 
+    // M4: Two-step Furniture Install
+    if (
+      this.laborManager.isLaborEnabled(s.id, LaborId.CONSTRUCTION) ||
+      this.laborManager.isLaborEnabled(s.id, LaborId.HAUL_GOODS)
+    ) {
+      const pendingFurn = this.roomManager.findPendingFurnitureInstall(this.itemStore, s.id);
+      if (pendingFurn) {
+        const { furniture, item } = pendingFurn;
+        if (s.x !== furniture.x || s.y !== furniture.y || s.z !== furniture.z) {
+          s.z = furniture.z;
+          this.stepTowards(s, furniture.x, furniture.y);
+          s.task = `Installing ${furniture.kind}`;
+        } else {
+          this.roomManager.stepFurnitureInstall(
+            this.grid,
+            furniture,
+            item,
+            s.id,
+            this.itemStore
+          );
+          s.task = `Installing ${furniture.kind}`;
+        }
+        return;
+      }
+    }
+
+    // M4: Workshop Order Execution
+    const wsOrder = this.workshopManager.findWorkableOrderForSettler(
+      s.id,
+      this.laborManager,
+      this.itemStore
+    );
+    if (wsOrder) {
+      const { workshop, order, recipe } = wsOrder;
+      const stand = this.workshopManager.getPassableTileForWorkshop(workshop);
+      if (s.x !== stand.x || s.y !== stand.y || s.z !== stand.z) {
+        s.z = stand.z;
+        this.stepTowards(s, stand.x, stand.y);
+        s.task = `Heading to ${workshop.label}`;
+      } else {
+        if (!s.skills) s.skills = {};
+        const speedMult = this.needsMoodManager.getWorkSpeedMultiplier(s.id, s.rest);
+        this.workshopManager.stepWorkshopWork(
+          workshop,
+          order,
+          recipe,
+          s.id,
+          s.name,
+          s.skills,
+          mental.skillXp,
+          speedMult,
+          this.itemStore,
+          this.laborManager,
+          this.rng,
+          this.alerts,
+          this.tickCount,
+          (cropId, count, rx, ry, rz) => {
+            this.farmManager.recoverSeedsForCrop(cropId, count, rx, ry, rz, this.itemStore);
+          }
+        );
+        s.task = `Crafting ${recipe.label}`;
+      }
+      return;
+    }
+
+    // M4: Farming Plant / Harvest
+    if (this.laborManager.isLaborEnabled(s.id, LaborId.FARMING)) {
+      const farmTask = this.farmManager.findFarmTaskForSettler(
+        s.id,
+        this.tickCount,
+        this.itemStore
+      );
+      if (farmTask) {
+        const { plot, tile, action, cropId } = farmTask;
+        if (s.x !== tile.x || s.y !== tile.y || s.z !== plot.z) {
+          s.z = plot.z;
+          this.stepTowards(s, tile.x, tile.y);
+          s.task = `${action === 'harvest' ? 'Harvesting' : 'Planting'} ${cropId}`;
+        } else {
+          if (!s.skills) s.skills = {};
+          this.farmManager.stepFarmTask(
+            this.grid,
+            plot,
+            tile,
+            action,
+            cropId,
+            s.id,
+            s.skills,
+            mental.skillXp,
+            this.itemStore,
+            this.laborManager,
+            markDirty
+          );
+          s.task = `${action === 'harvest' ? 'Harvesting' : 'Planting'} ${cropId}`;
+        }
+        return;
+      }
+    }
+
     // Patrol / wander around walkable tiles
     s.badge = 0;
     s.task =
@@ -1286,7 +1673,11 @@ export class SimEngine {
   }
 
   private isWalkable(x: number, y: number, z: number): boolean {
-    return isTileWalkable(this.grid, x, y, z);
+    return (
+      isTileWalkable(this.grid, x, y, z) &&
+      !this.workshopManager.isBlockedTile(x, y, z) &&
+      !this.roomManager.isBlockedTile(x, y, z)
+    );
   }
 
   private applyDesignation(
@@ -1333,6 +1724,43 @@ export class SimEngine {
           }
           this.selectedStockpileId = zone.id;
           marked = zone.tiles.length;
+        }
+      }
+    } else if (tool === 'zone') {
+      if (subTool === 'farm_plot') {
+        const plot = this.farmManager.createPlot(
+          this.grid,
+          { x0, y0, x1, y1 },
+          targetZ,
+          markDirty,
+          this.alerts,
+          this.tickCount
+        );
+        if (plot) {
+          marked = plot.tiles.length;
+          this.laborDirty = true;
+        }
+      } else if (subTool && (ZONE_KINDS as readonly string[]).includes(subTool)) {
+        const rz = this.roomManager.createZone(
+          this.grid,
+          subTool as ZoneKind,
+          { x0, y0, x1, y1 },
+          targetZ,
+          markDirty
+        );
+        if (rz) {
+          marked = rz.tiles.length;
+        }
+      } else {
+        for (let y = y0; y <= y1; y++) {
+          for (let x = x0; x <= x1; x++) {
+            if (this.isWalkable(x, y, targetZ)) {
+              const idx = this.grid.index(x, y, targetZ);
+              this.grid.overlay[idx] = SpriteId.CURSOR_SELECT;
+              markDirty(x, y, targetZ);
+              marked += 1;
+            }
+          }
         }
       }
     } else {
@@ -1385,10 +1813,6 @@ export class SimEngine {
             this.grid.materialId[idx] = MaterialId.DRESSED_STONE;
             this.grid.flags[idx] |= TileFlag.CONSTRUCTED;
             this.regionGraph.onTileOpened(this.grid, x, y, targetZ);
-            markDirty(x, y, targetZ);
-            marked += 1;
-          } else if (tool === 'zone' && this.isWalkable(x, y, targetZ)) {
-            this.grid.overlay[idx] = SpriteId.CURSOR_SELECT;
             markDirty(x, y, targetZ);
             marked += 1;
           }
@@ -1536,6 +1960,7 @@ export class SimEngine {
       const e = this.entities.find((item) => item.id === this.inspectedEntityId);
       if (e) {
         const laborRec = this.laborManager.getRecord(e.id);
+        const mental = this.needsMoodManager.getState(e.id);
         const carried =
           e.carriedItemId !== undefined
             ? this.itemStore.getItem(e.carriedItemId)?.label ?? null
@@ -1553,10 +1978,27 @@ export class SimEngine {
           thirstPct: Math.max(0, Math.round(100 - (e.thirst / 7500) * 100)),
           hungerPct: Math.max(0, Math.round(100 - (e.hunger / 10000) * 100)),
           restPct: Math.max(0, Math.round(100 - (e.rest / 20000) * 100)),
-          moodLabel: 'Steady',
+          moodLabel: this.needsMoodManager.getMoodLabel(e.id),
           equippedTool: laborRec?.equippedTool ?? null,
           carriedItem: carried,
           assignedLabors: this.laborManager.getAssignedLaborNames(e.id),
+          stress: mental.stress,
+          temperament: mental.temperament,
+          breakdown: mental.breakdown,
+          strangeMood: mental.strangeMood
+            ? {
+                kind: mental.strangeMood.kind,
+                demands: mental.strangeMood.demands.map(
+                  (d) => `${d.label}${d.fulfilled ? ' (OK)' : ''}`
+                ),
+                deadlineTick: mental.strangeMood.deadlineTick,
+              }
+            : null,
+          recentThoughts: mental.recentThoughts.slice(0, 6).map((t) => ({
+            label: t.label,
+            delta: t.delta,
+          })),
+          topSkills: getTopSkillsForEntity(e.skills, mental.skillXp, 4),
         };
       }
     }
@@ -1599,6 +2041,9 @@ export class SimEngine {
       };
 
       const zone = this.stockpileManager.getZoneAt(x, y, z);
+      const ws = this.workshopManager.getWorkshopAt(x, y, z);
+      const roomZone = this.roomManager.getZoneAt(x, y, z);
+      const farmPlot = this.farmManager.getPlotAt(x, y, z);
 
       return {
         kind: 'tile',
@@ -1614,6 +2059,9 @@ export class SimEngine {
         stockpileId: zone?.id ?? null,
         miasmaLevel: this.stockpileManager.getMiasmaLevel(x, y, z),
         regionId: this.grid.regionId[idx],
+        workshopId: ws?.id ?? null,
+        roomZoneId: roomZone?.id ?? null,
+        farmPlotId: farmPlot?.id ?? null,
       };
     }
 
@@ -1783,7 +2231,7 @@ export class SimEngine {
           surfaceZ: this.surfaceZ,
           minZ: this.minZ,
           maxZ: this.maxZ,
-          population: this.entities.length,
+          population: this.entities.filter((e) => e.hpPct > 0).length,
           idleCount,
           foodCount: this.foodCount,
           drinkCount: this.drinkCount,
@@ -1800,6 +2248,15 @@ export class SimEngine {
           activeJobsCount: this.jobManager.getActiveJobsCount(),
           miasmaTileCount: this.stockpileManager.getMiasmaTileCount(),
           selectedStockpile,
+          workshops: this.workshopManager.toSummaries(this.itemStore),
+          standingOrders: this.workshopManager.getStandingOrders(),
+          zones: this.roomManager.toZoneSummaries(),
+          farmPlots: this.farmManager.toSummaries(),
+          relics: this.needsMoodManager.getRelics(),
+          kitchenPermissions: this.workshopManager.getKitchenPermissions(),
+          createdWealthMk: this.workshopManager.getCreatedWealthMk(),
+          currentSeason: getSeasonForTick(this.tickCount),
+          autoPauseModal: this.needsMoodManager.getAutoPauseModal(),
         }
       : undefined;
 

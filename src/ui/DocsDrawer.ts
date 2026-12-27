@@ -1,5 +1,6 @@
 export interface DocsDrawerCallbacks {
   onToggleLoupe?: (enabled: boolean) => void;
+  onToggleMute?: () => boolean;
   onOpenSaves?: () => void;
   onOpenWorldGen?: () => void;
 }
@@ -8,6 +9,7 @@ export class DocsDrawer {
   readonly el = document.createElement('section');
   private closeBtn = document.createElement('button');
   private loupeBtn = document.createElement('button');
+  private muteBtn = document.createElement('button');
   private loupeEnabled = true;
 
   constructor(callbacks: DocsDrawerCallbacks = {}) {
@@ -47,6 +49,15 @@ export class DocsDrawer {
       callbacks.onToggleLoupe?.(this.loupeEnabled);
     });
 
+    this.muteBtn.textContent = '🔊 Audio: On';
+    this.muteBtn.className = 'btn-accent';
+    this.muteBtn.setAttribute('data-testid', 'docs-mute-btn');
+    this.muteBtn.setAttribute('aria-pressed', 'false');
+    this.muteBtn.addEventListener('click', () => {
+      const muted = callbacks.onToggleMute?.() ?? false;
+      this.setMuted(muted);
+    });
+
     const openSavesBtn = document.createElement('button');
     openSavesBtn.textContent = '💾 Colony Saves & .pfsave';
     openSavesBtn.setAttribute('data-testid', 'docs-open-saves');
@@ -64,7 +75,7 @@ export class DocsDrawer {
       callbacks.onOpenWorldGen?.();
     });
 
-    settingsRow.append(this.loupeBtn, openSavesBtn, openWorldGenBtn);
+    settingsRow.append(this.loupeBtn, this.muteBtn, openSavesBtn, openWorldGenBtn);
     settingsCard.append(settingsHeading, settingsRow);
 
     const controlsCard = document.createElement('div');
@@ -95,6 +106,12 @@ export class DocsDrawer {
     `;
 
     this.el.append(header, settingsCard, controlsCard, loreCard, creditsCard);
+  }
+
+  setMuted(muted: boolean): void {
+    this.muteBtn.textContent = muted ? '🔇 Audio: Muted' : '🔊 Audio: On';
+    this.muteBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    this.muteBtn.className = muted ? 'btn-muted' : 'btn-accent';
   }
 
   show(): void {

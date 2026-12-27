@@ -61,6 +61,13 @@ export function isMarqueeTileValid(
     ) {
       return false;
     }
+    if (tool === 'zone' && subTool === 'farm_plot') {
+      return (
+        tile.shape === TileShape.FLOOR ||
+        tile.shape === TileShape.RAMP ||
+        tile.shape === TileShape.RIVER_FORD
+      );
+    }
     return true;
   }
 
