@@ -1,4 +1,17 @@
-import { Container, Graphics, Mesh, MeshGeometry } from 'pixi.js';
+import {
+  Buffer,
+  BufferUsage,
+  Container,
+  Matrix,
+  Mesh,
+  MeshGeometry,
+  Shader,
+  colorBitGl,
+  compileHighShaderGlProgram,
+  localUniformBitGl,
+  roundPixelsBitGl,
+  textureBitGl,
+} from 'pixi.js';
 import {
   BUILDING_META,
   CHUNK_SIZE,
@@ -6,6 +19,7 @@ import {
   CHUNKS_PER_AXIS,
   DB32,
   DesignationType,
+  MaterialId,
   OVERLAY_CROP_BASE,
   OVERLAY_DESIGNATION_BASE,
   OVERLAY_FURNITURE_BASE,
@@ -22,29 +36,40 @@ import {
   TRAP_META,
   TileFlag,
   TileShape,
-  WORKSHOP_KINDS,
-  WORKSHOP_META,
+  getMaterialProperties,
   unpackOverlayBase,
   unpackOverlayPriority,
   unpackVisualMaterial,
   unpackVisualShape,
 } from '../shared/constants';
-import { type LoadedAtlas, resolveTerrainSpriteId } from './AtlasLoader';
-import type { ChunkCache } from './ChunkCache';
+import {
+  type LoadedAtlas,
+  resolveCropSpriteId,
+  resolveFurnitureSpriteId,
+  resolveTerrainSpriteId,
+  resolveTrapSpriteId,
+  resolveWorkshopSpriteId,
+  tileSpatialHash,
+} from './AtlasLoader';
+import type { ChunkCache, CachedChunkData } from './ChunkCache';
+
+const TERRAIN_QUADS = CHUNK_TILES * 2;
+const OVERLAY_QUADS = CHUNK_TILES * 3;
 
 interface ChunkMeshPair {
-  terrainMesh: Mesh;
-  overlayMesh: Mesh;
-  forbidGraphics: Graphics;
+  terrainMesh: Mesh<MeshGeometry, Shader>;
+  overlayMesh: Mesh<MeshGeometry, Shader>;
   terrainPos: Float32Array;
   terrainUv: Float32Array;
+  terrainCol: Float32Array;
   overlayPos: Float32Array;
   overlayUv: Float32Array;
+  overlayCol: Float32Array;
 }
 
-function createStaticIndices(): Uint32Array {
-  const indices = new Uint32Array(CHUNK_TILES * 6);
-  for (let i = 0; i < CHUNK_TILES; i++) {
+function createStaticIndices(quadCount: number): Uint32Array {
+  const indices = new Uint32Array(quadCount * 6);
+  for (let i = 0; i < quadCount; i++) {
     const v = i * 4;
     const o = i * 6;
     indices[o + 0] = v + 0;
@@ -57,7 +82,8 @@ function createStaticIndices(): Uint32Array {
   return indices;
 }
 
-const SHARED_INDICES = createStaticIndices();
+const TERRAIN_INDICES = createStaticIndices(TERRAIN_QUADS);
+const OVERLAY_INDICES = createStaticIndices(OVERLAY_QUADS);
 
 function getDesignationColor(desigType: number): number {
   switch (desigType) {
@@ -133,6 +159,44 @@ function getZoneColor(zoneIdx: number): number {
   }
 }
 
+function getMaterialTintRgb(materialId: number, out: [number, number, number]): void {
+  const props = getMaterialProperties(materialId);
+  const hex = props.colorHex;
+  const mr = ((hex >> 16) & 0xff) / 255;
+  const mg = ((hex >> 8) & 0xff) / 255;
+  const mb = (hex & 0xff) / 255;
+
+  let weight = 0;
+  switch (props.category) {
+    case 'sedimentary':
+    case 'extrusive':
+    case 'metamorphic':
+    case 'intrusive':
+      weight = 0.56;
+      break;
+    case 'tree':
+      weight = 0.44;
+      break;
+    case 'ore':
+    case 'fuel':
+      weight = 0.32;
+      break;
+    case 'soil':
+      weight = materialId === MaterialId.GRASS_TURF ? 0.08 : 0.25;
+      break;
+    case 'gem':
+      weight = 0.12;
+      break;
+    default:
+      weight = 0;
+      break;
+  }
+
+  out[0] = 1 - weight + mr * weight;
+  out[1] = 1 - weight + mg * weight;
+  out[2] = 1 - weight + mb * weight;
+}
+
 export class ChunkMeshManager {
   readonly container = new Container();
   private belowLayer = new Container();
@@ -144,10 +208,27 @@ export class ChunkMeshManager {
   private activeZ = 3;
   private atlas: LoadedAtlas;
   private cache: ChunkCache;
+  private sharedShader: Shader;
+  private tmpRgb: [number, number, number] = [1, 1, 1];
 
   constructor(atlas: LoadedAtlas, cache: ChunkCache) {
     this.atlas = atlas;
     this.cache = cache;
+
+    const glProgram = compileHighShaderGlProgram({
+      name: 'chunk-mesh-vcolor',
+      bits: [localUniformBitGl, colorBitGl, textureBitGl, roundPixelsBitGl],
+    });
+    this.sharedShader = new Shader({
+      glProgram,
+      resources: {
+        uTexture: this.atlas.baseTexture.source,
+        uSampler: this.atlas.baseTexture.source.style,
+        textureUniforms: {
+          uTextureMatrix: { type: 'mat3x3<f32>', value: new Matrix() },
+        },
+      },
+    });
 
     this.belowLayer.tint = 0x7b86a3;
     this.belowLayer.alpha = 0.72;
@@ -161,50 +242,75 @@ export class ChunkMeshManager {
 
         const activePair = this.createChunkPair(cx, cy);
         this.activeChunks.push(activePair);
-        this.activeLayer.addChild(
-          activePair.terrainMesh,
-          activePair.overlayMesh,
-          activePair.forbidGraphics
-        );
+        this.activeLayer.addChild(activePair.terrainMesh, activePair.overlayMesh);
       }
     }
   }
 
   private createChunkPair(cx: number, cy: number): ChunkMeshPair {
-    const terrainPos = new Float32Array(CHUNK_TILES * 8);
-    const terrainUv = new Float32Array(CHUNK_TILES * 8);
-    const overlayPos = new Float32Array(CHUNK_TILES * 8);
-    const overlayUv = new Float32Array(CHUNK_TILES * 8);
+    const terrainPos = new Float32Array(TERRAIN_QUADS * 8);
+    const terrainUv = new Float32Array(TERRAIN_QUADS * 8);
+    const terrainCol = new Float32Array(TERRAIN_QUADS * 16);
+    const overlayPos = new Float32Array(OVERLAY_QUADS * 8);
+    const overlayUv = new Float32Array(OVERLAY_QUADS * 8);
+    const overlayCol = new Float32Array(OVERLAY_QUADS * 16);
 
     const terrainGeom = new MeshGeometry({
       positions: terrainPos,
       uvs: terrainUv,
-      indices: SHARED_INDICES,
+      indices: TERRAIN_INDICES,
     });
+    terrainGeom.addAttribute('aColor', {
+      buffer: new Buffer({
+        data: terrainCol,
+        label: 'attribute-mesh-terrain-colors',
+        usage: BufferUsage.VERTEX | BufferUsage.COPY_DST,
+      }),
+      format: 'float32x4',
+      stride: 4 * 4,
+      offset: 0,
+    });
+
     const overlayGeom = new MeshGeometry({
       positions: overlayPos,
       uvs: overlayUv,
-      indices: SHARED_INDICES,
+      indices: OVERLAY_INDICES,
+    });
+    overlayGeom.addAttribute('aColor', {
+      buffer: new Buffer({
+        data: overlayCol,
+        label: 'attribute-mesh-overlay-colors',
+        usage: BufferUsage.VERTEX | BufferUsage.COPY_DST,
+      }),
+      format: 'float32x4',
+      stride: 4 * 4,
+      offset: 0,
     });
 
-    const terrainMesh = new Mesh({ geometry: terrainGeom, texture: this.atlas.baseTexture });
-    const overlayMesh = new Mesh({ geometry: overlayGeom, texture: this.atlas.baseTexture });
-    const forbidGraphics = new Graphics();
+    const terrainMesh = new Mesh<MeshGeometry, Shader>({
+      geometry: terrainGeom,
+      shader: this.sharedShader,
+      texture: this.atlas.baseTexture,
+    });
+    const overlayMesh = new Mesh<MeshGeometry, Shader>({
+      geometry: overlayGeom,
+      shader: this.sharedShader,
+      texture: this.atlas.baseTexture,
+    });
     terrainMesh.x = cx * CHUNK_SIZE * TILE_PX;
     terrainMesh.y = cy * CHUNK_SIZE * TILE_PX;
     overlayMesh.x = terrainMesh.x;
     overlayMesh.y = terrainMesh.y;
-    forbidGraphics.x = terrainMesh.x;
-    forbidGraphics.y = terrainMesh.y;
 
     return {
       terrainMesh,
       overlayMesh,
-      forbidGraphics,
       terrainPos,
       terrainUv,
+      terrainCol,
       overlayPos,
       overlayUv,
+      overlayCol,
     };
   }
 
@@ -231,6 +337,98 @@ export class ChunkMeshManager {
     }
   }
 
+  private isSolidWallNeighbor(
+    z: number,
+    cx: number,
+    cy: number,
+    centerChunk: CachedChunkData,
+    wx: number,
+    wy: number
+  ): boolean {
+    const lx = wx - cx * CHUNK_SIZE;
+    const ly = wy - cy * CHUNK_SIZE;
+    if (lx >= 0 && lx < CHUNK_SIZE && ly >= 0 && ly < CHUNK_SIZE) {
+      const idx = ly * CHUNK_SIZE + lx;
+      if ((centerChunk.flags[idx] & TileFlag.REVEALED) === 0) return false;
+      const shape = unpackVisualShape(centerChunk.material[idx]);
+      return (
+        shape === TileShape.WALL ||
+        shape === TileShape.FORTIFICATION ||
+        shape === TileShape.TREE_TRUNK
+      );
+    }
+    const tile = this.cache.getTile(wx, wy, z);
+    if (!tile || (tile.flags & TileFlag.REVEALED) === 0) return false;
+    return (
+      tile.shape === TileShape.WALL ||
+      tile.shape === TileShape.FORTIFICATION ||
+      tile.shape === TileShape.TREE_TRUNK
+    );
+  }
+
+  private isNonOpenNeighbor(
+    z: number,
+    cx: number,
+    cy: number,
+    centerChunk: CachedChunkData,
+    wx: number,
+    wy: number
+  ): boolean {
+    const lx = wx - cx * CHUNK_SIZE;
+    const ly = wy - cy * CHUNK_SIZE;
+    if (lx >= 0 && lx < CHUNK_SIZE && ly >= 0 && ly < CHUNK_SIZE) {
+      const idx = ly * CHUNK_SIZE + lx;
+      if ((centerChunk.flags[idx] & TileFlag.REVEALED) === 0) return false;
+      return unpackVisualShape(centerChunk.material[idx]) !== TileShape.OPEN_SPACE;
+    }
+    const tile = this.cache.getTile(wx, wy, z);
+    if (!tile || (tile.flags & TileFlag.REVEALED) === 0) return false;
+    return tile.shape !== TileShape.OPEN_SPACE;
+  }
+
+  private getOverlayBaseAt(
+    z: number,
+    cx: number,
+    cy: number,
+    centerChunk: CachedChunkData,
+    wx: number,
+    wy: number
+  ): number {
+    const lx = wx - cx * CHUNK_SIZE;
+    const ly = wy - cy * CHUNK_SIZE;
+    if (lx >= 0 && lx < CHUNK_SIZE && ly >= 0 && ly < CHUNK_SIZE) {
+      return unpackOverlayBase(centerChunk.overlay[ly * CHUNK_SIZE + lx]);
+    }
+    const tile = this.cache.getTile(wx, wy, z);
+    return tile ? unpackOverlayBase(tile.overlay) : 0;
+  }
+
+  private resolveWorkshopSubIndex(
+    z: number,
+    cx: number,
+    cy: number,
+    centerChunk: CachedChunkData,
+    wx: number,
+    wy: number,
+    baseId: number
+  ): number {
+    let cntL = 0;
+    if (this.getOverlayBaseAt(z, cx, cy, centerChunk, wx - 1, wy) === baseId) {
+      cntL = 1;
+      if (this.getOverlayBaseAt(z, cx, cy, centerChunk, wx - 2, wy) === baseId) {
+        cntL = 2;
+      }
+    }
+    let cntU = 0;
+    if (this.getOverlayBaseAt(z, cx, cy, centerChunk, wx, wy - 1) === baseId) {
+      cntU = 1;
+      if (this.getOverlayBaseAt(z, cx, cy, centerChunk, wx, wy - 2) === baseId) {
+        cntU = 2;
+      }
+    }
+    return (cntU % 3) * 3 + (cntL % 3);
+  }
+
   private rebuildChunk(z: number, cx: number, cy: number): void {
     const isBelow = z === this.activeZ - 1;
     if (z !== this.activeZ && !isBelow) return;
@@ -243,31 +441,60 @@ export class ChunkMeshManager {
     const data = this.cache.getChunk(z, cx, cy);
     const invW = 1 / this.atlas.atlasWidth;
     const invH = 1 / this.atlas.atlasHeight;
+    const wu = this.atlas.whitePixelUv.u;
+    const wv = this.atlas.whitePixelUv.v;
 
-    if (!isBelow) {
-      pair.forbidGraphics.clear();
+    if (!data) {
+      pair.terrainPos.fill(0);
+      pair.overlayPos.fill(0);
+      pair.terrainMesh.geometry.getBuffer('aPosition').update();
+      pair.overlayMesh.geometry.getBuffer('aPosition').update();
+      return;
     }
+
+    const baseWx = cx * CHUNK_SIZE;
+    const baseWy = cy * CHUNK_SIZE;
 
     for (let localIdx = 0; localIdx < CHUNK_TILES; localIdx++) {
       const lx = localIdx % CHUNK_SIZE;
       const ly = Math.floor(localIdx / CHUNK_SIZE);
+      const wx = baseWx + lx;
+      const wy = baseWy + ly;
       const px = lx * TILE_PX;
       const py = ly * TILE_PX;
-      const vOff = localIdx * 8;
 
-      if (!data) {
-        pair.terrainPos.fill(0, vOff, vOff + 8);
-        pair.overlayPos.fill(0, vOff, vOff + 8);
-        continue;
-      }
+      const tQuad0 = localIdx * 2;
+      const tQuad1 = tQuad0 + 1;
+      const oQuad0 = localIdx * 3;
+      const oQuad1 = oQuad0 + 1;
+      const oQuad2 = oQuad0 + 2;
 
       const flags = data.flags[localIdx];
       const isRevealed = (flags & TileFlag.REVEALED) !== 0;
 
       if (!isRevealed) {
         const voidFrame = this.atlas.framesById[SpriteId.AIR_VOID] ?? this.atlas.framesById[0];
-        this.writeQuad(pair.terrainPos, pair.terrainUv, vOff, px, py, voidFrame, invW, invH);
-        pair.overlayPos.fill(0, vOff, vOff + 8);
+        this.writeQuad(
+          pair.terrainPos,
+          pair.terrainUv,
+          pair.terrainCol,
+          tQuad0,
+          px,
+          py,
+          TILE_PX,
+          TILE_PX,
+          voidFrame,
+          invW,
+          invH,
+          1,
+          1,
+          1,
+          1
+        );
+        this.clearQuad(pair.terrainPos, tQuad1);
+        this.clearQuad(pair.overlayPos, oQuad0);
+        this.clearQuad(pair.overlayPos, oQuad1);
+        this.clearQuad(pair.overlayPos, oQuad2);
         continue;
       }
 
@@ -276,211 +503,635 @@ export class ChunkMeshManager {
       const mat = unpackVisualMaterial(code);
 
       if (shape === TileShape.OPEN_SPACE) {
-        pair.terrainPos.fill(0, vOff, vOff + 8);
+        this.clearQuad(pair.terrainPos, tQuad0);
+        if (!isBelow && z > 0) {
+          const hasN = this.isNonOpenNeighbor(z, cx, cy, data, wx, wy - 1);
+          const hasW = this.isNonOpenNeighbor(z, cx, cy, data, wx - 1, wy);
+          if (hasN) {
+            this.writeSolidQuad(
+              pair.terrainPos,
+              pair.terrainUv,
+              pair.terrainCol,
+              tQuad1,
+              px,
+              py,
+              TILE_PX,
+              2,
+              wu,
+              wv,
+              DB32.DEEP_SLATE_NIGHT,
+              0.72
+            );
+          } else if (hasW) {
+            this.writeSolidQuad(
+              pair.terrainPos,
+              pair.terrainUv,
+              pair.terrainCol,
+              tQuad1,
+              px,
+              py,
+              2,
+              TILE_PX,
+              wu,
+              wv,
+              DB32.DEEP_SLATE_NIGHT,
+              0.55
+            );
+          } else {
+            this.clearQuad(pair.terrainPos, tQuad1);
+          }
+        } else {
+          this.clearQuad(pair.terrainPos, tQuad1);
+        }
       } else {
-        const spriteId = resolveTerrainSpriteId(shape, mat);
+        const spriteId = resolveTerrainSpriteId(shape, mat, flags, wx, wy, z);
         const frame = this.atlas.framesById[spriteId] ?? this.atlas.framesById[0];
-        this.writeQuad(pair.terrainPos, pair.terrainUv, vOff, px, py, frame, invW, invH);
+
+        getMaterialTintRgb(mat, this.tmpRgb);
+        const hash = tileSpatialHash(wx, wy, z);
+        const micro = 0.965 + ((hash & 0x0f) / 15) * 0.065;
+        let r = this.tmpRgb[0] * micro;
+        let g = this.tmpRgb[1] * micro;
+        let b = this.tmpRgb[2] * micro;
+
+        if ((flags & TileFlag.ENGRAVED) !== 0) {
+          r *= 1.05;
+          g *= 1.02;
+          b *= 0.95;
+        } else if ((flags & TileFlag.SMOOTHED) !== 0) {
+          r *= 1.02;
+          g *= 1.02;
+          b *= 1.04;
+        }
+
+        const isWall =
+          shape === TileShape.WALL ||
+          shape === TileShape.FORTIFICATION ||
+          shape === TileShape.TREE_TRUNK;
+
+        const nN = this.isSolidWallNeighbor(z, cx, cy, data, wx, wy - 1);
+        const nS = this.isSolidWallNeighbor(z, cx, cy, data, wx, wy + 1);
+        const nW = this.isSolidWallNeighbor(z, cx, cy, data, wx - 1, wy);
+        const nE = this.isSolidWallNeighbor(z, cx, cy, data, wx + 1, wy);
+
+        if (isWall) {
+          const topMul = nN ? 0.94 : 1.09;
+          const botMul = nS ? 0.95 : 0.78;
+          const leftMul = nW ? 0.96 : 1.04;
+          const rightMul = nE ? 0.96 : 0.92;
+          this.writeQuadShaded(
+            pair.terrainPos,
+            pair.terrainUv,
+            pair.terrainCol,
+            tQuad0,
+            px,
+            py,
+            TILE_PX,
+            TILE_PX,
+            frame,
+            invW,
+            invH,
+            r * topMul * leftMul,
+            g * topMul * leftMul,
+            b * topMul * leftMul,
+            r * topMul * rightMul,
+            g * topMul * rightMul,
+            b * topMul * rightMul,
+            r * botMul * rightMul,
+            g * botMul * rightMul,
+            b * botMul * rightMul,
+            r * botMul * leftMul,
+            g * botMul * leftMul,
+            b * botMul * leftMul
+          );
+          if (!nS && !isBelow) {
+            this.writeSolidQuad(
+              pair.terrainPos,
+              pair.terrainUv,
+              pair.terrainCol,
+              tQuad1,
+              px,
+              py + TILE_PX - 2,
+              TILE_PX,
+              2,
+              wu,
+              wv,
+              DB32.DEEP_SLATE_NIGHT,
+              0.38
+            );
+          } else {
+            this.clearQuad(pair.terrainPos, tQuad1);
+          }
+        } else {
+          // Floor / ramp / stair / river: apply wall-to-floor ambient occlusion
+          const tl = (nN ? 0.74 : 1.0) * (nW ? 0.86 : 1.0);
+          const tr = (nN ? 0.74 : 1.0) * (nE ? 0.88 : 1.0);
+          const br = (nS ? 0.9 : 1.0) * (nE ? 0.88 : 1.0);
+          const bl = (nS ? 0.9 : 1.0) * (nW ? 0.86 : 1.0);
+          this.writeQuadShaded(
+            pair.terrainPos,
+            pair.terrainUv,
+            pair.terrainCol,
+            tQuad0,
+            px,
+            py,
+            TILE_PX,
+            TILE_PX,
+            frame,
+            invW,
+            invH,
+            r * tl,
+            g * tl,
+            b * tl,
+            r * tr,
+            g * tr,
+            b * tr,
+            r * br,
+            g * br,
+            b * br,
+            r * bl,
+            g * bl,
+            b * bl
+          );
+          this.clearQuad(pair.terrainPos, tQuad1);
+        }
       }
 
+      // Overlays (batched into overlayMesh quads)
       const rawOverlay = data.overlay[localIdx];
       const baseId = unpackOverlayBase(rawOverlay);
       const hasItem = (rawOverlay & OverlayFlag.ITEM) !== 0;
       const hasMiasma = (rawOverlay & OverlayFlag.MIASMA) !== 0;
       const priority = unpackOverlayPriority(rawOverlay);
 
-      let resolvedSpriteId = 0;
+      let slot0Used = false;
+      let slot1Used = false;
+      let slot2Used = false;
+
       if (baseId > 0 && baseId < OVERLAY_DESIGNATION_BASE) {
-        resolvedSpriteId = baseId;
+        const frame = this.atlas.framesById[baseId];
+        if (frame) {
+          this.writeQuad(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad0,
+            px,
+            py,
+            TILE_PX,
+            TILE_PX,
+            frame,
+            invW,
+            invH,
+            1,
+            1,
+            1,
+            1
+          );
+          slot0Used = true;
+        }
       } else if (baseId >= OVERLAY_DESIGNATION_BASE && baseId < OVERLAY_STOCKPILE_BASE) {
         const desigType = baseId - OVERLAY_DESIGNATION_BASE;
         if (desigType !== DesignationType.NONE) {
-          resolvedSpriteId = SpriteId.DESIGNATION_DIG;
-        }
-      } else if (baseId >= OVERLAY_STOCKPILE_BASE && baseId <= OVERLAY_STOCKPILE_BASE + 12) {
-        const catId = baseId - OVERLAY_STOCKPILE_BASE;
-        resolvedSpriteId =
-          catId === StockpileCategory.WOOD
-            ? SpriteId.STOCKPILE_WOOD
-            : catId === StockpileCategory.FOOD
-              ? SpriteId.STOCKPILE_FOOD
-              : SpriteId.STOCKPILE_STONE;
-      } else if (baseId >= OVERLAY_WORKSHOP_BASE && baseId <= OVERLAY_WORKSHOP_BASE + 7) {
-        const wsIdx = baseId - OVERLAY_WORKSHOP_BASE;
-        if (wsIdx === 0) resolvedSpriteId = SpriteId.WORKSHOP_WOODWRIGHT_0 + 4;
-        else if (wsIdx === 1) resolvedSpriteId = SpriteId.WORKSHOP_STONECUTTER_0 + 4;
-      } else if (baseId >= OVERLAY_FURNITURE_BASE && baseId <= OVERLAY_FURNITURE_BASE + 15) {
-        const furnIdx = baseId - OVERLAY_FURNITURE_BASE;
-        if (furnIdx === 0) resolvedSpriteId = SpriteId.FURNITURE_BUNK;
-        else if (furnIdx === 1) resolvedSpriteId = SpriteId.FURNITURE_TABLE;
-        else if (furnIdx === 4) resolvedSpriteId = SpriteId.DOOR_WOOD;
-        else if (furnIdx === 5) resolvedSpriteId = SpriteId.FURNITURE_CRATE;
-        else if (furnIdx === 6) resolvedSpriteId = SpriteId.FURNITURE_CASK;
-      }
-
-      if (resolvedSpriteId > 0 && this.atlas.framesById[resolvedSpriteId]) {
-        const frame = this.atlas.framesById[resolvedSpriteId];
-        this.writeQuad(pair.overlayPos, pair.overlayUv, vOff, px, py, frame, invW, invH);
-      } else {
-        pair.overlayPos.fill(0, vOff, vOff + 8);
-      }
-
-      if (!isBelow) {
-        if (baseId >= OVERLAY_DESIGNATION_BASE && baseId < OVERLAY_STOCKPILE_BASE) {
-          const desigType = baseId - OVERLAY_DESIGNATION_BASE;
           const color = getDesignationColor(desigType);
-          pair.forbidGraphics
-            .rect(px + 0.5, py + 0.5, TILE_PX - 1, TILE_PX - 1)
-            .stroke({ color, width: 1, alpha: 0.85 });
-          if (priority >= 1 && priority <= 7) {
+          const frame = this.atlas.framesById[SpriteId.DESIGNATION_DIG];
+          if (frame) {
+            this.writeQuadHex(
+              pair.overlayPos,
+              pair.overlayUv,
+              pair.overlayCol,
+              oQuad0,
+              px,
+              py,
+              TILE_PX,
+              TILE_PX,
+              frame,
+              invW,
+              invH,
+              color,
+              0.92
+            );
+            slot0Used = true;
+          }
+          if (!isBelow && priority >= 1 && priority <= 7) {
             const pipColor =
               priority <= 2
                 ? DB32.CORAL_RED
                 : priority <= 4
                   ? DB32.BRIGHT_GOLD
                   : DB32.STEEL_SILVER;
-            pair.forbidGraphics
-              .rect(px + TILE_PX - 4, py + 1, 3, 3)
-              .fill({ color: pipColor, alpha: 0.95 });
+            this.writeSolidQuad(
+              pair.overlayPos,
+              pair.overlayUv,
+              pair.overlayCol,
+              oQuad1,
+              px + TILE_PX - 4,
+              py + 1,
+              3,
+              3,
+              wu,
+              wv,
+              pipColor,
+              0.95
+            );
+            slot1Used = true;
           }
-        } else if (baseId >= OVERLAY_STOCKPILE_BASE && baseId <= OVERLAY_STOCKPILE_BASE + 12) {
-          const catId = baseId - OVERLAY_STOCKPILE_BASE;
-          const tint = getStockpileTint(catId);
-          pair.forbidGraphics
-            .rect(px + 0.5, py + 0.5, TILE_PX - 1, TILE_PX - 1)
-            .fill({ color: tint, alpha: 0.2 })
-            .stroke({ color: tint, width: 1, alpha: 0.6 });
-        } else if (baseId >= OVERLAY_ZONE_BASE && baseId < OVERLAY_CROP_BASE) {
+        }
+      } else if (baseId >= OVERLAY_STOCKPILE_BASE && baseId <= OVERLAY_STOCKPILE_BASE + 12) {
+        const catId = baseId - OVERLAY_STOCKPILE_BASE;
+        const spId =
+          catId === StockpileCategory.WOOD
+            ? SpriteId.STOCKPILE_WOOD
+            : catId === StockpileCategory.FOOD
+              ? SpriteId.STOCKPILE_FOOD
+              : SpriteId.STOCKPILE_STONE;
+        const frame = this.atlas.framesById[spId];
+        if (frame) {
+          this.writeQuadHex(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad0,
+            px,
+            py,
+            TILE_PX,
+            TILE_PX,
+            frame,
+            invW,
+            invH,
+            getStockpileTint(catId),
+            0.88
+          );
+          slot0Used = true;
+        }
+      } else if (baseId >= OVERLAY_ZONE_BASE && baseId < OVERLAY_CROP_BASE) {
+        if (!isBelow) {
           const zoneIdx = baseId - OVERLAY_ZONE_BASE;
           const color = getZoneColor(zoneIdx);
-          pair.forbidGraphics
-            .rect(px + 0.5, py + 0.5, TILE_PX - 1, TILE_PX - 1)
-            .fill({ color, alpha: 0.16 })
-            .stroke({ color, width: 1, alpha: 0.7 });
-          pair.forbidGraphics
-            .rect(px + 2, py + 2, 3, 3)
-            .fill({ color, alpha: 0.85 });
-        } else if (baseId >= OVERLAY_CROP_BASE && baseId < OVERLAY_WORKSHOP_BASE) {
-          const cropOffset = baseId - OVERLAY_CROP_BASE;
-          const stage = cropOffset % 4;
-          pair.forbidGraphics
-            .rect(px + 1, py + 3, TILE_PX - 2, 2)
-            .fill({ color: DB32.DARK_BARK, alpha: 0.75 })
-            .rect(px + 1, py + 9, TILE_PX - 2, 2)
-            .fill({ color: DB32.DARK_BARK, alpha: 0.75 });
-          const shootColor =
-            stage === 0
-              ? DB32.TEAL_MOSS
-              : stage === 1
-                ? DB32.EMERALD_GREEN
-                : stage === 2
-                  ? DB32.SPRING_LIME
-                  : DB32.BRIGHT_GOLD;
-          const shootH = 2 + stage * 2;
-          pair.forbidGraphics
-            .rect(px + 4, py + 12 - shootH, 3, shootH)
-            .fill({ color: shootColor, alpha: 0.95 })
-            .rect(px + 10, py + 12 - shootH, 3, shootH)
-            .fill({ color: shootColor, alpha: 0.95 });
-        } else if (baseId >= OVERLAY_WORKSHOP_BASE && baseId < OVERLAY_FURNITURE_BASE) {
-          const wsIdx = baseId - OVERLAY_WORKSHOP_BASE;
-          const kind = WORKSHOP_KINDS[wsIdx] ?? 'woodwright';
-          const accent = WORKSHOP_META[kind].accentColor;
-          pair.forbidGraphics
-            .rect(px + 1, py + 1, TILE_PX - 2, TILE_PX - 2)
-            .fill({ color: accent, alpha: 0.22 })
-            .stroke({ color: accent, width: 1.5, alpha: 0.95 });
-          if (wsIdx > 1) {
-            pair.forbidGraphics
-              .rect(px + 4, py + 4, TILE_PX - 8, TILE_PX - 8)
-              .fill({ color: accent, alpha: 0.85 })
-              .stroke({ color: DB32.DEEP_SLATE_NIGHT, width: 1, alpha: 0.95 });
-          }
-        } else if (baseId === OVERLAY_TRADE_POST) {
-          const accent = BUILDING_META.trade_post.accentColor;
-          pair.forbidGraphics
-            .rect(px + 1, py + 1, TILE_PX - 2, TILE_PX - 2)
-            .fill({ color: accent, alpha: 0.24 })
-            .stroke({ color: accent, width: 1.5, alpha: 0.95 })
-            .rect(px + 5, py + 5, TILE_PX - 10, TILE_PX - 10)
-            .fill({ color: DB32.OCHRE_WOOD, alpha: 0.85 });
-        } else if (baseId >= OVERLAY_TRAP_BASE && baseId <= OVERLAY_TRAP_BASE + 2) {
-          const trapIdx = baseId - OVERLAY_TRAP_BASE;
+          this.writeSolidQuad(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad0,
+            px + 0.5,
+            py + 0.5,
+            TILE_PX - 1,
+            TILE_PX - 1,
+            wu,
+            wv,
+            color,
+            0.22
+          );
+          slot0Used = true;
+          this.writeSolidQuad(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad1,
+            px + 2,
+            py + 2,
+            3,
+            3,
+            wu,
+            wv,
+            color,
+            0.88
+          );
+          slot1Used = true;
+        }
+      } else if (baseId >= OVERLAY_CROP_BASE && baseId < OVERLAY_WORKSHOP_BASE) {
+        const cropOffset = baseId - OVERLAY_CROP_BASE;
+        const cropSprite = resolveCropSpriteId(cropOffset);
+        const frame = this.atlas.framesById[cropSprite];
+        if (frame) {
+          this.writeQuad(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad0,
+            px,
+            py,
+            TILE_PX,
+            TILE_PX,
+            frame,
+            invW,
+            invH,
+            1,
+            1,
+            1,
+            1
+          );
+          slot0Used = true;
+        }
+      } else if (baseId >= OVERLAY_WORKSHOP_BASE && baseId < OVERLAY_FURNITURE_BASE) {
+        const wsIdx = baseId - OVERLAY_WORKSHOP_BASE;
+        const subIdx = this.resolveWorkshopSubIndex(z, cx, cy, data, wx, wy, baseId);
+        const wsSprite = resolveWorkshopSpriteId(wsIdx, subIdx);
+        const frame = this.atlas.framesById[wsSprite];
+        if (frame) {
+          this.writeQuad(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad0,
+            px,
+            py,
+            TILE_PX,
+            TILE_PX,
+            frame,
+            invW,
+            invH,
+            1,
+            1,
+            1,
+            1
+          );
+          slot0Used = true;
+        }
+      } else if (baseId === OVERLAY_TRADE_POST) {
+        const frame = this.atlas.framesById[SpriteId.FURNITURE_CRATE];
+        if (frame) {
+          this.writeQuadHex(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad0,
+            px,
+            py,
+            TILE_PX,
+            TILE_PX,
+            frame,
+            invW,
+            invH,
+            BUILDING_META.trade_post.accentColor,
+            0.95
+          );
+          slot0Used = true;
+        }
+      } else if (baseId >= OVERLAY_FURNITURE_BASE && baseId <= OVERLAY_FURNITURE_BASE + 15) {
+        const furnIdx = baseId - OVERLAY_FURNITURE_BASE;
+        const furnSprite = resolveFurnitureSpriteId(furnIdx);
+        const frame = this.atlas.framesById[furnSprite];
+        if (frame) {
+          this.writeQuad(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad0,
+            px,
+            py,
+            TILE_PX,
+            TILE_PX,
+            frame,
+            invW,
+            invH,
+            1,
+            1,
+            1,
+            1
+          );
+          slot0Used = true;
+        }
+      } else if (baseId >= OVERLAY_TRAP_BASE && baseId <= OVERLAY_TRAP_BASE + 2) {
+        const trapIdx = baseId - OVERLAY_TRAP_BASE;
+        const trapSprite = resolveTrapSpriteId(trapIdx);
+        const frame = this.atlas.framesById[trapSprite];
+        if (frame) {
           const trapKind = TRAP_KINDS[trapIdx] ?? 'trap_cage';
-          const trapColor = TRAP_META[trapKind].accentColor;
-          pair.forbidGraphics
-            .rect(px + 2, py + 2, TILE_PX - 4, TILE_PX - 4)
-            .fill({ color: trapColor, alpha: 0.26 })
-            .stroke({ color: trapColor, width: 1.25, alpha: 0.95 })
-            .rect(px + 6, py + 6, 4, 4)
-            .fill({ color: DB32.CORAL_RED, alpha: 0.9 });
-        } else if (baseId >= OVERLAY_FURNITURE_BASE && baseId <= OVERLAY_FURNITURE_BASE + 15) {
-          const furnIdx = baseId - OVERLAY_FURNITURE_BASE;
-          const furnColor =
-            furnIdx === 2
-              ? DB32.PURE_WHITE
-              : furnIdx === 7 || furnIdx === 10
-                ? DB32.STEEL_SILVER
-                : furnIdx === 8 || furnIdx === 9
-                  ? DB32.CORAL_RED
-                  : furnIdx === 11
-                    ? DB32.BRIGHT_GOLD
-                    : DB32.WARM_SAND;
-          if (resolvedSpriteId === 0) {
-            pair.forbidGraphics
-              .rect(px + 3, py + 3, TILE_PX - 6, TILE_PX - 6)
-              .fill({ color: furnColor, alpha: 0.9 })
-              .stroke({ color: DB32.DEEP_SLATE_NIGHT, width: 1, alpha: 0.95 });
-          } else {
-            pair.forbidGraphics
-              .rect(px + 1, py + 1, TILE_PX - 2, TILE_PX - 2)
-              .stroke({ color: furnColor, width: 1, alpha: 0.6 });
-          }
-        }
-
-        if (hasItem && shape !== TileShape.OPEN_SPACE) {
-          pair.forbidGraphics
-            .rect(px + 2, py + TILE_PX - 6, 4, 4)
-            .fill({ color: DB32.PALE_PARCHMENT, alpha: 0.95 })
-            .stroke({ color: DB32.DARK_BARK, width: 1, alpha: 0.95 });
-        }
-
-        if (hasMiasma) {
-          pair.forbidGraphics
-            .rect(px, py, TILE_PX, TILE_PX)
-            .fill({ color: DB32.ROYAL_VIOLET, alpha: 0.36 });
-          pair.forbidGraphics
-            .rect(px + 3, py + 3, TILE_PX - 6, TILE_PX - 6)
-            .fill({ color: DB32.TEAL_MOSS, alpha: 0.24 });
-        }
-
-        if ((flags & TileFlag.FORBIDDEN) !== 0) {
-          pair.forbidGraphics
-            .rect(px + 1, py + 1, TILE_PX - 2, TILE_PX - 2)
-            .fill({ color: DB32.CORAL_RED, alpha: 0.32 })
-            .stroke({ color: DB32.CRIMSON_RED, width: 1, alpha: 0.9 });
+          this.writeQuadHex(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad0,
+            px,
+            py,
+            TILE_PX,
+            TILE_PX,
+            frame,
+            invW,
+            invH,
+            TRAP_META[trapKind].accentColor,
+            1
+          );
+          slot0Used = true;
         }
       }
+
+      if (!isBelow && !slot1Used && hasItem && shape !== TileShape.OPEN_SPACE) {
+        this.writeSolidQuad(
+          pair.overlayPos,
+          pair.overlayUv,
+          pair.overlayCol,
+          oQuad1,
+          px + 2,
+          py + TILE_PX - 6,
+          4,
+          4,
+          wu,
+          wv,
+          DB32.PALE_PARCHMENT,
+          0.95
+        );
+        slot1Used = true;
+      }
+
+      if (!isBelow) {
+        if ((flags & TileFlag.FORBIDDEN) !== 0) {
+          this.writeSolidQuad(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad2,
+            px + 1,
+            py + 1,
+            TILE_PX - 2,
+            TILE_PX - 2,
+            wu,
+            wv,
+            DB32.CORAL_RED,
+            0.35
+          );
+          slot2Used = true;
+        } else if (hasMiasma) {
+          this.writeSolidQuad(
+            pair.overlayPos,
+            pair.overlayUv,
+            pair.overlayCol,
+            oQuad2,
+            px,
+            py,
+            TILE_PX,
+            TILE_PX,
+            wu,
+            wv,
+            DB32.ROYAL_VIOLET,
+            0.38
+          );
+          slot2Used = true;
+        }
+      }
+
+      if (!slot0Used) this.clearQuad(pair.overlayPos, oQuad0);
+      if (!slot1Used) this.clearQuad(pair.overlayPos, oQuad1);
+      if (!slot2Used) this.clearQuad(pair.overlayPos, oQuad2);
     }
 
     pair.terrainMesh.geometry.getBuffer('aPosition').update();
     pair.terrainMesh.geometry.getBuffer('aUV').update();
+    pair.terrainMesh.geometry.getBuffer('aColor').update();
     pair.overlayMesh.geometry.getBuffer('aPosition').update();
     pair.overlayMesh.geometry.getBuffer('aUV').update();
+    pair.overlayMesh.geometry.getBuffer('aColor').update();
+  }
+
+  private clearQuad(pos: Float32Array, quadIdx: number): void {
+    pos.fill(0, quadIdx * 8, quadIdx * 8 + 8);
+  }
+
+  private writeSolidQuad(
+    pos: Float32Array,
+    uv: Float32Array,
+    col: Float32Array,
+    quadIdx: number,
+    px: number,
+    py: number,
+    w: number,
+    h: number,
+    wu: number,
+    wv: number,
+    hexColor: number,
+    alpha: number
+  ): void {
+    const vOff = quadIdx * 8;
+    const cOff = quadIdx * 16;
+    const x2 = px + w;
+    const y2 = py + h;
+    pos[vOff + 0] = px;
+    pos[vOff + 1] = py;
+    pos[vOff + 2] = x2;
+    pos[vOff + 3] = py;
+    pos[vOff + 4] = x2;
+    pos[vOff + 5] = y2;
+    pos[vOff + 6] = px;
+    pos[vOff + 7] = y2;
+
+    uv[vOff + 0] = wu;
+    uv[vOff + 1] = wv;
+    uv[vOff + 2] = wu;
+    uv[vOff + 3] = wv;
+    uv[vOff + 4] = wu;
+    uv[vOff + 5] = wv;
+    uv[vOff + 6] = wu;
+    uv[vOff + 7] = wv;
+
+    const r = ((hexColor >> 16) & 0xff) / 255;
+    const g = ((hexColor >> 8) & 0xff) / 255;
+    const b = (hexColor & 0xff) / 255;
+    for (let i = 0; i < 4; i++) {
+      const o = cOff + i * 4;
+      col[o + 0] = r;
+      col[o + 1] = g;
+      col[o + 2] = b;
+      col[o + 3] = alpha;
+    }
+  }
+
+  private writeQuadHex(
+    pos: Float32Array,
+    uv: Float32Array,
+    col: Float32Array,
+    quadIdx: number,
+    px: number,
+    py: number,
+    w: number,
+    h: number,
+    frame: { x: number; y: number; w: number; h: number },
+    invW: number,
+    invH: number,
+    hexColor: number,
+    alpha: number
+  ): void {
+    const r = ((hexColor >> 16) & 0xff) / 255;
+    const g = ((hexColor >> 8) & 0xff) / 255;
+    const b = (hexColor & 0xff) / 255;
+    this.writeQuad(pos, uv, col, quadIdx, px, py, w, h, frame, invW, invH, r, g, b, alpha);
   }
 
   private writeQuad(
     pos: Float32Array,
     uv: Float32Array,
-    vOff: number,
+    col: Float32Array,
+    quadIdx: number,
     px: number,
     py: number,
+    w: number,
+    h: number,
     frame: { x: number; y: number; w: number; h: number },
     invW: number,
-    invH: number
+    invH: number,
+    r: number,
+    g: number,
+    b: number,
+    alpha: number
   ): void {
-    const x2 = px + TILE_PX;
-    const y2 = py + TILE_PX;
+    this.writeQuadShaded(
+      pos,
+      uv,
+      col,
+      quadIdx,
+      px,
+      py,
+      w,
+      h,
+      frame,
+      invW,
+      invH,
+      r,
+      g,
+      b,
+      r,
+      g,
+      b,
+      r,
+      g,
+      b,
+      r,
+      g,
+      b,
+      alpha
+    );
+  }
+
+  private writeQuadShaded(
+    pos: Float32Array,
+    uv: Float32Array,
+    col: Float32Array,
+    quadIdx: number,
+    px: number,
+    py: number,
+    w: number,
+    h: number,
+    frame: { x: number; y: number; w: number; h: number },
+    invW: number,
+    invH: number,
+    r0: number,
+    g0: number,
+    b0: number,
+    r1: number,
+    g1: number,
+    b1: number,
+    r2: number,
+    g2: number,
+    b2: number,
+    r3: number,
+    g3: number,
+    b3: number,
+    alpha = 1
+  ): void {
+    const vOff = quadIdx * 8;
+    const cOff = quadIdx * 16;
+    const x2 = px + w;
+    const y2 = py + h;
     pos[vOff + 0] = px;
     pos[vOff + 1] = py;
     pos[vOff + 2] = x2;
@@ -502,5 +1153,25 @@ export class ChunkMeshManager {
     uv[vOff + 5] = v1;
     uv[vOff + 6] = u0;
     uv[vOff + 7] = v1;
+
+    col[cOff + 0] = Math.min(1, r0);
+    col[cOff + 1] = Math.min(1, g0);
+    col[cOff + 2] = Math.min(1, b0);
+    col[cOff + 3] = alpha;
+
+    col[cOff + 4] = Math.min(1, r1);
+    col[cOff + 5] = Math.min(1, g1);
+    col[cOff + 6] = Math.min(1, b1);
+    col[cOff + 7] = alpha;
+
+    col[cOff + 8] = Math.min(1, r2);
+    col[cOff + 9] = Math.min(1, g2);
+    col[cOff + 10] = Math.min(1, b2);
+    col[cOff + 11] = alpha;
+
+    col[cOff + 12] = Math.min(1, r3);
+    col[cOff + 13] = Math.min(1, g3);
+    col[cOff + 14] = Math.min(1, b3);
+    col[cOff + 15] = alpha;
   }
 }

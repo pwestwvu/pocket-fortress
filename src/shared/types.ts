@@ -9,6 +9,7 @@ import type {
   ItemKindValue,
   ItemQualityValue,
   LaborIdValue,
+  MaterialIdValue,
   MerchantMood,
   MetalTierPreference,
   RoomGradeName,
@@ -23,6 +24,37 @@ import type {
   WoundKind,
   ZoneKind,
 } from './constants';
+
+export type { MaterialIdValue };
+
+export type MaterialCategory =
+  | 'air'
+  | 'soil'
+  | 'water'
+  | 'sedimentary'
+  | 'extrusive'
+  | 'metamorphic'
+  | 'intrusive'
+  | 'fuel'
+  | 'ore'
+  | 'gem'
+  | 'tree'
+  | 'shrub'
+  | 'constructed'
+  | 'special';
+
+export interface MaterialProperty {
+  id: MaterialIdValue;
+  name: string;
+  category: MaterialCategory;
+  density: number;
+  valueMk: number;
+  weaponMult: number;
+  armorMult: number;
+  woodYield: number;
+  colorHex: number;
+  isFlux?: boolean;
+}
 
 export type ToolMode =
   | 'look'

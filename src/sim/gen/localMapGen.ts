@@ -1,6 +1,7 @@
 import {
   BiomeId,
   EXTRUSIVE_MATERIALS,
+  FLUX_STONE_MATERIALS,
   FUEL_MATERIALS,
   GEM_MATERIALS,
   INTRUSIVE_MATERIALS,
@@ -10,7 +11,6 @@ import {
   METAMORPHIC_MATERIALS,
   MaterialId,
   type MaterialIdValue,
-  ORE_MATERIALS,
   SEDIMENTARY_MATERIALS,
   SHRUB_MATERIALS,
   SpriteId,
@@ -20,6 +20,32 @@ import {
 import { Mulberry32, splitMix32 } from '../../shared/rng';
 import type { EmbarkSitePreview, WorldCell } from '../../shared/types';
 import type { WorldGrid } from '../world/WorldGrid';
+
+export const SHALLOW_ORE_POOL: readonly MaterialIdValue[] = [
+  MaterialId.VERDIGRIS_ORE,
+  MaterialId.MALACHITE_ORE,
+  MaterialId.TINSTONE_ORE,
+  MaterialId.ZINCSPAR_ORE,
+  MaterialId.LEADGLANCE_ORE,
+  MaterialId.RUSTSPIRE_ORE,
+];
+
+export const DEEP_ORE_POOL: readonly MaterialIdValue[] = [
+  MaterialId.REDHEMATITE_ORE,
+  MaterialId.RUSTSPIRE_ORE,
+  MaterialId.NICKELSPAR_ORE,
+  MaterialId.GLIMMERVEIN_ORE,
+  MaterialId.LEADGLANCE_ORE,
+  MaterialId.SUNFLAKE_ORE,
+];
+
+export const ABYSSAL_ORE_POOL: readonly MaterialIdValue[] = [
+  MaterialId.REDHEMATITE_ORE,
+  MaterialId.NICKELSPAR_ORE,
+  MaterialId.GLIMMERVEIN_ORE,
+  MaterialId.SUNFLAKE_ORE,
+  MaterialId.STARVEIN_ORE,
+];
 
 export interface LocalMapResult {
   surfaceZ: number;
@@ -98,28 +124,52 @@ function pickSurfaceFloorMaterial(biomeId: number, soilMat: MaterialIdValue): Ma
   return MaterialId.GRASS_TURF;
 }
 
-function pickBiomeTree(biomeId: number, rng: Mulberry32): MaterialIdValue {
+export function pickBiomeTree(biomeId: number, rng: Mulberry32): MaterialIdValue {
   switch (biomeId) {
     case BiomeId.SAND_DESERT:
-    case BiomeId.BADLANDS:
       return MaterialId.DUNE_PALM;
+    case BiomeId.BADLANDS:
+    case BiomeId.ROCKY_WASTELAND:
+      return rng.next() < 0.7 ? MaterialId.ASHWOOD_TREE : MaterialId.DUNE_PALM;
     case BiomeId.SAVANNA:
-      return rng.next() < 0.7 ? MaterialId.DUNE_PALM : MaterialId.EMBER_MAPLE;
+      return rng.pick([
+        MaterialId.DUNE_PALM,
+        MaterialId.DUNE_PALM,
+        MaterialId.ASHWOOD_TREE,
+        MaterialId.EMBER_MAPLE,
+      ]);
     case BiomeId.TUNDRA:
     case BiomeId.GLACIER:
-      return rng.next() < 0.6 ? MaterialId.FROST_LARCH : MaterialId.HIGHLAND_PINE;
+      return rng.pick([
+        MaterialId.GLACIER_SPRUCE,
+        MaterialId.GLACIER_SPRUCE,
+        MaterialId.FROST_LARCH,
+        MaterialId.HIGHLAND_PINE,
+      ]);
     case BiomeId.SWAMP:
     case BiomeId.FRESHWATER_MARSH:
-      return rng.next() < 0.55 ? MaterialId.WEEPING_ALDER : MaterialId.TIDE_MANGROVE;
+      return rng.pick([
+        MaterialId.BOG_WILLOW,
+        MaterialId.BOG_WILLOW,
+        MaterialId.WEEPING_ALDER,
+        MaterialId.TIDE_MANGROVE,
+      ]);
     case BiomeId.HIGHLAND_HILLS:
-      return rng.next() < 0.65 ? MaterialId.HIGHLAND_PINE : MaterialId.SILVER_BIRCH;
+      return rng.pick([
+        MaterialId.STONEHEART_CEDAR,
+        MaterialId.STONEHEART_CEDAR,
+        MaterialId.HIGHLAND_PINE,
+        MaterialId.SILVER_BIRCH,
+        MaterialId.DEEP_IRONWOOD,
+      ]);
     default:
       return rng.pick([
         MaterialId.IRONBARK_OAK,
         MaterialId.SILVER_BIRCH,
         MaterialId.SUNAPPLE_TREE,
         MaterialId.EMBER_MAPLE,
-        MaterialId.HIGHLAND_PINE,
+        MaterialId.STONEHEART_CEDAR,
+        MaterialId.DEEP_IRONWOOD,
       ]);
   }
 }
@@ -197,17 +247,31 @@ export function generateLocalMap(
   }
 
   // 2. Choose stratum rock palettes for this embark site
-  const upperSedMat = rng.pick(SEDIMENTARY_MATERIALS);
-  const upperSedAlt = rng.pick(SEDIMENTARY_MATERIALS);
+  let upperSedMat =
+    (primaryBiome === BiomeId.BADLANDS || primaryBiome === BiomeId.SAND_DESERT) &&
+    rng.next() < 0.6
+      ? MaterialId.RED_SANDSTONE
+      : rng.pick(SEDIMENTARY_MATERIALS);
+  let upperSedAlt = rng.pick(
+    SEDIMENTARY_MATERIALS.filter((m) => m !== upperSedMat)
+  );
+  if (
+    preview.fluxStone &&
+    !FLUX_STONE_MATERIALS.includes(upperSedMat) &&
+    !FLUX_STONE_MATERIALS.includes(upperSedAlt)
+  ) {
+    upperSedAlt = rng.next() < 0.45 ? MaterialId.CALCITE_SPAR : rng.pick(FLUX_STONE_MATERIALS);
+  }
   const upperExtMat = rng.pick(EXTRUSIVE_MATERIALS);
   const useExtrusivePocket = preview.avgElevation >= 200 || rng.next() < 0.35;
   const midMetaMat = rng.pick(METAMORPHIC_MATERIALS);
-  const midMetaAlt = rng.pick(METAMORPHIC_MATERIALS);
+  const midMetaAlt = rng.pick(
+    METAMORPHIC_MATERIALS.filter((m) => m !== midMetaMat)
+  );
   const deepIntMat = rng.pick(INTRUSIVE_MATERIALS);
-  const deepIntAlt =
-    deepIntMat === MaterialId.DARK_GABBRO
-      ? MaterialId.SPECKLE_GRANITE
-      : MaterialId.DARK_GABBRO;
+  const deepIntAlt = rng.pick(
+    INTRUSIVE_MATERIALS.filter((m) => m !== deepIntMat)
+  );
   const soilMat = pickSoilMaterial(primaryBiome, rng);
   const surfaceFloorMat = pickSurfaceFloorMaterial(primaryBiome, soilMat);
 
@@ -286,22 +350,42 @@ export function generateLocalMap(
     }
   }
 
-  // 5. Meandering 12-28-tile Ore Veins & Fuel Veins
+  // 5. Meandering 12-28-tile Ore Veins & Fuel Veins (depth-stratified rarity + clustering)
   let veinTileCount = 0;
+  let hasStarvein = false;
   const veinCount = 8 + (preview.shallowMetals ? 4 : 0) + (preview.deepMetals ? 4 : 0);
   for (let v = 0; v < veinCount; v++) {
     const isFuel = v < 2;
-    const zMin = isFuel ? 16 : v % 2 === 0 ? 12 : 2;
-    const zMax = isFuel ? Math.max(16, stagingZ - soilDepth - 1) : v % 2 === 0 ? 20 : 11;
+    const isShallow = !isFuel && v % 2 === 0;
+    const zMin = isFuel ? 16 : isShallow ? 12 : 2;
+    const zMax = isFuel ? Math.max(16, stagingZ - soilDepth - 1) : isShallow ? 20 : 11;
     if (zMax < zMin) continue;
 
     const vz = rng.nextInt(zMin, zMax);
     let vx = rng.nextInt(8, MAP_WIDTH - 9);
     let vy = rng.nextInt(8, MAP_HEIGHT - 9);
     const len = rng.nextInt(12, 28);
-    const mat = isFuel
-      ? rng.pick(FUEL_MATERIALS)
-      : rng.pick(ORE_MATERIALS);
+
+    let mat: MaterialIdValue;
+    if (isFuel) {
+      mat = rng.pick(FUEL_MATERIALS);
+    } else if (isShallow) {
+      mat = rng.pick(SHALLOW_ORE_POOL);
+    } else if (vz <= 7) {
+      const candidate = rng.pick(ABYSSAL_ORE_POOL);
+      if (candidate === MaterialId.STARVEIN_ORE) {
+        if (!hasStarvein && (preview.deepMetals || rng.next() < 0.45)) {
+          mat = MaterialId.STARVEIN_ORE;
+          hasStarvein = true;
+        } else {
+          mat = rng.pick(DEEP_ORE_POOL);
+        }
+      } else {
+        mat = candidate;
+      }
+    } else {
+      mat = rng.pick(DEEP_ORE_POOL);
+    }
 
     let dirX = rng.next() < 0.5 ? 1 : -1;
     let dirY = rng.next() < 0.5 ? 1 : -1;
@@ -317,6 +401,13 @@ export function generateLocalMap(
         const idx2 = grid.index(vx + 1, vy, vz);
         if (grid.shape[idx2] === TileShape.WALL && grid.materialId[idx2] !== MaterialId.BEDROCK) {
           grid.materialId[idx2] = mat;
+          veinTileCount += 1;
+        }
+      }
+      if (rng.next() < 0.25 && vy + 1 < MAP_HEIGHT - 2) {
+        const idx3 = grid.index(vx, vy + 1, vz);
+        if (grid.shape[idx3] === TileShape.WALL && grid.materialId[idx3] !== MaterialId.BEDROCK) {
+          grid.materialId[idx3] = mat;
           veinTileCount += 1;
         }
       }

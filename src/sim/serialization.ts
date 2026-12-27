@@ -3,9 +3,11 @@ import type { SimSpeed, SupplyItem, UiAlert } from '../shared/types';
 import type { WorldGrid } from './world/WorldGrid';
 
 export const SIM_SAVE_MAGIC = 'PFSTATE1';
-export const SIM_SAVE_VERSION = 1;
+export const SIM_SAVE_VERSION = 2;
+export const MIN_SUPPORTED_SAVE_VERSION = 1;
 
 const HEADER_BYTES = 24;
+const MAX_META_BYTES = 64 * 1024 * 1024;
 // 7 typed arrays: 4 * Uint8Array (1B) + 3 * Uint16Array (2B) = 10 bytes per tile
 const GRID_BYTES = TOTAL_TILES * 10;
 
@@ -37,6 +39,7 @@ export interface SerializedEntity {
 }
 
 export interface SimSaveMetadata {
+  saveSchemaVersion?: number;
   seed: number;
   tickCount: number;
   speed: SimSpeed;
@@ -80,6 +83,36 @@ export interface DecodedSimSave {
   overlay: Uint16Array;
 }
 
+export function migrateSaveMetadata(
+  meta: SimSaveMetadata,
+  _fromVersion: number
+): SimSaveMetadata {
+  const validSpeed: SimSpeed =
+    meta.speed === 0 || meta.speed === 1 || meta.speed === 2 || meta.speed === 4
+      ? meta.speed
+      : 1;
+  return {
+    ...meta,
+    saveSchemaVersion: SIM_SAVE_VERSION,
+    speed: validSpeed,
+    paused: Boolean(meta.paused),
+    pauseReason: typeof meta.pauseReason === 'string' ? meta.pauseReason : null,
+    foodCount: Number.isFinite(meta.foodCount) ? meta.foodCount : 0,
+    drinkCount: Number.isFinite(meta.drinkCount) ? meta.drinkCount : 0,
+    designatedDigCount: Number.isFinite(meta.designatedDigCount)
+      ? meta.designatedDigCount
+      : 0,
+    prioritizedTiles: Array.isArray(meta.prioritizedTiles)
+      ? meta.prioritizedTiles
+      : [],
+    worldName: typeof meta.worldName === 'string' ? meta.worldName : 'High Craghold',
+    settlementName:
+      typeof meta.settlementName === 'string'
+        ? meta.settlementName
+        : 'Craghold Outpost',
+  };
+}
+
 function crc32Bytes(data: Uint8Array): number {
   let crc = 0xffffffff;
   for (let i = 0; i < data.length; i++) {
@@ -92,7 +125,11 @@ function crc32Bytes(data: Uint8Array): number {
 }
 
 export function encodeSimSave(meta: SimSaveMetadata, grid: WorldGrid): Uint8Array {
-  const metaJson = JSON.stringify(meta);
+  const stampedMeta: SimSaveMetadata = {
+    ...meta,
+    saveSchemaVersion: SIM_SAVE_VERSION,
+  };
+  const metaJson = JSON.stringify(stampedMeta);
   const metaBytes = new TextEncoder().encode(metaJson);
   const paddedMetaLen = (metaBytes.byteLength + 3) & ~3;
 
@@ -151,7 +188,7 @@ export function decodeSimSave(input: ArrayBuffer | Uint8Array): DecodedSimSave {
 
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const version = view.getUint32(8, true);
-  if (version !== SIM_SAVE_VERSION) {
+  if (version < MIN_SUPPORTED_SAVE_VERSION || version > SIM_SAVE_VERSION) {
     throw new Error(`Unsupported save state version: ${version}`);
   }
 
@@ -161,6 +198,9 @@ export function decodeSimSave(input: ArrayBuffer | Uint8Array): DecodedSimSave {
     throw new Error(
       `Invalid save state: expected ${TOTAL_TILES} tiles, got ${tileCount}`
     );
+  }
+  if (metaLen === 0 || metaLen > MAX_META_BYTES) {
+    throw new Error(`Invalid save state: metadata length out of bounds (${metaLen})`);
   }
 
   const paddedMetaLen = (metaLen + 3) & ~3;
@@ -191,37 +231,45 @@ export function decodeSimSave(input: ArrayBuffer | Uint8Array): DecodedSimSave {
     );
   }
 
-  if (!parsed || typeof parsed !== 'object') {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error('Invalid save state: metadata is not an object');
   }
 
-  const meta = parsed as SimSaveMetadata;
+  const rawMeta = parsed as SimSaveMetadata;
   if (
-    typeof meta.seed !== 'number' ||
-    typeof meta.tickCount !== 'number' ||
-    typeof meta.surfaceZ !== 'number' ||
-    typeof meta.minZ !== 'number' ||
-    typeof meta.maxZ !== 'number' ||
-    typeof meta.activeZ !== 'number' ||
-    !Array.isArray(meta.entities) ||
-    !Array.isArray(meta.alerts)
+    typeof rawMeta.seed !== 'number' ||
+    !Number.isFinite(rawMeta.seed) ||
+    typeof rawMeta.tickCount !== 'number' ||
+    !Number.isFinite(rawMeta.tickCount) ||
+    typeof rawMeta.surfaceZ !== 'number' ||
+    !Number.isFinite(rawMeta.surfaceZ) ||
+    typeof rawMeta.minZ !== 'number' ||
+    !Number.isFinite(rawMeta.minZ) ||
+    typeof rawMeta.maxZ !== 'number' ||
+    !Number.isFinite(rawMeta.maxZ) ||
+    typeof rawMeta.activeZ !== 'number' ||
+    !Number.isFinite(rawMeta.activeZ) ||
+    !Array.isArray(rawMeta.entities) ||
+    !Array.isArray(rawMeta.alerts)
   ) {
-    throw new Error('Invalid save state: missing required metadata fields');
+    throw new Error('Invalid save state: missing or non-finite required metadata fields');
   }
 
   if (
-    meta.minZ < 0 ||
-    meta.maxZ >= MAP_DEPTH ||
-    meta.minZ > meta.maxZ ||
-    meta.surfaceZ < 0 ||
-    meta.surfaceZ >= MAP_DEPTH ||
-    meta.activeZ < meta.minZ ||
-    meta.activeZ > meta.maxZ
+    rawMeta.minZ < 0 ||
+    rawMeta.maxZ >= MAP_DEPTH ||
+    rawMeta.minZ > rawMeta.maxZ ||
+    rawMeta.surfaceZ < 0 ||
+    rawMeta.surfaceZ >= MAP_DEPTH ||
+    rawMeta.activeZ < rawMeta.minZ ||
+    rawMeta.activeZ > rawMeta.maxZ
   ) {
     throw new Error(
-      `Invalid save state: z-bounds out of range (minZ=${meta.minZ}, maxZ=${meta.maxZ}, activeZ=${meta.activeZ}, surfaceZ=${meta.surfaceZ})`
+      `Invalid save state: z-bounds out of range (minZ=${rawMeta.minZ}, maxZ=${rawMeta.maxZ}, activeZ=${rawMeta.activeZ}, surfaceZ=${rawMeta.surfaceZ})`
     );
   }
+
+  const meta = migrateSaveMetadata(rawMeta, version);
 
   const shape = new Uint8Array(TOTAL_TILES);
   const materialId = new Uint16Array(TOTAL_TILES);

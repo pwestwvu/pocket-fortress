@@ -201,12 +201,15 @@ test.describe('Tier 2 — M3 Boundaries: Portrait & Landscape Modal Layout', () 
     const modal = page.getByTestId('labor-modal');
 
     await page.setViewportSize(PORTRAIT_VIEWPORT);
+    await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'LaborModal Portrait');
 
     await page.setViewportSize(LANDSCAPE_VIEWPORT);
+    await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'LaborModal Landscape');
 
     await page.setViewportSize(PORTRAIT_VIEWPORT);
+    await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'LaborModal Back to Portrait');
 
     guards.assertNoErrors();
@@ -221,12 +224,15 @@ test.describe('Tier 2 — M3 Boundaries: Portrait & Landscape Modal Layout', () 
     const modal = await placeStockpileAndOpenModal(page, canvas);
 
     await page.setViewportSize(PORTRAIT_VIEWPORT);
+    await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'StockpileModal Portrait');
 
     await page.setViewportSize(LANDSCAPE_VIEWPORT);
+    await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'StockpileModal Landscape');
 
     await page.setViewportSize(PORTRAIT_VIEWPORT);
+    await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'StockpileModal Back to Portrait');
 
     guards.assertNoErrors();

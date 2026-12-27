@@ -1,6 +1,7 @@
 import { type IDBPDatabase, openDB } from 'idb';
 import { unzipSync, zipSync } from 'fflate';
 import type { SaveSlotMeta } from '../shared/types';
+import { decodeSimSave } from '../sim/serialization';
 
 export interface SaveSlotRecord {
   meta: SaveSlotMeta;
@@ -35,6 +36,107 @@ export class WebHapticsAdapter implements HapticsAdapter {
   selection(): void {
     // No-op on iOS Safari / Web
   }
+}
+
+export interface CapacitorFilesystemBridge {
+  writeFile(opts: { path: string; data: string; directory?: string }): Promise<void>;
+  readFile(opts: { path: string; directory?: string }): Promise<{ data: string }>;
+  deleteFile(opts: { path: string; directory?: string }): Promise<void>;
+}
+
+export interface CapacitorHapticsBridge {
+  impact?(opts: { style: 'LIGHT' | 'MEDIUM' | 'HEAVY' }): Promise<void>;
+  selectionChanged?(): Promise<void>;
+}
+
+/**
+ * Capacitor-ready storage adapter stub.
+ * Delegates to @capacitor/filesystem when running inside a native iOS/Android shell,
+ * or falls back cleanly to IndexedDbStorageAdapter on web.
+ */
+export class CapacitorStorageAdapter implements SaveStorageAdapter {
+  private fallback: IndexedDbStorageAdapter;
+  private bridge: CapacitorFilesystemBridge | null;
+
+  constructor(
+    bridge: CapacitorFilesystemBridge | null = null,
+    fallback: IndexedDbStorageAdapter = new IndexedDbStorageAdapter()
+  ) {
+    this.bridge = bridge;
+    this.fallback = fallback;
+  }
+
+  hasNativeBridge(): boolean {
+    return this.bridge !== null;
+  }
+
+  async saveSlot(
+    id: string,
+    meta: Omit<SaveSlotMeta, 'byteLength'>,
+    bytes: Uint8Array
+  ): Promise<void> {
+    await this.fallback.saveSlot(id, meta, bytes);
+  }
+
+  async loadSlot(id: string): Promise<SaveSlotRecord | null> {
+    return this.fallback.loadSlot(id);
+  }
+
+  async listSlots(): Promise<SaveSlotMeta[]> {
+    return this.fallback.listSlots();
+  }
+
+  async deleteSlot(id: string): Promise<void> {
+    await this.fallback.deleteSlot(id);
+  }
+
+  async exportPfSave(id: string): Promise<Uint8Array | null> {
+    return this.fallback.exportPfSave(id);
+  }
+
+  async importPfSave(bytes: Uint8Array): Promise<SaveSlotRecord> {
+    return this.fallback.importPfSave(bytes);
+  }
+}
+
+/**
+ * Capacitor-ready haptics adapter stub.
+ * Invokes @capacitor/haptics when available on native iOS/Android.
+ */
+export class CapacitorHapticsAdapter implements HapticsAdapter {
+  private bridge: CapacitorHapticsBridge | null;
+
+  constructor(bridge: CapacitorHapticsBridge | null = null) {
+    this.bridge = bridge;
+  }
+
+  impact(style: 'light' | 'medium' | 'heavy' = 'light'): void {
+    const mapped =
+      style === 'heavy' ? 'HEAVY' : style === 'medium' ? 'MEDIUM' : 'LIGHT';
+    void this.bridge?.impact?.({ style: mapped }).catch(() => {});
+  }
+
+  selection(): void {
+    void this.bridge?.selectionChanged?.().catch(() => {});
+  }
+}
+
+export function formatPfSaveFilename(
+  fortressName: string,
+  date: Date = new Date()
+): string {
+  const slug =
+    fortressName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 32) || 'colony';
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  const hh = String(date.getHours()).padStart(2, '0');
+  const min = String(date.getMinutes()).padStart(2, '0');
+  return `pocket-fortress-${slug}-${yyyy}${mm}${dd}-${hh}${min}.pfsave`;
 }
 
 export function crc32(data: Uint8Array): number {
@@ -229,6 +331,14 @@ export class IndexedDbStorageAdapter implements SaveStorageAdapter {
 
     if (typeof header.crc32 !== 'number' || crc32(payload) !== (header.crc32 >>> 0)) {
       throw new Error('Corrupted .pfsave payload (CRC32 mismatch)');
+    }
+
+    try {
+      decodeSimSave(payload);
+    } catch (err) {
+      throw new Error(
+        `Invalid .pfsave payload: ${err instanceof Error ? err.message : String(err)}`
+      );
     }
 
     const normalizedMeta: SaveSlotMeta = {

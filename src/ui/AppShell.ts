@@ -12,9 +12,13 @@ import {
 } from '../shared/constants';
 import type { SimCommand, WorkerOutMessage } from '../shared/protocol';
 import type { SimSpeed, TileRect, ToolMode, UiSnapshot } from '../shared/types';
-import { IndexedDbStorageAdapter, WebHapticsAdapter } from '../storage/SaveStore';
+import {
+  IndexedDbStorageAdapter,
+  WebHapticsAdapter,
+  formatPfSaveFilename,
+} from '../storage/SaveStore';
 import { AutoPauseModal } from './AutoPauseModal';
-import { BottomToolbar } from './BottomToolbar';
+import { BottomToolbar, getToolHint } from './BottomToolbar';
 import { ConfirmBar } from './ConfirmBar';
 import { ContextMenu } from './ContextMenu';
 import { DocsDrawer } from './DocsDrawer';
@@ -39,6 +43,8 @@ export class AppShell {
   private toastStack = document.createElement('div');
   private swBanner = document.createElement('div');
   private marqueePill = document.createElement('div');
+  private toolHintPill = document.createElement('div');
+  private toolHintTimer: number | null = null;
   private longPressRing = document.createElement('div');
   private longPressCircle: SVGCircleElement;
 
@@ -96,6 +102,11 @@ export class AppShell {
     this.marqueePill.className = 'marquee-pill';
     this.marqueePill.setAttribute('data-testid', 'marquee-pill');
 
+    this.toolHintPill.className = 'tool-hint-pill';
+    this.toolHintPill.setAttribute('data-testid', 'tool-hint-pill');
+    this.toolHintPill.setAttribute('role', 'status');
+    this.toolHintPill.setAttribute('aria-live', 'polite');
+
     this.longPressRing.className = 'long-press-ring';
     this.longPressRing.setAttribute('data-testid', 'long-press-ring');
     const svgNS = 'http://www.w3.org/2000/svg';
@@ -126,7 +137,7 @@ export class AppShell {
       onRequestLoad: async (slotId) => {
         const record = await this.storage.loadSlot(slotId);
         if (!record) {
-          this.saveModal.setStatus(`Slot ${slotId} is empty.`);
+          this.saveModal.setStatus(`Slot ${slotId} is empty.`, 'error');
           return;
         }
         void this.audio.play('confirm');
@@ -153,11 +164,12 @@ export class AppShell {
       onExportPfSave: async (slotId) => {
         const bytes = await this.storage.exportPfSave(slotId);
         if (!bytes) {
-          this.saveModal.setStatus(`Nothing to export in ${slotId}.`);
+          this.saveModal.setStatus(`Nothing to export in ${slotId}.`, 'error');
           return;
         }
-        this.downloadPfSave(slotId, bytes);
-        this.saveModal.setStatus(`Exported ${slotId}.pfsave (${bytes.byteLength} B).`);
+        const filename = this.downloadPfSave(slotId, bytes);
+        const kb = Math.max(1, Math.round(bytes.byteLength / 1024));
+        this.saveModal.setStatus(`Exported ${filename} (${kb} KB).`, 'ok');
       },
       onImportPfSave: async (bytes) => {
         const imported = await this.storage.importPfSave(bytes);
@@ -188,7 +200,9 @@ export class AppShell {
       onToggleMute: () => {
         const muted = this.audio.toggleMute();
         this.topBar.setMuted(muted);
+        this.docsDrawer.setMuted(muted);
         if (!muted) void this.audio.play('tap');
+        this.showToast(muted ? 'Audio muted' : 'Audio unmuted');
         return muted;
       },
       onOpenSaves: () => {
@@ -351,7 +365,7 @@ export class AppShell {
         this.postCommand({ type: 'MILITARY_COMMAND', action: 'stand_down', squadId });
       },
       onToggleAlert: () => {
-        void this.audio.play('confirm');
+        void this.audio.play('combat');
         this.postCommand({ type: 'MILITARY_COMMAND', action: 'toggle_alert' });
       },
     });
@@ -370,15 +384,15 @@ export class AppShell {
         this.postCommand({ type: 'TRADE_ACTION', action: 'toggle_request', requestItemIds });
       },
       onProposeTrade: () => {
-        void this.audio.play('confirm');
+        void this.audio.play('trade');
         this.postCommand({ type: 'TRADE_ACTION', action: 'propose' });
       },
       onGiveGift: () => {
-        void this.audio.play('confirm');
+        void this.audio.play('trade');
         this.postCommand({ type: 'TRADE_ACTION', action: 'gift' });
       },
       onSeizeGoods: () => {
-        void this.audio.play('cancel');
+        void this.audio.play('combat');
         this.postCommand({ type: 'TRADE_ACTION', action: 'seize' });
       },
       onDismissCaravan: () => {
@@ -445,7 +459,9 @@ export class AppShell {
       onToggleMute: () => {
         const muted = this.audio.toggleMute();
         this.topBar.setMuted(muted);
+        this.docsDrawer.setMuted(muted);
         if (!muted) void this.audio.play('tap');
+        this.showToast(muted ? 'Audio muted' : 'Audio unmuted');
       },
       onOpenDocs: () => {
         void this.audio.play('tap');
@@ -506,6 +522,7 @@ export class AppShell {
 
     this.subToolFlyout = new SubToolFlyout((mode, subTool) => {
       void this.audio.play('tap');
+      this.showToolHint(mode, subTool);
       if (mode === 'orders') {
         if (subTool === 'labors') {
           this.laborModal.show(this.snapshot);
@@ -530,6 +547,7 @@ export class AppShell {
         } else if (subTool === 'combat_log') {
           this.militaryModal.show(this.snapshot, 'combat');
         } else if (subTool === 'recall') {
+          void this.audio.play('combat');
           this.postCommand({ type: 'MILITARY_COMMAND', action: 'toggle_alert' });
         } else if (subTool === 'station' || subTool === 'patrol') {
           const squads = this.snapshot?.squads ?? [];
@@ -596,7 +614,15 @@ export class AppShell {
             : 'dig';
         const subTool = this.subToolFlyout.getSubTool(tool);
         const priority = tool === 'dig' ? this.subToolFlyout.getDigPriority() : undefined;
-        void this.audio.play(tool === 'dig' ? 'dig' : 'confirm');
+        const sfxKey =
+          tool === 'build'
+            ? 'build'
+            : tool === 'dig' && (subTool === 'chop' || subTool === 'gather')
+              ? 'chop'
+              : tool === 'dig'
+                ? 'dig'
+                : 'confirm';
+        void this.audio.play(sfxKey);
         this.haptics.impact('medium');
 
         if (tool === 'build' && subTool) {
@@ -773,6 +799,7 @@ export class AppShell {
       this.toastStack,
       this.swBanner,
       this.marqueePill,
+      this.toolHintPill,
       this.longPressRing,
       this.loupe.canvas,
       this.zSlider.el,
@@ -951,16 +978,19 @@ export class AppShell {
     });
   }
 
-  private downloadPfSave(slotId: string, bytes: Uint8Array): void {
+  private downloadPfSave(slotId: string, bytes: Uint8Array): string {
     const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/octet-stream' });
     const url = URL.createObjectURL(blob);
+    const fortressName = this.worldGenModal.getSettlementName() || slotId;
+    const filename = formatPfSaveFilename(fortressName);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `pocket-fortress-${slotId}.pfsave`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return filename;
   }
 
   private async registerPwaPrompt(): Promise<void> {
@@ -997,10 +1027,28 @@ export class AppShell {
     this.toolbar.setMode(mode);
     this.subToolFlyout.setMode(mode, sameMode);
     this.root.classList.toggle('flyout-open', this.subToolFlyout.isOpen());
+    this.showToolHint(mode, this.subToolFlyout.getSubTool(mode));
     if (!sameMode) {
       this.clearPendingMarquee();
     }
     this.contextMenu.hide();
+  }
+
+  private showToolHint(mode: ToolMode, subTool?: string): void {
+    const hint = getToolHint(mode, subTool);
+    if (!hint) {
+      this.toolHintPill.classList.remove('open');
+      return;
+    }
+    this.toolHintPill.textContent = hint;
+    this.toolHintPill.classList.add('open');
+    if (this.toolHintTimer !== null) {
+      window.clearTimeout(this.toolHintTimer);
+    }
+    this.toolHintTimer = window.setTimeout(() => {
+      this.toolHintPill.classList.remove('open');
+      this.toolHintTimer = null;
+    }, 3200);
   }
 
   private clearPendingMarquee(): void {
@@ -1102,7 +1150,7 @@ export class AppShell {
         bytes
       );
       if (slotId !== 'autosave') {
-        this.saveModal.setStatus(`Saved ${label}.`);
+        this.saveModal.setStatus(`Saved ${label}.`, 'ok');
       }
       if (this.saveModal.el.classList.contains('open')) {
         await this.saveModal.refresh();
@@ -1111,7 +1159,7 @@ export class AppShell {
       this.homeScreen.setSavedSlots(slots);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      this.saveModal.setStatus(`Save error: ${message}`);
+      this.saveModal.setStatus(`Save error: ${message}`, 'error');
       this.showToast(`Save failed: ${message}`);
     } finally {
       const resolver = this.pendingSaveResolvers.get(slotId);
@@ -1179,8 +1227,18 @@ export class AppShell {
     }
 
     if (effectiveSnap.alerts.length > 0 && effectiveSnap.alerts[0].id !== this.lastAlertId) {
-      this.lastAlertId = effectiveSnap.alerts[0].id;
-      this.showToast(effectiveSnap.alerts[0].text);
+      const latest = effectiveSnap.alerts[0];
+      this.lastAlertId = latest.id;
+      this.showToast(latest.text);
+      if (!this.homeScreen.isOpen()) {
+        if (/raid|attack|ambush|combat|wound|ashfang|siege/i.test(latest.text)) {
+          void this.audio.play('combat');
+        } else if (/caravan|merchant|trade/i.test(latest.text)) {
+          void this.audio.play('trade');
+        } else if (latest.severity === 'warn' || latest.severity === 'critical') {
+          void this.audio.play('alert');
+        }
+      }
     }
   }
 
@@ -1201,6 +1259,10 @@ export class AppShell {
     if (this.autosaveTimer !== null) {
       window.clearInterval(this.autosaveTimer);
       this.autosaveTimer = null;
+    }
+    if (this.toolHintTimer !== null) {
+      window.clearTimeout(this.toolHintTimer);
+      this.toolHintTimer = null;
     }
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.homeScreen.dispose();

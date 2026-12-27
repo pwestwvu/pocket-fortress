@@ -31,6 +31,7 @@
         syncViewport();
         window.addEventListener('resize', syncViewport);
         window.addEventListener('orientationchange', syncViewport);
+        window.addEventListener('pageshow', syncViewport);
         if (window.visualViewport) {
           window.visualViewport.addEventListener('resize', syncViewport);
         }

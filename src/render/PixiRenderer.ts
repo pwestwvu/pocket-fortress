@@ -49,6 +49,7 @@ export class PixiRenderer {
     app.canvas.style.height = '100%';
     app.canvas.style.touchAction = 'none';
     app.canvas.style.userSelect = 'none';
+    app.canvas.style.imageRendering = 'pixelated';
     (app.canvas.style as CSSStyleDeclaration & { webkitUserSelect?: string }).webkitUserSelect =
       'none';
     app.canvas.setAttribute('data-testid', 'fortress-canvas');
@@ -85,7 +86,13 @@ export class PixiRenderer {
   }
 
   private onResize = (): void => {
-    this.app?.resize();
+    if (this.app) {
+      const targetDpr = Math.min(window.devicePixelRatio || 1, 3);
+      if (this.app.renderer.resolution !== targetDpr) {
+        this.app.renderer.resolution = targetDpr;
+      }
+      this.app.resize();
+    }
     this.syncViewport();
   };
 
@@ -124,9 +131,42 @@ export class PixiRenderer {
   }
 
   applyChunks(diffs: DirtyChunkDiff[]): void {
+    if (diffs.length === 0) return;
+    const toRebuild = new Map<string, { z: number; cx: number; cy: number }>();
     for (const diff of diffs) {
       this.chunkCache.applyDiff(diff);
-      this.chunkMeshes?.rebuildIfVisible(diff.z, diff.cx, diff.cy);
+      toRebuild.set(`${diff.z}:${diff.cx}:${diff.cy}`, { z: diff.z, cx: diff.cx, cy: diff.cy });
+      if (diff.cx > 0) {
+        toRebuild.set(`${diff.z}:${diff.cx - 1}:${diff.cy}`, {
+          z: diff.z,
+          cx: diff.cx - 1,
+          cy: diff.cy,
+        });
+      }
+      if (diff.cx < 2) {
+        toRebuild.set(`${diff.z}:${diff.cx + 1}:${diff.cy}`, {
+          z: diff.z,
+          cx: diff.cx + 1,
+          cy: diff.cy,
+        });
+      }
+      if (diff.cy > 0) {
+        toRebuild.set(`${diff.z}:${diff.cx}:${diff.cy - 1}`, {
+          z: diff.z,
+          cx: diff.cx,
+          cy: diff.cy - 1,
+        });
+      }
+      if (diff.cy < 2) {
+        toRebuild.set(`${diff.z}:${diff.cx}:${diff.cy + 1}`, {
+          z: diff.z,
+          cx: diff.cx,
+          cy: diff.cy + 1,
+        });
+      }
+    }
+    for (const item of toRebuild.values()) {
+      this.chunkMeshes?.rebuildIfVisible(item.z, item.cx, item.cy);
     }
   }
 

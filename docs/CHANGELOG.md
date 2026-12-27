@@ -5,15 +5,15 @@ All notable design, asset, engine, and gameplay updates for **Pocket Fortress** 
 
 ---
 
-## [M5] — Wildlife, Combat, Military, Trade & Guide ("How to Play") (`F27–F30`) (Complete)
+## [1.0.0] — Milestone M6: Polish, World Richness & v1 Release
 
 ### Added
-- **Guide / "How to Play" Menu Button (`src/ui/HomeScreen.ts`, `src/ui/DocsDrawer.ts`, `src/ui/AppShell.ts`)**: Added `🧭 Guide` button on the Home Screen and tabbed `How to Play` section in `DocsDrawer` (`Controls & Z-Levels`, `Digging & Stockpiles`, `Labors & Workshops`, `Military & Trade`) with `>= 44×44 pt` targets, safe areas, and rotation-adaptive layout.
-- **Wildlife & Crossbow Hunting (`src/sim/wildlife/wildlifeManager.ts`)**: Biome-filtered ambient wildlife (`Mossback Elk`, `Horned Craggoat`, `Bristlehare`, `Cinderwolf`, `Thornbear`, `Mirelurker`), predator/prey/pilferer AI, and `Hunting` crossbow harvesting -> `Butcher's Block` (`+Bone`).
-- **8-Zone Body-Part Combat, Wounds & Infirmary (`src/sim/combat/combatManager.ts`, `src/ui/MilitaryModal.ts`)**: Dodge/Block/Parry/Armor mitigation, `cut`/`bleed`/`bruise`/`fracture`/`stun` wounds, blood volume & unconsciousness/death (`SETTLER_DIED` auto-pause), Infirmary rescue (`Diagnose -> Suture -> Splint -> Bandage -> Tend`), and rolling 40-entry `Combat Log`.
-- **Military Squads, Training, Raids & Traps (`src/sim/military/militaryManager.ts`, `src/ui/MilitaryModal.ts`)**: Up to `4` squads, uniform/metal presets, Barracks `3×` XP sparring, `Station`/`Patrol`/`Attack`/`Stand Down`, `Safe Zone` recall, *Ashfang Horde* Scout/Ambush/Siege waves + `Brute Hulker` door smash, and `Cage`/`Spike`/`Stonefall` traps.
-- **Trade Post, Seasonal Caravans, Barter & Migrants (`src/sim/trade/tradeManager.ts`, `src/ui/TradeModal.ts`)**: `5×5` Trade Post (`3`-tile wagon clearance check), Spring *Boughkin* (wood/bone taboo), Summer *Sunreach*, Autumn *Craghold* caravans, `Marks (mk)` appraisal & barter, and Winter/Spring migrant waves.
-- **Unit & E2E Verification (`tests/unit/m5-*.test.ts`, `tests/e2e/suite/tier*-m5-*.spec.ts`)**: `52/52` Vitest unit tests and `22/22` Playwright WebKit iPhone 13 portrait & landscape M5 E2E tests.
+- **Rich DB32 World Textures & Batched Rendering (`assets/scripts/pack_atlas.py`, `src/render/`)**: Expanded the DB32 pixel-art atlas from `128×128` (`59` sprites) to `256×256` (`177` sprites) with deterministic tile variation, 4-bit cardinal wall/floor bevels and cliff drop-off shading, per-material stone/wood tinting, distinct ore/gem/tree/workshop/furniture/trap/crop sprites, and batched `overlayMesh` rendering.
+- **Expanded Geological & Botanical Richness (`src/shared/constants.ts`, `src/shared/types.ts`, `src/sim/`)**: Added `MATERIAL_PROPERTIES` and `16` new clean-room materials including *Malachite*, *Redhematite*, *Leadglance*, *Zincspar*, *Nickelspar*, *Starvein Ore*, *Calcite Spar* flux, *Red Sandstone*, *Serpentine Stone*, *Red Granite*, *Pumice Tuff*, and 5 biome trees (*Stoneheart Cedar*, *Bog Willow*, *Ashwood*, *Deep Ironwood*, *Glacier Spruce*).
+- **iPhone 15+ Compatibility & Viewport Polish (`index.html`, `src/ui/styles.css`, `src/ui/AppShell.ts`)**: Fixed `.app-shell` standalone height to `var(--app-height, 100dvh)`, added `env(safe-area-inset-*)` padding to `.autopause-modal`, and ensured Dynamic Island / landscape side-rail clearance (`393×852`, `430×932`, `852×393`, `932×430`) with `>= 44×44 pt` touch targets and `>= 16 px` inputs.
+- **Audio Polish (`src/audio/AudioManager.ts`, `src/ui/AppShell.ts`)**: Preloaded and wired 5 new iOS-safe 16-bit PCM `.wav` SFX (`build`, `chop`, `combat`, `alert`, `trade`), hardened iOS `'interrupted'` audio context recovery, balanced SFX/ambient gains, and synced mute toggle feedback.
+- **Expanded "How to Play" Guide & Tool Hints (`src/ui/DocsDrawer.ts`, `src/ui/BottomToolbar.ts`, `src/ui/AppShell.ts`)**: Added `Ores & Woods`, `Farming & Needs`, and `Touch & Survival` guide sections plus a non-intrusive `tool-hint-pill` on mode and subtool selection.
+- **Save & Capacitor Readiness (`src/storage/SaveStore.ts`, `src/ui/SaveModal.ts`, `capacitor.config.ts`, `package.json`)**: Added timestamped `pocket-fortress-<fortress>-YYYYMMDD-HHMM.pfsave` export filenames, import validation feedback, `capacitor.config.ts`, `build:capacitor` (`VITE_BASE_PATH=./ vite build`), and `CapacitorStorageAdapter` / `CapacitorHapticsAdapter` stubs.
 
 ---
 

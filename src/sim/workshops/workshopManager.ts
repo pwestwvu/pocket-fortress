@@ -2,12 +2,14 @@ import {
   CROP_IDS,
   CROP_META,
   type CropId,
+  FLUX_STONE_MATERIALS,
   ItemKind,
   ItemQuality,
   type LaborIdValue,
   MAP_HEIGHT,
   MAP_WIDTH,
   MaterialId,
+  ORE_MATERIALS,
   OVERLAY_WORKSHOP_BASE,
   type SkillIdValue,
   TileFlag,
@@ -18,6 +20,7 @@ import {
   type WorkshopKind,
   type WorkshopRecipe,
   type WorkshopRecipeInput,
+  getMaterialProperties,
 } from '../../shared/constants';
 import type { Mulberry32 } from '../../shared/rng';
 import type {
@@ -27,12 +30,57 @@ import type {
   WorkshopOrderSummary,
   WorkshopSummary,
 } from '../../shared/types';
-import type { ItemRecord, ItemStore } from '../items/itemStore';
+import { getItemMaterialValueMk, type ItemRecord, type ItemStore } from '../items/itemStore';
 import type { LaborManager } from '../labors/laborManager';
 import type { MarkDirtyFn } from '../world/geometry';
 import { isWalkable as isTileWalkable } from '../world/geometry';
 import type { WorldGrid } from '../world/WorldGrid';
-import { awardSkillXp, getItemValueMk, rollItemQuality } from './skillQuality';
+import { awardSkillXp, rollItemQuality } from './skillQuality';
+
+export function getSmeltedIngotLabel(materialId: number): string {
+  switch (materialId) {
+    case MaterialId.VERDIGRIS_ORE:
+    case MaterialId.MALACHITE_ORE:
+      return 'Copper Ingot';
+    case MaterialId.TINSTONE_ORE:
+      return 'Tin Ingot';
+    case MaterialId.RUSTSPIRE_ORE:
+    case MaterialId.REDHEMATITE_ORE:
+      return 'Iron Ingot';
+    case MaterialId.GLIMMERVEIN_ORE:
+      return 'Silver Ingot';
+    case MaterialId.SUNFLAKE_ORE:
+      return 'Gold Ingot';
+    case MaterialId.LEADGLANCE_ORE:
+      return 'Lead Ingot';
+    case MaterialId.ZINCSPAR_ORE:
+      return 'Zinc Ingot';
+    case MaterialId.NICKELSPAR_ORE:
+      return 'Nickel Ingot';
+    case MaterialId.STARVEIN_ORE:
+      return 'Starvein Ingot';
+    default:
+      return 'Metal Ingot';
+  }
+}
+
+export function getSmeltYieldMultiplier(materialId: number): number {
+  if (
+    materialId === MaterialId.MALACHITE_ORE ||
+    materialId === MaterialId.REDHEMATITE_ORE
+  ) {
+    return 1.25;
+  }
+  if (materialId === MaterialId.STARVEIN_ORE) {
+    return 0.5;
+  }
+  return 1.0;
+}
+
+export function getWoodYieldForMaterial(materialId: number): number {
+  const yieldVal = getMaterialProperties(materialId).woodYield;
+  return yieldVal > 0 ? yieldVal : 4;
+}
 
 export interface WorkshopOrder {
   id: number;
@@ -460,7 +508,7 @@ export class WorkshopManager {
     const primaryOut = recipe.outputs[0];
     if (!primaryOut) return 0;
     let total = 0;
-    for (const it of itemStore.getAllItems()) {
+    for (const it of itemStore.getItemsIterable()) {
       if (it.forbidden) continue;
       if (
         it.kind === primaryOut.itemKind &&
@@ -565,24 +613,46 @@ export class WorkshopManager {
         case 'raw_hide':
           return it.kind === ItemKind.LEATHER && lowerLabel.includes('raw');
         case 'raw_coal':
-          return it.kind === ItemKind.FUEL && (lowerLabel.includes('coal') || lowerLabel.includes('lignite'));
+          return (
+            it.kind === ItemKind.FUEL &&
+            (it.materialId === MaterialId.BLACKSEAM_COAL ||
+              it.materialId === MaterialId.BROWN_LIGNITE ||
+              lowerLabel.includes('coal') ||
+              lowerLabel.includes('lignite'))
+          );
         case 'copper_ore':
-          return it.kind === ItemKind.ORE && (lowerLabel.includes('verdigris') || lowerLabel.includes('copper') || lowerLabel.includes('malachite'));
+          return (
+            it.kind === ItemKind.ORE &&
+            (it.materialId === MaterialId.VERDIGRIS_ORE ||
+              it.materialId === MaterialId.MALACHITE_ORE ||
+              lowerLabel.includes('verdigris') ||
+              lowerLabel.includes('copper') ||
+              lowerLabel.includes('malachite'))
+          );
         case 'tin_ore':
-          return it.kind === ItemKind.ORE && lowerLabel.includes('tin');
+          return (
+            it.kind === ItemKind.ORE &&
+            (it.materialId === MaterialId.TINSTONE_ORE || lowerLabel.includes('tin'))
+          );
         case 'iron_ingot':
-          return it.kind === ItemKind.BOULDER && lowerLabel.includes('iron');
+          return (
+            it.kind === ItemKind.BOULDER &&
+            (it.materialId === MaterialId.RUSTSPIRE_ORE ||
+              it.materialId === MaterialId.REDHEMATITE_ORE ||
+              lowerLabel.includes('iron'))
+          );
         case 'flux_stone':
           return (
             it.kind === ItemKind.BOULDER &&
-            (it.materialId === MaterialId.CHALKSTONE ||
-              it.materialId === MaterialId.WHITESTONE ||
-              it.materialId === MaterialId.DOLOSTONE ||
-              it.materialId === MaterialId.VEINED_MARBLE ||
+            ((FLUX_STONE_MATERIALS as readonly number[]).includes(it.materialId) ||
               lowerLabel.includes('flux'))
           );
         case 'metal_ingot':
-          return it.kind === ItemKind.BOULDER && lowerLabel.includes('ingot');
+          return (
+            it.kind === ItemKind.BOULDER &&
+            (lowerLabel.includes('ingot') ||
+              (ORE_MATERIALS as readonly number[]).includes(it.materialId))
+          );
       }
     }
 
@@ -609,13 +679,12 @@ export class WorkshopManager {
     recipe: WorkshopRecipe,
     itemStore: ItemStore
   ): { items: Array<{ item: ItemRecord; count: number }>; missing?: string } {
-    const allItems = itemStore.getAllItems();
     const chosen: Array<{ item: ItemRecord; count: number }> = [];
     const consumedCounts = new Map<number, number>();
 
     for (const inp of recipe.inputs) {
       let remaining = inp.count;
-      for (const it of allItems) {
+      for (const it of itemStore.getItemsIterable()) {
         if (remaining <= 0) break;
         const alreadyTaken = consumedCounts.get(it.id) ?? 0;
         const available = it.stackCount - alreadyTaken;
@@ -731,21 +800,48 @@ export class WorkshopManager {
     }
 
     const quality = rollItemQuality(skillRank, rng, 0);
+    const primaryInput = check.items[0]?.item;
+    const primaryInputMat = primaryInput?.materialId ?? MaterialId.TIMBER_PLANK;
+
     for (const out of recipe.outputs) {
+      let outMaterialId = primaryInputMat;
+      let outLabel = out.label;
+      let outCount = out.count;
+
+      if (recipe.id === 'smithy_burn_charcoal' || recipe.id === 'smithy_refine_coke') {
+        outMaterialId = MaterialId.BLACKSEAM_COAL;
+      }
+      if (recipe.id === 'smithy_smelt_ore') {
+        outLabel = getSmeltedIngotLabel(primaryInputMat);
+        outCount = Math.max(1, Math.round(out.count * getSmeltYieldMultiplier(primaryInputMat)));
+      } else if (
+        primaryInput?.kind === ItemKind.LOG &&
+        (recipe.id === 'woodwright_blocks' ||
+          recipe.id === 'smithy_burn_charcoal' ||
+          recipe.id === 'artisan_wooden_bolts')
+      ) {
+        const woodYield = getWoodYieldForMaterial(primaryInputMat);
+        outCount = Math.max(1, Math.round(out.count * (woodYield / 5)));
+      }
+
       itemStore.spawnItem({
         kind: out.itemKind,
         category: out.category,
-        materialId: MaterialId.TIMBER_PLANK,
-        label: out.label,
+        materialId: outMaterialId,
+        label: outLabel,
         x: dropTile.x,
         y: dropTile.y,
         z: dropTile.z,
-        stackCount: out.count,
+        stackCount: outCount,
         quality,
         containerKind: out.containerKind,
       });
-      const baseVal = out.itemKind === ItemKind.FURNITURE ? 20 : 10;
-      this.createdWealthMk += getItemValueMk(baseVal, quality) * out.count;
+      this.createdWealthMk += getItemMaterialValueMk({
+        kind: out.itemKind,
+        materialId: outMaterialId,
+        quality,
+        stackCount: outCount,
+      });
     }
 
     if (recipe.id === 'butcher_carcass') {

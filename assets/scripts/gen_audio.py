@@ -141,6 +141,96 @@ def synth_ambient_fortress() -> list[int]:
     return out
 
 
+def synth_build() -> list[int]:
+    """Double hammer tap on timber/stone."""
+    rng = random.Random(0x5046_4244)
+    n = int(0.180 * SAMPLE_RATE)
+    out: list[int] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        # Hit 1 at t=0, Hit 2 at t=0.075s
+        val = 0.0
+        for onset, pitch in ((0.0, 240.0), (0.075, 310.0)):
+            dt = t - onset
+            if dt >= 0.0:
+                thud = math.sin(2.0 * math.pi * pitch * dt) * math.exp(-dt * 42.0)
+                crack = (rng.random() * 2.0 - 1.0) * math.exp(-dt * 95.0)
+                val += 0.65 * thud + 0.35 * crack
+        out.append(int(round(max(-1.0, min(1.0, val)) * MAX_AMP * 0.78)))
+    return out
+
+
+def synth_chop() -> list[int]:
+    """Crisp axe bite + wood split."""
+    rng = random.Random(0x5046_4348)
+    n = int(0.130 * SAMPLE_RATE)
+    phase = 0.0
+    out: list[int] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        freq = 320.0 - 190.0 * (i / n)
+        phase += 2.0 * math.pi * freq / SAMPLE_RATE
+        bite = (rng.random() * 2.0 - 1.0) * math.exp(-t * 60.0)
+        wood = math.sin(phase) * math.exp(-t * 28.0)
+        val = 0.50 * bite + 0.55 * wood
+        out.append(int(round(max(-1.0, min(1.0, val)) * MAX_AMP * 0.75)))
+    return out
+
+
+def synth_combat() -> list[int]:
+    """Metallic blade clash + impact."""
+    rng = random.Random(0x5046_4342)
+    n = int(0.170 * SAMPLE_RATE)
+    out: list[int] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        clang = (
+            0.45 * math.sin(2.0 * math.pi * 1040.0 * t)
+            + 0.35 * math.sin(2.0 * math.pi * 1580.0 * t)
+            + 0.25 * math.sin(2.0 * math.pi * 2210.0 * t)
+        ) * math.exp(-t * 24.0)
+        impact = (rng.random() * 2.0 - 1.0) * math.exp(-t * 50.0)
+        val = 0.65 * clang + 0.40 * impact
+        out.append(int(round(max(-1.0, min(1.0, val)) * MAX_AMP * 0.78)))
+    return out
+
+
+def synth_alert() -> list[int]:
+    """Urgent two-tone fortress horn/bell chime."""
+    n = int(0.280 * SAMPLE_RATE)
+    out: list[int] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        if t < 0.120:
+            freq = 587.33  # D5
+            dt = t
+        else:
+            freq = 880.00  # A5
+            dt = t - 0.120
+        env = min(1.0, dt / 0.005) * math.exp(-dt * 12.0)
+        val = 0.7 * math.sin(2.0 * math.pi * freq * t) + 0.3 * math.sin(4.0 * math.pi * freq * t)
+        out.append(int(round(val * env * MAX_AMP * 0.75)))
+    return out
+
+
+def synth_trade() -> list[int]:
+    """Bright coin clink + warm merchant chord."""
+    n = int(0.240 * SAMPLE_RATE)
+    out: list[int] = []
+    for i in range(n):
+        t = i / SAMPLE_RATE
+        coin = math.sin(2.0 * math.pi * 1760.0 * t) * math.exp(-t * 36.0)
+        dt = max(0.0, t - 0.055)
+        chord = (
+            0.5 * math.sin(2.0 * math.pi * 523.25 * t)
+            + 0.35 * math.sin(2.0 * math.pi * 659.25 * t)
+            + 0.3 * math.sin(2.0 * math.pi * 783.99 * t)
+        ) * (min(1.0, dt / 0.005) * math.exp(-dt * 14.0) if t >= 0.055 else 0.0)
+        val = 0.5 * coin + 0.6 * chord
+        out.append(int(round(max(-1.0, min(1.0, val)) * MAX_AMP * 0.72)))
+    return out
+
+
 def verify_wav(path: Path, check_loop: bool = False) -> tuple[int, int, int, int]:
     with wave.open(str(path), "rb") as wf:
         ch = wf.getnchannels()
@@ -181,6 +271,19 @@ def main() -> None:
             origin = "procedural fallback"
         ch, sw, sr, nf = verify_wav(dst_path)
         print(f"OK {dst_name} [{origin}]: {ch}ch, {sw*8}-bit, {sr}Hz, {nf} frames")
+
+    procedural_sfx: list[tuple[str, Callable[[], list[int]]]] = [
+        ("sfx_build.wav", synth_build),
+        ("sfx_chop.wav", synth_chop),
+        ("sfx_combat.wav", synth_combat),
+        ("sfx_alert.wav", synth_alert),
+        ("sfx_trade.wav", synth_trade),
+    ]
+    for dst_name, fn in procedural_sfx:
+        dst_path = OUT_AUDIO_DIR / dst_name
+        write_wav_mono_16(dst_path, fn())
+        ch, sw, sr, nf = verify_wav(dst_path)
+        print(f"OK {dst_name} [procedural]: {ch}ch, {sw*8}-bit, {sr}Hz, {nf} frames")
 
     ambient_path = OUT_AUDIO_DIR / "ambient_fortress.wav"
     write_wav_mono_16(ambient_path, synth_ambient_fortress())

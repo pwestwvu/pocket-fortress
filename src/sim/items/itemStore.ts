@@ -8,12 +8,47 @@ import {
   MAP_HEIGHT,
   MAP_WIDTH,
   MaterialId,
+  QUALITY_VALUE_MULT,
   SLICE_TILES,
   StockpileCategory,
   type StockpileCategoryValue,
+  getMaterialProperties,
 } from '../../shared/constants';
 import type { ItemSummary, SupplyItem } from '../../shared/types';
 import type { WorldGrid } from '../world/WorldGrid';
+
+export function getItemMaterialValueMk(
+  item: Pick<ItemRecord, 'kind' | 'materialId' | 'quality' | 'stackCount'>
+): number {
+  const mat = getMaterialProperties(item.materialId);
+  let kindBonus = 0;
+  switch (item.kind) {
+    case ItemKind.WEAPON:
+    case ItemKind.ARMOR:
+      kindBonus = 12;
+      break;
+    case ItemKind.FURNITURE:
+    case ItemKind.TOOL:
+      kindBonus = 8;
+      break;
+    case ItemKind.GEM:
+      kindBonus = 10;
+      break;
+    case ItemKind.CONTAINER:
+      kindBonus = 5;
+      break;
+    case ItemKind.AMMO:
+      kindBonus = 1;
+      break;
+    default:
+      kindBonus = 0;
+      break;
+  }
+  const baseVal = Math.max(1, mat.valueMk + kindBonus);
+  const qualMult = QUALITY_VALUE_MULT[item.quality] ?? 1.0;
+  const unitVal = Math.max(1, Math.round(baseVal * qualMult));
+  return unitVal * Math.max(1, item.stackCount);
+}
 
 export interface ItemRecord {
   id: number;
@@ -104,6 +139,16 @@ export class ItemStore {
 
   getAllItems(): ItemRecord[] {
     return Array.from(this.items.values());
+  }
+
+  getItemsIterable(): IterableIterator<ItemRecord> {
+    return this.items.values();
+  }
+
+  forEachItem(cb: (item: ItemRecord) => void): void {
+    for (const item of this.items.values()) {
+      cb(item);
+    }
   }
 
   getItemsMutable(): ItemRecord[] {

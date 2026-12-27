@@ -191,6 +191,27 @@ export class SimEngine {
   private lastTickMs = 0;
   private avgTickMs = 0;
 
+  private readonly markDirtyBound = (x: number, y: number, z: number): void => {
+    this.markTileDirty(x, y, z);
+  };
+  private readonly onSettlerDeathBound = (
+    unitId: number,
+    dx: number,
+    dy: number,
+    dz: number
+  ): void => {
+    this.handleSettlerDeath(unitId, dx, dy, dz);
+  };
+  private readonly recoverSeedsBound = (
+    cropId: Parameters<typeof this.farmManager.recoverSeedsForCrop>[0],
+    count: number,
+    rx: number,
+    ry: number,
+    rz: number
+  ): void => {
+    this.farmManager.recoverSeedsForCrop(cropId, count, rx, ry, rz, this.itemStore);
+  };
+
   constructor(seed = 1337) {
     this.initWorld(seed, 'm0_diorama');
   }
@@ -1382,9 +1403,6 @@ export class SimEngine {
     const t0 = performance.now();
     this.tickCount += 1;
 
-    const markDirty = (x: number, y: number, z: number) =>
-      this.markTileDirty(x, y, z);
-
     if (this.laborDirty || this.tickCount % 50 === 0) {
       this.recomputeAutoLabor();
     }
@@ -1403,13 +1421,13 @@ export class SimEngine {
       );
     }
 
-    this.farmManager.stepFarmingTick(this.grid, this.tickCount, markDirty);
+    this.farmManager.stepFarmingTick(this.grid, this.tickCount, this.markDirtyBound);
 
     this.stockpileManager.updateMiasma(
       this.grid,
       this.itemStore.getAllItems(),
       this.tickCount,
-      markDirty
+      this.markDirtyBound
     );
 
     if (this.tickCount % 500 === 0) {
@@ -1427,19 +1445,38 @@ export class SimEngine {
     }
 
     const occupiedSet = new Set<number>();
-    for (const e of this.entities) {
-      if (e.hpPct > 0 && this.grid.inBounds(e.x, e.y, e.z)) {
-        occupiedSet.add(this.grid.index(e.x, e.y, e.z));
+    let aliveCount = 0;
+    let anyActiveJob = this.jobManager.getActiveJobsCount() > 0;
+    for (let i = 0; i < this.entities.length; i++) {
+      const e = this.entities[i];
+      if (e.hpPct > 0) {
+        aliveCount += 1;
+        if (this.grid.inBounds(e.x, e.y, e.z)) {
+          occupiedSet.add(this.grid.index(e.x, e.y, e.z));
+        }
+        if (e.activeJobId !== undefined) {
+          anyActiveJob = true;
+        }
       }
     }
 
-    for (const settler of this.entities) {
-      this.updateSettler(settler, occupiedSet);
-    }
+    const hasSafeZoneAlert =
+      this.militaryManager.isSafeZoneAlert() &&
+      this.roomManager.getZones().some((z) => z.kind === 'safe_zone');
 
-    const onSettlerDeath = (unitId: number, dx: number, dy: number, dz: number) => {
-      this.handleSettlerDeath(unitId, dx, dy, dz);
-    };
+    const workerViews: JobWorkerEntity[] | null = anyActiveJob
+      ? this.entities.map((e) => this.asWorkerView(e))
+      : null;
+
+    for (let i = 0; i < this.entities.length; i++) {
+      this.updateSettler(
+        this.entities[i],
+        occupiedSet,
+        hasSafeZoneAlert,
+        workerViews,
+        workerViews ? workerViews[i] : undefined
+      );
+    }
 
     this.combatManager.stepTick(
       this.entities,
@@ -1449,7 +1486,7 @@ export class SimEngine {
       this.laborManager,
       this.needsMoodManager,
       this.alerts,
-      onSettlerDeath
+      this.onSettlerDeathBound
     );
 
     this.wildlifeManager.stepTick(
@@ -1463,7 +1500,7 @@ export class SimEngine {
       this.laborManager,
       this.needsMoodManager,
       this.alerts,
-      onSettlerDeath
+      this.onSettlerDeathBound
     );
 
     this.militaryManager.stepTick(
@@ -1481,8 +1518,8 @@ export class SimEngine {
       this.needsMoodManager,
       this.regionGraph,
       this.alerts,
-      markDirty,
-      onSettlerDeath,
+      this.markDirtyBound,
+      this.onSettlerDeathBound,
       (modal, reason) => {
         this.needsMoodManager.setAutoPauseModal(modal);
         this.paused = true;
@@ -1496,7 +1533,7 @@ export class SimEngine {
       this.rng,
       this.militaryManager.hasActiveSiege(),
       this.workshopManager.getCreatedWealthMk(),
-      this.entities.filter((e) => e.hpPct > 0).length,
+      aliveCount,
       this.roomManager,
       this.alerts,
       (modal, reason) => {
@@ -1507,14 +1544,16 @@ export class SimEngine {
       (count) => this.spawnMigrantWave(count)
     );
 
-    this.designatedDigCount = this.jobManager
-      .getJobs()
-      .filter((j) => j.kind === 'designation').length;
+    let digCount = 0;
+    for (const j of this.jobManager.getJobs()) {
+      if (j.kind === 'designation') digCount += 1;
+    }
+    this.designatedDigCount = digCount;
 
     if (this.tickCount % 20 === 0) {
       let food = 0;
       let drink = 0;
-      for (const it of this.itemStore.getAllItems()) {
+      for (const it of this.itemStore.getItemsIterable()) {
         if (it.forbidden) continue;
         if (it.kind === ItemKind.FOOD) food += it.stackCount;
         else if (it.kind === ItemKind.DRINK) drink += it.stackCount;
@@ -1578,11 +1617,14 @@ export class SimEngine {
     }
   }
 
-  private updateSettler(s: SettlerEntity, occupiedSet: Set<number>): void {
+  private updateSettler(
+    s: SettlerEntity,
+    occupiedSet: Set<number>,
+    hasSafeZoneAlert: boolean,
+    workerViews: JobWorkerEntity[] | null,
+    prebuiltView?: JobWorkerEntity
+  ): void {
     if (s.hpPct <= 0) return;
-
-    const markDirty = (x: number, y: number, z: number) =>
-      this.markTileDirty(x, y, z);
 
     const needsRes = this.needsMoodManager.stepNeedsAndThoughts(
       s,
@@ -1592,13 +1634,12 @@ export class SimEngine {
       this.tickCount,
       this.rng,
       this.alerts,
-      (cropId, count, rx, ry, rz) => {
-        this.farmManager.recoverSeedsForCrop(cropId, count, rx, ry, rz, this.itemStore);
-      }
+      this.recoverSeedsBound
     );
     if (needsRes.died) {
       s.task = 'Deceased';
       s.badge = 0;
+      this.releaseSettlerResources(s, s.x, s.y, s.z);
       return;
     }
 
@@ -1633,11 +1674,7 @@ export class SimEngine {
       return;
     }
 
-    if (
-      this.militaryManager.isSoldierOnDuty(s.id) ||
-      (this.militaryManager.isSafeZoneAlert() &&
-        this.roomManager.getZones().some((z) => z.kind === 'safe_zone'))
-    ) {
+    if (this.militaryManager.isSoldierOnDuty(s.id) || hasSafeZoneAlert) {
       return;
     }
 
@@ -1647,69 +1684,67 @@ export class SimEngine {
       return;
     }
 
-    const w = this.asWorkerView(s);
-    const workerViews = this.entities.map((e) =>
-      e.id === s.id ? w : this.asWorkerView(e)
-    );
+    if (workerViews && prebuiltView) {
+      const w = prebuiltView;
+      if (w.activeJobId !== undefined) {
+        const job = this.jobManager.getJob(w.activeJobId);
+        if (job) {
+          this.jobManager.stepWorkerJob(
+            this.grid,
+            w,
+            job,
+            this.regionGraph,
+            this.itemStore,
+            this.stockpileManager,
+            this.laborManager,
+            workerViews,
+            occupiedSet,
+            this.alerts,
+            this.rng,
+            this.tickCount,
+            this.markDirtyBound
+          );
+          this.syncFromWorkerView(s, w);
+          return;
+        }
+        w.activeJobId = undefined;
+        w.path = undefined;
+      }
 
-    if (w.activeJobId !== undefined) {
-      const job = this.jobManager.getJob(w.activeJobId);
-      if (job) {
-        this.jobManager.stepWorkerJob(
+      if (this.jobManager.getActiveJobsCount() > 0) {
+        const assigned = this.jobManager.assignNextJobForWorker(
           this.grid,
           w,
-          job,
           this.regionGraph,
           this.itemStore,
           this.stockpileManager,
           this.laborManager,
-          workerViews,
           occupiedSet,
-          this.alerts,
-          this.rng,
-          this.tickCount,
-          markDirty
+          this.tickCount
         );
-        this.syncFromWorkerView(s, w);
-        return;
+        if (assigned) {
+          this.jobManager.stepWorkerJob(
+            this.grid,
+            w,
+            assigned,
+            this.regionGraph,
+            this.itemStore,
+            this.stockpileManager,
+            this.laborManager,
+            workerViews,
+            occupiedSet,
+            this.alerts,
+            this.rng,
+            this.tickCount,
+            this.markDirtyBound
+          );
+          this.syncFromWorkerView(s, w);
+          return;
+        }
       }
-      w.activeJobId = undefined;
-      w.path = undefined;
-    }
 
-    if (this.jobManager.getActiveJobsCount() > 0) {
-      const assigned = this.jobManager.assignNextJobForWorker(
-        this.grid,
-        w,
-        this.regionGraph,
-        this.itemStore,
-        this.stockpileManager,
-        this.laborManager,
-        occupiedSet,
-        this.tickCount
-      );
-      if (assigned) {
-        this.jobManager.stepWorkerJob(
-          this.grid,
-          w,
-          assigned,
-          this.regionGraph,
-          this.itemStore,
-          this.stockpileManager,
-          this.laborManager,
-          workerViews,
-          occupiedSet,
-          this.alerts,
-          this.rng,
-          this.tickCount,
-          markDirty
-        );
-        this.syncFromWorkerView(s, w);
-        return;
-      }
+      this.syncFromWorkerView(s, w);
     }
-
-    this.syncFromWorkerView(s, w);
 
     // M4: Two-step Furniture Install
     if (
@@ -1767,9 +1802,7 @@ export class SimEngine {
           this.rng,
           this.alerts,
           this.tickCount,
-          (cropId, count, rx, ry, rz) => {
-            this.farmManager.recoverSeedsForCrop(cropId, count, rx, ry, rz, this.itemStore);
-          }
+          this.recoverSeedsBound
         );
         s.task = `Crafting ${recipe.label}`;
       }
@@ -1802,7 +1835,7 @@ export class SimEngine {
             mental.skillXp,
             this.itemStore,
             this.laborManager,
-            markDirty
+            this.markDirtyBound
           );
           s.task = `${action === 'harvest' ? 'Harvesting' : 'Planting'} ${cropId}`;
         }
@@ -2632,12 +2665,50 @@ export class SimEngine {
     };
   }
 
+  private releaseSettlerResources(s: SettlerEntity, x: number, y: number, z: number): void {
+    for (const ws of this.workshopManager.getWorkshops()) {
+      if (ws.assignedWorkerId === s.id) {
+        ws.assignedWorkerId = undefined;
+      }
+      if (ws.claimedByUnitId === s.id) {
+        ws.claimedByUnitId = undefined;
+      }
+    }
+
+    if (s.activeJobId !== undefined) {
+      const job = this.jobManager.getJob(s.activeJobId);
+      if (job) {
+        const w = this.asWorkerView(s);
+        this.jobManager.abortJob(
+          job,
+          this.itemStore,
+          this.stockpileManager,
+          [w],
+          this.tickCount,
+          false
+        );
+        this.syncFromWorkerView(s, w);
+      } else {
+        s.activeJobId = undefined;
+      }
+    }
+
+    if (s.carriedItemId !== undefined) {
+      this.itemStore.moveItem(s.carriedItemId, x, y, z);
+      s.carriedItemId = undefined;
+    }
+    this.settlerPaths.delete(s.id);
+  }
+
   private handleSettlerDeath(unitId: number, x: number, y: number, z: number): void {
     const s = this.entities.find((e) => e.id === unitId);
     if (!s) return;
     s.hpPct = 0;
     s.task = 'Deceased';
     s.badge = 0;
+
+    this.releaseSettlerResources(s, x, y, z);
+
     this.alerts.unshift({
       id: `death-${this.tickCount}-${unitId}`,
       tick: this.tickCount,

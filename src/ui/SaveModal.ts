@@ -71,13 +71,24 @@ export class SaveModal {
       const file = this.fileInput.files?.[0];
       if (!file) return;
       try {
+        if (!file.name.toLowerCase().endsWith('.pfsave')) {
+          throw new Error('Please choose a valid .pfsave colony archive.');
+        }
+        if (file.size === 0) {
+          throw new Error('Selected .pfsave file is empty.');
+        }
+        if (file.size > 32 * 1024 * 1024) {
+          throw new Error('Selected .pfsave file exceeds 32 MB limit.');
+        }
+        this.setStatus(`Validating ${file.name}…`);
         const buf = await file.arrayBuffer();
         await this.callbacks.onImportPfSave(new Uint8Array(buf));
-        this.setStatus(`Imported ${file.name}`);
+        this.setStatus(`Imported ${file.name} successfully.`, 'ok');
         await this.refresh();
       } catch (err) {
         this.setStatus(
-          `Import failed: ${err instanceof Error ? err.message : String(err)}`
+          `Import failed: ${err instanceof Error ? err.message : String(err)}`,
+          'error'
         );
       } finally {
         this.fileInput.value = '';
@@ -99,16 +110,20 @@ export class SaveModal {
       this.callbacks.onOpenWorldGen?.();
     });
 
-    this.statusEl.className = 'inspect-meta';
+    this.statusEl.className = 'inspect-meta save-status';
     this.statusEl.setAttribute('data-testid', 'save-status');
+    this.statusEl.setAttribute('role', 'status');
+    this.statusEl.setAttribute('aria-live', 'polite');
     this.statusEl.textContent = 'Saves stored locally in IndexedDB.';
 
     importCard.append(importBtn, newWorldBtn, this.fileInput, this.statusEl);
     this.el.append(this.listEl, importCard);
   }
 
-  setStatus(msg: string): void {
+  setStatus(msg: string, tone: 'neutral' | 'ok' | 'error' = 'neutral'): void {
     this.statusEl.textContent = msg;
+    this.statusEl.classList.toggle('save-status-ok', tone === 'ok');
+    this.statusEl.classList.toggle('save-status-error', tone === 'error');
   }
 
   async show(): Promise<void> {

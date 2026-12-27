@@ -2,6 +2,10 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export const PORTRAIT_VIEWPORT = { width: 390, height: 844 } as const;
 export const LANDSCAPE_VIEWPORT = { width: 844, height: 390 } as const;
+export const IPHONE_15_PORTRAIT_VIEWPORT = { width: 393, height: 852 } as const;
+export const IPHONE_15_LANDSCAPE_VIEWPORT = { width: 852, height: 393 } as const;
+export const IPHONE_15_PRO_MAX_PORTRAIT_VIEWPORT = { width: 430, height: 932 } as const;
+export const IPHONE_15_PRO_MAX_LANDSCAPE_VIEWPORT = { width: 932, height: 430 } as const;
 
 export const MIN_TOUCH_TARGET_PT = 44;
 export const MIN_INPUT_FONT_PX = 16;

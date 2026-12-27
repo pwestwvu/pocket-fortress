@@ -135,14 +135,16 @@ test.describe('Tier 2 — F28/F29 Boundaries: Military Squad Cap, Alert Toggle &
       expect(cardCount).toBeLessThanOrEqual(4);
     }
 
-    // Toggle Safe Zone alert 4 times rapidly to ensure state consistency
+    // Toggle Safe Zone alert 4 times to ensure state consistency
     const alertBtn = modal.getByTestId('military-alert-btn');
     const initialAlertLabel = (await alertBtn.textContent()) ?? '';
+    let prevLabel = initialAlertLabel;
     for (let i = 0; i < 4; i += 1) {
       await alertBtn.click();
+      await expect(alertBtn).not.toHaveText(prevLabel);
+      prevLabel = (await alertBtn.textContent()) ?? '';
     }
-    const finalAlertLabel = (await alertBtn.textContent()) ?? '';
-    expect(finalAlertLabel).toBe(initialAlertLabel);
+    await expect(alertBtn).toHaveText(initialAlertLabel);
 
     // Dynamic rotation portrait -> landscape -> portrait
     await page.setViewportSize(LANDSCAPE_VIEWPORT);

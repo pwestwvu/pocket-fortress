@@ -304,10 +304,14 @@ function buildWorldCandidate(
         if (
           biomeId === BiomeId.FOREST ||
           biomeId === BiomeId.SWAMP ||
+          biomeId === BiomeId.FRESHWATER_MARSH ||
           biomeId === BiomeId.SHRUBLAND ||
           biomeId === BiomeId.HIGHLAND_HILLS ||
           biomeId === BiomeId.SAVANNA ||
-          (biomeId === BiomeId.GRASSLAND && rng.next() < 0.6)
+          (biomeId === BiomeId.GRASSLAND && rng.next() < 0.6) ||
+          (biomeId === BiomeId.TUNDRA && (r >= 15 || rng.next() < 0.45)) ||
+          (biomeId === BiomeId.GLACIER && r >= 20 && rng.next() < 0.35) ||
+          (biomeId === BiomeId.BADLANDS && r >= 5 && rng.next() < 0.3)
         ) {
           flags |= WorldCellFlag.HAS_TREES;
         }

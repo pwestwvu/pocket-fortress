@@ -7,6 +7,7 @@ import {
   SkillId,
   type SkillIdValue,
   type WoundKind,
+  getMaterialProperties,
 } from '../../shared/constants';
 import type { Mulberry32 } from '../../shared/rng';
 import type {
@@ -23,6 +24,16 @@ import {
   awardSkillXp,
   getItemCombatMultiplier,
 } from '../workshops/skillQuality';
+
+export function getWeaponMaterialMultiplier(materialId?: number): number {
+  if (materialId === undefined) return 1.0;
+  return getMaterialProperties(materialId).weaponMult;
+}
+
+export function getArmorMaterialMultiplier(materialId?: number): number {
+  if (materialId === undefined) return 1.0;
+  return getMaterialProperties(materialId).armorMult;
+}
 
 export interface WoundRecord {
   id: number;
@@ -59,6 +70,7 @@ export interface AttackActor {
   damageType: 'slash' | 'pierce' | 'crush';
   weaponQuality?: number;
   weaponMetalMult?: number;
+  weaponMaterialId?: number;
   combatSkill?: number;
   isSettler?: boolean;
 }
@@ -77,6 +89,7 @@ export interface DefenseActor {
   hasWeapon?: boolean;
   armorResist?: number;
   armorQuality?: number;
+  armorMaterialId?: number;
   isSettler?: boolean;
   carriedItemId?: number;
 }
@@ -219,6 +232,10 @@ export class CombatManager {
     defenderDied: boolean;
     droppedItemId?: number;
   } {
+    if (defender.hpPct <= 0) {
+      return { defenseResult: 'hit', damageDealt: 0, defenderDied: false };
+    }
+
     const defState = this.getUnitState(defender.id);
     const zone = this.rollHitZone(rng);
     const canDefend = !defState.unconscious && defState.stunTicks <= 0;
@@ -280,12 +297,14 @@ export class CombatManager {
 
     // 4. Armor Mitigation
     const weaponQualMult = getItemCombatMultiplier((attacker.weaponQuality ?? ItemQuality.PLAIN) as 0);
-    const metalMult = attacker.weaponMetalMult ?? 1.0;
+    const matWeaponMult = getWeaponMaterialMultiplier(attacker.weaponMaterialId);
+    const metalMult = attacker.weaponMetalMult ?? matWeaponMult;
     const skillMult = 1 + (attacker.combatSkill ?? 0) * 0.06;
     const rawAttack = attacker.baseDamage * weaponQualMult * metalMult * skillMult;
 
     const armorQualMult = getItemCombatMultiplier((defender.armorQuality ?? ItemQuality.PLAIN) as 0);
-    const armorMitigation = (defender.armorResist ?? 0) * armorQualMult;
+    const matArmorMult = getArmorMaterialMultiplier(defender.armorMaterialId);
+    const armorMitigation = (defender.armorResist ?? 0) * armorQualMult * matArmorMult;
     const zoneMult = zone.id === 'head' ? 1.25 : zone.id === 'torso' ? 1.0 : 0.85;
     const netDamage = Math.max(2, Math.round((rawAttack - armorMitigation) * zoneMult));
 

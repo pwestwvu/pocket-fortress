@@ -1,7 +1,7 @@
 # Pocket Fortress — Opaque-Box E2E Test Infrastructure (`TEST_INFRA.md`)
 
-**Status:** Active (Dual Track — Initiated in parallel with Milestone M1)  
-**Target Device Profile:** iPhone 13+ WebKit (`390×844` Portrait & `844×390` Landscape, `serviceWorkers: 'allow'`)  
+**Status:** Active (Dual Track — M1–M6 Opaque-Box Suite + Final Milestone Phase 1)  
+**Target Device Profile:** iPhone 13+ & iPhone 15+ WebKit (`390×844`, `844×390`, `393×852`, `852×393`, `430×932`, `932×430`, `serviceWorkers: 'allow'`)  
 **Authoritative Spec Sources:** `ORIGINAL_REQUEST.md`, `PROJECT.md`, `docs/GDD.md`, `docs/TOUCH_UX.md`
 
 ---
@@ -83,7 +83,7 @@ Mapped 1:1 from `PROJECT.md § Feature Inventory`:
 | **F28** | 8-Zone Body-Part Combat, Wounds, Infirmary & Combat Log | M5 | `tier1-m5-combat-trade.spec.ts`, `tier2-m5-boundaries.spec.ts` | Active (M5) |
 | **F29** | Military Squads (`<=4`), Uniforms, Barracks, Traps & *Ashfang* Sieges | M5 | `tier1-m5-combat-trade.spec.ts`, `tier2-m5-boundaries.spec.ts` | Active (M5) |
 | **F30** | Trade Post (`5×5`), Seasonal Caravans (*Boughkin/Sunreach/Craghold*) & Migrants | M5 | `tier1-m5-combat-trade.spec.ts`, `tier2-m5-boundaries.spec.ts` | Active (M5) |
-| **F31** | Web Audio Polish, Tooltips, iPhone 13 Perf (`60fps`/`<8ms`) & Capacitor Readiness | M6 | `tier4-m6-perf-audio.spec.ts` (planned) | Planned (M6) |
+| **F31** | Web Audio Polish, Expanded Guide/Tooltips, iPhone 15+ Compatibility, `.pfsave` Polish & Capacitor Readiness | M6 | `tier1-m6-polish.spec.ts`, `tier2-m6-iphone15.spec.ts` | Complete (M6) |
 
 ---
 
@@ -93,7 +93,7 @@ Mapped 1:1 from `PROJECT.md § Feature Inventory`:
 tests/e2e/
 ├── fortress.spec.ts                 # M0/M1 implementation smoke test (owned by Impl Track)
 └── suite/                           # Opaque-Box E2E Suite (owned by E2E Testing Track)
-    ├── helpers.ts                   # Viewport, gesture, safe-area, Home Screen & console/pageerror helpers
+    ├── helpers.ts                   # Viewport (iPhone 13 & 15+), gesture, safe-area, Home Screen & console/pageerror helpers
     ├── tier1-m1-shell.spec.ts       # Tier 1 Feature Coverage for F06–F10
     ├── tier2-m1-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F06–F10
     ├── tier1-m2-worldgen.spec.ts    # Tier 1 Feature Coverage for F11–F15
@@ -103,8 +103,10 @@ tests/e2e/
     ├── tier1-m4-homescreen.spec.ts  # Tier 1 Feature Coverage for Animated Home Screen & Boot Flows
     ├── tier1-m4-colony.spec.ts      # Tier 1 Feature Coverage for F22–F26 (Workshops, Zones, Farming, Needs)
     ├── tier2-m4-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for Home Screen & M4 Modals
-    ├── tier1-m5-combat-trade.spec.ts # Tier 1 Feature Coverage for Guide / How to Play & F27–F30 (6 tests × 2 orientations)
-    └── tier2-m5-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for Guide, Military Cap, Traps & Save/Reload (5 tests × 2 orientations)
+    ├── tier1-m5-combat-trade.spec.ts # Tier 1 Feature Coverage for Guide / How to Play & F27–F30
+    ├── tier2-m5-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for Guide, Military Cap, Traps & Save/Reload
+    ├── tier1-m6-polish.spec.ts      # Tier 1 Feature Coverage for F31 (7-section Guide, tool-hint-pill, Audio mute, .pfsave round-trip)
+    └── tier2-m6-iphone15.spec.ts    # Tier 2 Boundary & Corner Cases for iPhone 15+ (393x852, 430x932, 852x393, 932x430) & .pfsave validation
 ```
 
 ### Commands
@@ -112,7 +114,7 @@ tests/e2e/
   ```bash
   pnpm typecheck
   ```
-- Build & run full E2E suite (WebKit iPhone 13 Portrait & Landscape):
+- Build & run full E2E suite (WebKit iPhone 13 & iPhone 15+ Portrait & Landscape):
   ```bash
   pnpm build && pnpm test:e2e
   ```
@@ -120,8 +122,10 @@ tests/e2e/
   ```bash
   pnpm exec playwright test tests/e2e/suite
   ```
-- Run Portrait-only or Landscape-only:
+- Run specific viewport projects:
   ```bash
   pnpm exec playwright test tests/e2e/suite --project=iphone-13-portrait
   pnpm exec playwright test tests/e2e/suite --project=iphone-13-landscape
+  pnpm exec playwright test tests/e2e/suite --project=iphone-15-portrait
+  pnpm exec playwright test tests/e2e/suite --project=iphone-15-landscape
   ```

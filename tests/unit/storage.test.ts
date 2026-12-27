@@ -1,6 +1,8 @@
 import { zipSync } from 'fflate';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SaveSlotMeta } from '../../src/shared/types';
+import { encodeSimSave } from '../../src/sim/serialization';
+import { WorldGrid } from '../../src/sim/world/WorldGrid';
 import {
   IndexedDbStorageAdapter,
   type SaveSlotRecord,
@@ -48,12 +50,30 @@ describe('SaveStore & .pfsave Codec', () => {
 
   it('round-trips saveSlot -> exportPfSave -> importPfSave cleanly', async () => {
     const adapter = new MemoryBackedAdapter();
-    const payload = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
+    const payload = encodeSimSave(
+      {
+        seed: 42,
+        tickCount: 120,
+        speed: 1,
+        paused: false,
+        pauseReason: null,
+        surfaceZ: 20,
+        minZ: 0,
+        maxZ: 39,
+        activeZ: 20,
+        foodCount: 20,
+        drinkCount: 20,
+        designatedDigCount: 0,
+        alerts: [],
+        entities: [],
+      },
+      new WorldGrid()
+    );
 
     await adapter.saveSlot('slot-1', SAMPLE_META, payload);
     const slots = await adapter.listSlots();
     expect(slots).toHaveLength(1);
-    expect(slots[0].byteLength).toBe(8);
+    expect(slots[0].byteLength).toBe(payload.byteLength);
 
     const archive = await adapter.exportPfSave('slot-1');
     expect(archive).not.toBeNull();
@@ -65,8 +85,12 @@ describe('SaveStore & .pfsave Codec', () => {
     const imported = await adapter.importPfSave(archive);
     expect(imported.meta.id).toBe('slot-1');
     expect(imported.meta.tick).toBe(120);
-    expect(imported.bytes).toEqual(payload);
-    expect((await adapter.loadSlot('slot-1'))?.bytes).toEqual(payload);
+    expect(Buffer.compare(imported.bytes, payload)).toBe(0);
+    const loaded = await adapter.loadSlot('slot-1');
+    expect(loaded).not.toBeNull();
+    if (loaded) {
+      expect(Buffer.compare(loaded.bytes, payload)).toBe(0);
+    }
   });
 
   it('rejects corrupted .pfsave CRC32, bad version, and malformed archives', async () => {

@@ -29,6 +29,28 @@ export default defineConfig({
         viewport: { width: 844, height: 390 },
       },
     },
+    {
+      name: 'iphone-15-portrait',
+      use: {
+        ...devices['iPhone 13'],
+        browserName: 'webkit',
+        viewport: { width: 393, height: 852 },
+        deviceScaleFactor: 3,
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    {
+      name: 'iphone-15-landscape',
+      use: {
+        ...devices['iPhone 13 landscape'],
+        browserName: 'webkit',
+        viewport: { width: 852, height: 393 },
+        deviceScaleFactor: 3,
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
   ],
   webServer: {
     command: 'pnpm preview --port 4173',

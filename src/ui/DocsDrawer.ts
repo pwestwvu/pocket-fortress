@@ -1,5 +1,12 @@
 export type DocsTabId = 'guide' | 'settings' | 'credits';
-export type GuideSectionId = 'controls' | 'digging' | 'labors' | 'military';
+export type GuideSectionId =
+  | 'controls'
+  | 'digging'
+  | 'materials'
+  | 'labors'
+  | 'farming'
+  | 'military'
+  | 'tips';
 
 export interface GuideSectionDef {
   id: GuideSectionId;
@@ -58,8 +65,34 @@ export const GUIDE_SECTIONS: readonly GuideSectionDef[] = [
         text: 'Paint Food, Wood, Stone, Ore, Goods, or Refuse stockpiles near your workshops. Tap any stockpile and press Edit Stockpile to filter categories, item quality, or workshop links.',
       },
       {
-        heading: 'Zones & Farming',
-        text: 'Designate Bedrooms, Dormitories, Dining Halls, Barracks, Infirmaries, Safe Zones, and Farm Plots in Zone mode to keep settlers fed, rested, and sheltered.',
+        heading: 'Zones & Room Quality',
+        text: 'Designate Bedrooms, Dormitories, Dining Halls, Barracks, Infirmaries, Safe Zones, and Farm Plots in Zone mode. Avoid overlapping zones to keep full room quality.',
+      },
+    ],
+  },
+  {
+    id: 'materials',
+    testId: 'guide-sec-materials',
+    label: 'Ores & Woods',
+    title: 'Ores, Stone Strata, Flux & Biome Woods',
+    summary:
+      'Deeper mountain slices hold richer stone strata, flux minerals, metal ores, and rare gems, while surface biomes yield specialized timber.',
+    bullets: [
+      {
+        heading: 'Stone Strata & Flux Minerals',
+        text: 'Digging through topsoil reveals sedimentary layers (Chalkstone, Limestone, Dolostone, Red Sandstone), metamorphic bands (Marble, Serpentine Stone), and deep intrusive/extrusive rock (Red Granite, Pumice Tuff). Calcite Spar, Chalkstone, Limestone, Dolostone, and Marble act as flux for high-tier smelting.',
+      },
+      {
+        heading: 'Metal Ores & Rare Veins',
+        text: 'Smelt Verdigris Ore and Malachite into Copper, Tinstone into Tin (for Bronze), Rustspire and Redhematite into Iron/Steel, Glimmervein and Leadglance into Silver/Lead, Sunflake into Gold, Zincspar and Nickelspar into alloys, and deep Starvein Ore into masterwork arms.',
+      },
+      {
+        heading: 'Gems & Fuels',
+        text: 'Seam clusters drop Ruby, Emerald, Sky Sapphire, Amber, Onyx, and Diamond for Artisan encrusting, while Blackcoal and Peat seams fuel your Bloomery Smithy.',
+      },
+      {
+        heading: 'Biome Trees & Timber',
+        text: 'Fell Valley Oak, Highland Pine, Silver Birch, Stoneheart Cedar, Bog Willow, Ashwood, Deep Ironwood, and Glacier Spruce. Denser woods like Deep Ironwood and Stoneheart Cedar produce sturdier furniture and higher trade value.',
       },
     ],
   },
@@ -90,6 +123,32 @@ export const GUIDE_SECTIONS: readonly GuideSectionDef[] = [
     ],
   },
   {
+    id: 'farming',
+    testId: 'guide-sec-farming',
+    label: 'Farming & Needs',
+    title: 'Crops, Workshops & Colony Needs',
+    summary:
+      'Keep casks full and pantries stocked year-round by matching underground and surface crops to the four mountain seasons.',
+    bullets: [
+      {
+        heading: 'Subterranean & Surface Crops',
+        text: 'Paint Farm Plots on soil tiles in Zone mode, then tap the plot to pick seasonal crops. Subterranean fungi grow sheltered underground, while surface grains and tubers thrive outdoors in Spring, Summer, and Autumn.',
+      },
+      {
+        heading: 'Seed Lifecycle',
+        text: 'Eating raw harvests or brewing them at the Still returns seeds to your stockpiles. Cooking crops at the Kitchen creates high-morale meals but consumes the seeds—keep Kitchen permissions balanced!',
+      },
+      {
+        heading: 'Drink, Meals & Sleep',
+        text: 'Always keep a Still stocked with brewable crops and empty Casks so settlers never go thirsty. Pair a Dining Hall with tables/chairs and individual Bedrooms to boost daily thoughts.',
+      },
+      {
+        heading: 'Craft Quality & Skill Growth',
+        text: 'Specialists gain experience with each completed order, climbing 16 ranks up to Legendary and rolling higher item quality from Plain to Mastercraft.',
+      },
+    ],
+  },
+  {
     id: 'military',
     testId: 'guide-sec-military',
     label: 'Military & Trade',
@@ -112,6 +171,32 @@ export const GUIDE_SECTIONS: readonly GuideSectionDef[] = [
       {
         heading: 'Trade Post & Caravans',
         text: 'Build a 5×5 Trade Post with a clear 3×3 wagon approach. Seasonal caravans arrive from the Boughkin Conclave (Spring—avoid wood, bone, leather, or charcoal!), Sunreach Freeholds (Summer), and Craghold League (Autumn).',
+      },
+    ],
+  },
+  {
+    id: 'tips',
+    testId: 'guide-sec-tips',
+    label: 'Touch & Survival',
+    title: 'iPhone Touch Gestures & Survival Tips',
+    summary:
+      'Master quick iPhone gestures, avoid early colony bottlenecks, and back up your fortress safely.',
+    bullets: [
+      {
+        heading: 'iPhone 15+ & Landscape Ergonomics',
+        text: 'Rotate to landscape for a side-by-side command rail and right-side Inspect Panel. Tap ▼ +2 on the left rail to scroll extra modes without leaving the map.',
+      },
+      {
+        heading: 'First-Year Survival Checklist',
+        text: 'Carve an entrance hall into soil, link an Up/Down Stair, build a Woodwright and Still, designate Food & Wood stockpiles, and plant your first seasonal Farm Plot.',
+      },
+      {
+        heading: 'Audio & Alerts',
+        text: 'Tap the Alerts bell in the top bar to jump straight to raids, caravans, or inspired moods. Toggle audio anytime from the top bar or Settings.',
+      },
+      {
+        heading: 'Portable .pfsave Backups',
+        text: 'Safari and Home Screen PWA storage are isolated on iOS. Use Saves → Export .pfsave to download a timestamped backup you can import anywhere.',
       },
     ],
   },

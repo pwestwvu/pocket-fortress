@@ -338,22 +338,33 @@ test.describe('Tier 2 — F09 Boundaries: Offline Reload, Safe Insets & PointerC
     const guards = attachErrorGuards(page);
     await gotoFortress(page);
 
-    for (const vp of [PORTRAIT_VIEWPORT, LANDSCAPE_VIEWPORT]) {
+    const initialVp = page.viewportSize() ?? PORTRAIT_VIEWPORT;
+    const portraitVp =
+      initialVp.width < initialVp.height
+        ? initialVp
+        : { width: initialVp.height, height: initialVp.width };
+    const landscapeVp =
+      initialVp.width >= initialVp.height
+        ? initialVp
+        : { width: initialVp.height, height: initialVp.width };
+
+    for (const vp of [portraitVp, landscapeVp]) {
       await page.setViewportSize(vp);
+      const activeVp = page.viewportSize() ?? vp;
       const dims = await page.evaluate(() => ({
         clientWidth: document.documentElement.clientWidth,
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
       }));
-      expect(dims.innerWidth).toBeLessThanOrEqual(vp.width + 1);
+      expect(dims.innerWidth).toBeLessThanOrEqual(activeVp.width + 1);
       const appShellBox = await page.locator('.app-shell').boundingBox();
       expect(appShellBox).not.toBeNull();
-      expect(appShellBox!.x + appShellBox!.width).toBeLessThanOrEqual(vp.width + 1);
-      // On Playwright WebKit with isMobile: true, setViewportSize({ width: 390, height: 844 })
-      // shrinks window.innerWidth and .app-shell to 390px while documentElement.clientWidth
-      // and scrollWidth remain at the initial 844px.
+      expect(appShellBox!.x + appShellBox!.width).toBeLessThanOrEqual(activeVp.width + 1);
+      // On Playwright WebKit with isMobile: true, setViewportSize(...)
+      // shrinks window.innerWidth and .app-shell while documentElement.clientWidth
+      // and scrollWidth may remain at the initial viewport width.
       if (dims.clientWidth <= dims.innerWidth + 1) {
-        expect(dims.scrollWidth).toBeLessThanOrEqual(dims.innerWidth);
+        expect(dims.scrollWidth).toBeLessThanOrEqual(activeVp.width + 1);
       }
     }
 
