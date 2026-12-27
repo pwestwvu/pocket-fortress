@@ -151,7 +151,7 @@ test.describe('Pocket Fortress M1 Touch Shell, Saves & Offline PWA', () => {
     const downloadPromise = page.waitForEvent('download');
     await page.getByTestId('export-pfsave-slot-1').click();
     const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe('pocket-fortress-slot-1.pfsave');
+    expect(download.suggestedFilename()).toMatch(/^pocket-fortress-[a-z0-9-]+-\d{8}-\d{4}\.pfsave$/);
 
     await loadSlot1.click();
     await expect(saveModal).not.toHaveClass(/open/);
