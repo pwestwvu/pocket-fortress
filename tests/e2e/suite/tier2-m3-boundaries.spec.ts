@@ -200,15 +200,19 @@ test.describe('Tier 2 — M3 Boundaries: Portrait & Landscape Modal Layout', () 
     await page.getByTestId('subtool-labors').click();
     const modal = page.getByTestId('labor-modal');
 
-    await page.setViewportSize(PORTRAIT_VIEWPORT);
+    const vp = page.viewportSize() ?? PORTRAIT_VIEWPORT;
+    const portraitVp = { width: Math.min(vp.width, vp.height), height: Math.max(vp.width, vp.height) };
+    const landscapeVp = { width: Math.max(vp.width, vp.height), height: Math.min(vp.width, vp.height) };
+
+    await page.setViewportSize(portraitVp);
     await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'LaborModal Portrait');
 
-    await page.setViewportSize(LANDSCAPE_VIEWPORT);
+    await page.setViewportSize(landscapeVp);
     await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'LaborModal Landscape');
 
-    await page.setViewportSize(PORTRAIT_VIEWPORT);
+    await page.setViewportSize(portraitVp);
     await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'LaborModal Back to Portrait');
 
@@ -223,15 +227,19 @@ test.describe('Tier 2 — M3 Boundaries: Portrait & Landscape Modal Layout', () 
 
     const modal = await placeStockpileAndOpenModal(page, canvas);
 
-    await page.setViewportSize(PORTRAIT_VIEWPORT);
+    const vp = page.viewportSize() ?? PORTRAIT_VIEWPORT;
+    const portraitVp = { width: Math.min(vp.width, vp.height), height: Math.max(vp.width, vp.height) };
+    const landscapeVp = { width: Math.max(vp.width, vp.height), height: Math.min(vp.width, vp.height) };
+
+    await page.setViewportSize(portraitVp);
     await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'StockpileModal Portrait');
 
-    await page.setViewportSize(LANDSCAPE_VIEWPORT);
+    await page.setViewportSize(landscapeVp);
     await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'StockpileModal Landscape');
 
-    await page.setViewportSize(PORTRAIT_VIEWPORT);
+    await page.setViewportSize(portraitVp);
     await page.waitForTimeout(100);
     await assertModalFitsViewport(modal, page, 'StockpileModal Back to Portrait');
 
