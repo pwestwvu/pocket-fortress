@@ -63,6 +63,10 @@ export interface SimSaveMetadata {
   rooms?: unknown;
   farming?: unknown;
   needs?: unknown;
+  wildlife?: unknown;
+  combat?: unknown;
+  military?: unknown;
+  trade?: unknown;
 }
 
 export interface DecodedSimSave {

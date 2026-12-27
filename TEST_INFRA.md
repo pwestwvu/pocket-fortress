@@ -78,10 +78,11 @@ Mapped 1:1 from `PROJECT.md § Feature Inventory`:
 | **F24** | Furniture Placement, Rooms/Zones & Quality Scoring (`-75%` overlap) | M4 | `tier1-m4-colony.spec.ts`, `tier2-m4-boundaries.spec.ts` | Active (M4) |
 | **F25** | 4-Season Farming (`120 ticks/day`) & 12 Crops | M4 | `tier1-m4-colony.spec.ts`, `tier2-m4-boundaries.spec.ts` | Active (M4) |
 | **F26** | Settler Needs, Thoughts, Stress, Breakdowns & Strange Moods | M4 | `tier1-m4-colony.spec.ts`, `tier2-m4-boundaries.spec.ts` | Active (M4) |
-| **F27** | Ambient Wildlife & Crossbow Hunting | M5 | `tier1-m5-combat-trade.spec.ts` (planned) | Planned (M5) |
-| **F28** | 8-Zone Body-Part Combat, Wounds, Infirmary & Combat Log | M5 | `tier1-m5-combat-trade.spec.ts` (planned) | Planned (M5) |
-| **F29** | Military Squads (`<=4`), Uniforms, Barracks & *Ashfang* Sieges | M5 | `tier1-m5-combat-trade.spec.ts` (planned) | Planned (M5) |
-| **F30** | Trade Post (`5×5`), Seasonal Caravans (*Boughkin/Sunreach/Craghold*) & Migrants | M5 | `tier1-m5-combat-trade.spec.ts`, `tier2-m5-boundaries.spec.ts` (planned) | Planned (M5) |
+| **Guide** | Guide / "How to Play" (`home-guide-btn`, `docs-tab-guide`, 4 sections, `☰` menu) | M5 | `tier1-m5-combat-trade.spec.ts`, `tier2-m5-boundaries.spec.ts` | Active (M5) |
+| **F27** | Ambient Wildlife & Crossbow Hunting | M5 | `tier1-m5-combat-trade.spec.ts` | Active (M5) |
+| **F28** | 8-Zone Body-Part Combat, Wounds, Infirmary & Combat Log | M5 | `tier1-m5-combat-trade.spec.ts`, `tier2-m5-boundaries.spec.ts` | Active (M5) |
+| **F29** | Military Squads (`<=4`), Uniforms, Barracks, Traps & *Ashfang* Sieges | M5 | `tier1-m5-combat-trade.spec.ts`, `tier2-m5-boundaries.spec.ts` | Active (M5) |
+| **F30** | Trade Post (`5×5`), Seasonal Caravans (*Boughkin/Sunreach/Craghold*) & Migrants | M5 | `tier1-m5-combat-trade.spec.ts`, `tier2-m5-boundaries.spec.ts` | Active (M5) |
 | **F31** | Web Audio Polish, Tooltips, iPhone 13 Perf (`60fps`/`<8ms`) & Capacitor Readiness | M6 | `tier4-m6-perf-audio.spec.ts` (planned) | Planned (M6) |
 
 ---
@@ -101,7 +102,9 @@ tests/e2e/
     ├── tier2-m3-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for F16–F21
     ├── tier1-m4-homescreen.spec.ts  # Tier 1 Feature Coverage for Animated Home Screen & Boot Flows
     ├── tier1-m4-colony.spec.ts      # Tier 1 Feature Coverage for F22–F26 (Workshops, Zones, Farming, Needs)
-    └── tier2-m4-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for Home Screen & M4 Modals
+    ├── tier2-m4-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for Home Screen & M4 Modals
+    ├── tier1-m5-combat-trade.spec.ts # Tier 1 Feature Coverage for Guide / How to Play & F27–F30 (6 tests × 2 orientations)
+    └── tier2-m5-boundaries.spec.ts  # Tier 2 Boundary & Corner Cases for Guide, Military Cap, Traps & Save/Reload (5 tests × 2 orientations)
 ```
 
 ### Commands

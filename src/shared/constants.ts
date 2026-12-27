@@ -876,13 +876,15 @@ export const OverlayFlag = {
   MIASMA: 1 << 10,
 } as const;
 
-/** Reserved overlay base IDs: 100..116 (designations), 120..132 (stockpiles), 140..149 (zones), 150..169 (crops), 170..177 (workshops), 180..195 (furniture). */
+/** Reserved overlay base IDs: 100..116 (designations), 120..132 (stockpiles), 140..149 (zones), 150..169 (crops), 170..177 (workshops), 178 (trade_post), 180..195 (furniture), 200..202 (traps). */
 export const OVERLAY_DESIGNATION_BASE = 100;
 export const OVERLAY_STOCKPILE_BASE = 120;
 export const OVERLAY_ZONE_BASE = 140;
 export const OVERLAY_CROP_BASE = 150;
 export const OVERLAY_WORKSHOP_BASE = 170;
+export const OVERLAY_TRADE_POST = 178;
 export const OVERLAY_FURNITURE_BASE = 180;
+export const OVERLAY_TRAP_BASE = 200;
 
 export function packOverlay(
   baseId: number,
@@ -2240,4 +2242,422 @@ export type AutoPauseHookId =
   | 'SETTLER_DIED'
   | 'STRUCTURAL_COLLAPSE'
   | 'STARVATION_CRITICAL';
+
+// ---------------------------------------------------------------------------
+// M5: Combat, Wildlife, Military, Traps & Trade
+// ---------------------------------------------------------------------------
+
+export const EntityKind = {
+  SETTLER: 1,
+  WILDLIFE: 2,
+  RAIDER: 3,
+  TRADER: 4,
+  PACK_BEAST: 5,
+} as const;
+export type EntityKindValue = (typeof EntityKind)[keyof typeof EntityKind];
+
+export type SpeciesCategory = 'prey' | 'pilferer' | 'predator' | 'raider';
+export type DamageType = 'slash' | 'pierce' | 'crush';
+
+export interface SpeciesMeta {
+  id: string;
+  label: string;
+  category: SpeciesCategory;
+  biomes: readonly BiomeIdValue[];
+  hp: number;
+  speed: number;
+  baseDamage: number;
+  damageType: DamageType;
+  aggressive: boolean;
+  meatYield: number;
+  hideYield: number;
+  boneYield: number;
+}
+
+export const WILDLIFE_SPECIES: readonly SpeciesMeta[] = [
+  // Grazers & Prey (7)
+  {
+    id: 'mossback_elk',
+    label: 'Mossback Elk',
+    category: 'prey',
+    biomes: [BiomeId.FOREST, BiomeId.GRASSLAND],
+    hp: 120,
+    speed: 1.0,
+    baseDamage: 14,
+    damageType: 'crush',
+    aggressive: false,
+    meatYield: 6,
+    hideYield: 2,
+    boneYield: 3,
+  },
+  {
+    id: 'horned_craggoat',
+    label: 'Horned Craggoat',
+    category: 'prey',
+    biomes: [BiomeId.HIGHLAND_HILLS, BiomeId.SHRUBLAND, BiomeId.ROCKY_WASTELAND],
+    hp: 85,
+    speed: 1.1,
+    baseDamage: 12,
+    damageType: 'crush',
+    aggressive: false,
+    meatYield: 4,
+    hideYield: 1,
+    boneYield: 2,
+  },
+  {
+    id: 'brambleboar',
+    label: 'Brambleboar',
+    category: 'prey',
+    biomes: [BiomeId.FOREST, BiomeId.SHRUBLAND],
+    hp: 95,
+    speed: 1.0,
+    baseDamage: 16,
+    damageType: 'pierce',
+    aggressive: false,
+    meatYield: 4,
+    hideYield: 1,
+    boneYield: 2,
+  },
+  {
+    id: 'dune_antelope',
+    label: 'Dune Antelope',
+    category: 'prey',
+    biomes: [BiomeId.SAVANNA, BiomeId.BADLANDS, BiomeId.SAND_DESERT],
+    hp: 75,
+    speed: 1.4,
+    baseDamage: 10,
+    damageType: 'pierce',
+    aggressive: false,
+    meatYield: 3,
+    hideYield: 1,
+    boneYield: 2,
+  },
+  {
+    id: 'tundra_caribou',
+    label: 'Tundra Caribou',
+    category: 'prey',
+    biomes: [BiomeId.TUNDRA, BiomeId.GLACIER],
+    hp: 110,
+    speed: 1.0,
+    baseDamage: 13,
+    damageType: 'crush',
+    aggressive: false,
+    meatYield: 5,
+    hideYield: 2,
+    boneYield: 3,
+  },
+  {
+    id: 'marsh_tapir',
+    label: 'Marsh Tapir',
+    category: 'prey',
+    biomes: [BiomeId.FRESHWATER_MARSH, BiomeId.SWAMP],
+    hp: 100,
+    speed: 0.9,
+    baseDamage: 11,
+    damageType: 'crush',
+    aggressive: false,
+    meatYield: 4,
+    hideYield: 2,
+    boneYield: 2,
+  },
+  {
+    id: 'bristlehare',
+    label: 'Bristlehare',
+    category: 'prey',
+    biomes: [BiomeId.GRASSLAND, BiomeId.SHRUBLAND, BiomeId.HIGHLAND_HILLS],
+    hp: 35,
+    speed: 1.35,
+    baseDamage: 4,
+    damageType: 'pierce',
+    aggressive: false,
+    meatYield: 2,
+    hideYield: 1,
+    boneYield: 1,
+  },
+  // Pilferers (2)
+  {
+    id: 'gale_magpie',
+    label: 'Gale Magpie',
+    category: 'pilferer',
+    biomes: [BiomeId.FOREST, BiomeId.HIGHLAND_HILLS, BiomeId.GRASSLAND],
+    hp: 30,
+    speed: 1.45,
+    baseDamage: 5,
+    damageType: 'pierce',
+    aggressive: false,
+    meatYield: 1,
+    hideYield: 0,
+    boneYield: 1,
+  },
+  {
+    id: 'briar_macaque',
+    label: 'Briar Macaque',
+    category: 'pilferer',
+    biomes: [BiomeId.FOREST, BiomeId.SHRUBLAND, BiomeId.SAVANNA],
+    hp: 55,
+    speed: 1.25,
+    baseDamage: 8,
+    damageType: 'slash',
+    aggressive: false,
+    meatYield: 2,
+    hideYield: 1,
+    boneYield: 1,
+  },
+  // Predators (3)
+  {
+    id: 'cinderwolf',
+    label: 'Cinderwolf',
+    category: 'predator',
+    biomes: [BiomeId.TUNDRA, BiomeId.FOREST, BiomeId.HIGHLAND_HILLS],
+    hp: 90,
+    speed: 1.25,
+    baseDamage: 18,
+    damageType: 'slash',
+    aggressive: true,
+    meatYield: 3,
+    hideYield: 1,
+    boneYield: 2,
+  },
+  {
+    id: 'thornbear',
+    label: 'Thornbear',
+    category: 'predator',
+    biomes: [BiomeId.FOREST, BiomeId.HIGHLAND_HILLS],
+    hp: 160,
+    speed: 0.9,
+    baseDamage: 26,
+    damageType: 'crush',
+    aggressive: true,
+    meatYield: 6,
+    hideYield: 2,
+    boneYield: 3,
+  },
+  {
+    id: 'mirelurker',
+    label: 'Mirelurker',
+    category: 'predator',
+    biomes: [BiomeId.SWAMP, BiomeId.FRESHWATER_MARSH],
+    hp: 135,
+    speed: 0.95,
+    baseDamage: 22,
+    damageType: 'pierce',
+    aggressive: true,
+    meatYield: 4,
+    hideYield: 2,
+    boneYield: 2,
+  },
+] as const;
+
+export const RAIDER_SPECIES: readonly SpeciesMeta[] = [
+  {
+    id: 'gnarlkin_scout',
+    label: 'Gnarlkin Scout',
+    category: 'raider',
+    biomes: [BiomeId.FOREST, BiomeId.HIGHLAND_HILLS, BiomeId.BADLANDS, BiomeId.ROCKY_WASTELAND],
+    hp: 75,
+    speed: 1.2,
+    baseDamage: 14,
+    damageType: 'slash',
+    aggressive: true,
+    meatYield: 0,
+    hideYield: 0,
+    boneYield: 1,
+  },
+  {
+    id: 'gnarlkin_marauder',
+    label: 'Gnarlkin Marauder',
+    category: 'raider',
+    biomes: [BiomeId.FOREST, BiomeId.HIGHLAND_HILLS, BiomeId.BADLANDS, BiomeId.ROCKY_WASTELAND],
+    hp: 110,
+    speed: 1.0,
+    baseDamage: 20,
+    damageType: 'slash',
+    aggressive: true,
+    meatYield: 0,
+    hideYield: 0,
+    boneYield: 1,
+  },
+  {
+    id: 'gnarlkin_bolter',
+    label: 'Gnarlkin Bolter',
+    category: 'raider',
+    biomes: [BiomeId.FOREST, BiomeId.HIGHLAND_HILLS, BiomeId.BADLANDS, BiomeId.ROCKY_WASTELAND],
+    hp: 85,
+    speed: 1.0,
+    baseDamage: 18,
+    damageType: 'pierce',
+    aggressive: true,
+    meatYield: 0,
+    hideYield: 0,
+    boneYield: 1,
+  },
+  {
+    id: 'brute_hulker',
+    label: 'Brute Hulker',
+    category: 'raider',
+    biomes: [BiomeId.BADLANDS, BiomeId.ROCKY_WASTELAND, BiomeId.HIGHLAND_HILLS],
+    hp: 210,
+    speed: 0.75,
+    baseDamage: 32,
+    damageType: 'crush',
+    aggressive: true,
+    meatYield: 0,
+    hideYield: 0,
+    boneYield: 2,
+  },
+] as const;
+
+export const ALL_CREATURE_SPECIES: readonly SpeciesMeta[] = [
+  ...WILDLIFE_SPECIES,
+  ...RAIDER_SPECIES,
+] as const;
+
+export type BodyZoneId =
+  | 'torso'
+  | 'head'
+  | 'l_arm'
+  | 'r_arm'
+  | 'l_hand'
+  | 'r_hand'
+  | 'l_leg'
+  | 'r_leg';
+
+export interface BodyZoneMeta {
+  id: BodyZoneId;
+  label: string;
+  weight: number;
+}
+
+export const BODY_ZONES: readonly BodyZoneMeta[] = [
+  { id: 'torso', label: 'Torso', weight: 35 },
+  { id: 'head', label: 'Head', weight: 15 },
+  { id: 'l_arm', label: 'L.Arm', weight: 10 },
+  { id: 'r_arm', label: 'R.Arm', weight: 10 },
+  { id: 'l_hand', label: 'L.Hand', weight: 5 },
+  { id: 'r_hand', label: 'R.Hand', weight: 5 },
+  { id: 'l_leg', label: 'L.Leg', weight: 10 },
+  { id: 'r_leg', label: 'R.Leg', weight: 10 },
+] as const;
+
+export type WoundKind = 'cut' | 'bleed' | 'bruise' | 'fracture' | 'stun';
+
+export const MAX_SQUADS = 4;
+export const MAX_SQUAD_SIZE = 10;
+export const MAX_SETTLERS_CAP = 60;
+export const MAX_WILD_CAP = 20;
+
+export type UniformPresetId =
+  | 'light_skirmisher'
+  | 'heavy_infantry'
+  | 'marksman'
+  | 'custom';
+
+export type MetalTierPreference =
+  | 'any'
+  | 'copper'
+  | 'bronze'
+  | 'iron'
+  | 'steel';
+
+export type SquadSchedule =
+  | 'off_duty'
+  | 'train'
+  | 'station'
+  | 'patrol'
+  | 'attack';
+
+export const TRAP_KINDS = [
+  'trap_cage',
+  'trap_spike',
+  'trap_stonefall',
+] as const;
+export type TrapKind = (typeof TRAP_KINDS)[number];
+
+export interface TrapMeta {
+  id: TrapKind;
+  index: number;
+  label: string;
+  buildCost: readonly WorkshopBuildRequirement[];
+  damage: number;
+  captures: boolean;
+  overlayId: number;
+  accentColor: number;
+}
+
+export const TRAP_META: Record<TrapKind, TrapMeta> = {
+  trap_cage: {
+    id: 'trap_cage',
+    index: 0,
+    label: 'Cage Trap',
+    buildCost: [{ kind: 'log', count: 1 }],
+    damage: 0,
+    captures: true,
+    overlayId: OVERLAY_TRAP_BASE + 0,
+    accentColor: DB32.OCHRE_WOOD,
+  },
+  trap_spike: {
+    id: 'trap_spike',
+    index: 1,
+    label: 'Spike Trap',
+    buildCost: [{ kind: 'log_or_boulder', count: 1 }],
+    damage: 30,
+    captures: false,
+    overlayId: OVERLAY_TRAP_BASE + 1,
+    accentColor: DB32.STEEL_SILVER,
+  },
+  trap_stonefall: {
+    id: 'trap_stonefall',
+    index: 2,
+    label: 'Stonefall Trap',
+    buildCost: [{ kind: 'boulder', count: 1 }],
+    damage: 45,
+    captures: false,
+    overlayId: OVERLAY_TRAP_BASE + 2,
+    accentColor: DB32.BASALT_GREY,
+  },
+};
+
+export interface SpecialBuildingMeta {
+  id: 'trade_post';
+  label: string;
+  footprint: number;
+  buildCost: readonly WorkshopBuildRequirement[];
+  overlayId: number;
+  accentColor: number;
+}
+
+export const BUILDING_META: Record<'trade_post', SpecialBuildingMeta> = {
+  trade_post: {
+    id: 'trade_post',
+    label: 'Trade Post',
+    footprint: 5,
+    buildCost: [{ kind: 'log_or_boulder', count: 3 }],
+    overlayId: OVERLAY_TRADE_POST,
+    accentColor: DB32.BRIGHT_GOLD,
+  },
+};
+
+export const BOUGHKIN_TABOO_KINDS: readonly ItemKindValue[] = [
+  ItemKind.LOG,
+  ItemKind.LEATHER,
+  ItemKind.FUEL,
+] as const;
+
+export const BOUGHKIN_TABOO_MATERIALS: readonly string[] = [
+  'log',
+  'timber',
+  'wood',
+  'bone',
+  'charcoal',
+  'leather',
+  'hide',
+] as const;
+
+export type MerchantMood =
+  | 'ecstatic'
+  | 'pleased'
+  | 'willing'
+  | 'impatient'
+  | 'departed';
+
 

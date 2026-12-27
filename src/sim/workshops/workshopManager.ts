@@ -748,6 +748,19 @@ export class WorkshopManager {
       this.createdWealthMk += getItemValueMk(baseVal, quality) * out.count;
     }
 
+    if (recipe.id === 'butcher_carcass') {
+      itemStore.spawnItem({
+        kind: ItemKind.REFUSE,
+        materialId: MaterialId.SPECKLE_GRANITE,
+        label: 'Bone',
+        x: dropTile.x,
+        y: dropTile.y,
+        z: dropTile.z,
+        stackCount: 2,
+        quality,
+      });
+    }
+
     awardSkillXp(workerSkills, workerSkillXp, recipe.skillId as SkillIdValue, 45, laborManager, workerId);
 
     if (quality === ItemQuality.MASTERCRAFT) {

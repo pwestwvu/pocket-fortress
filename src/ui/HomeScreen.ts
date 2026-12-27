@@ -7,6 +7,7 @@ export interface HomeScreenCallbacks {
   onQuickStart: () => void;
   onLoadSave: () => void;
   onSettings: () => void;
+  onGuide: () => void;
   onDocs: () => void;
 }
 
@@ -39,6 +40,7 @@ export class HomeScreen {
   private quickStartBtn = document.createElement('button');
   private loadSaveBtn = document.createElement('button');
   private settingsBtn = document.createElement('button');
+  private guideBtn = document.createElement('button');
   private docsBtn = document.createElement('button');
 
   private callbacks: HomeScreenCallbacks;
@@ -124,12 +126,17 @@ export class HomeScreen {
     this.settingsBtn.textContent = '⚙ Settings';
     this.bindButton(this.settingsBtn, () => this.callbacks.onSettings());
 
+    this.guideBtn.className = 'home-btn home-btn-half';
+    this.guideBtn.setAttribute('data-testid', 'home-guide-btn');
+    this.guideBtn.textContent = '🧭 Guide';
+    this.bindButton(this.guideBtn, () => this.callbacks.onGuide());
+
     this.docsBtn.className = 'home-btn home-btn-half';
     this.docsBtn.setAttribute('data-testid', 'home-docs-btn');
-    this.docsBtn.textContent = '📖 Docs & Licenses';
+    this.docsBtn.textContent = '📖 Docs';
     this.bindButton(this.docsBtn, () => this.callbacks.onDocs());
 
-    secondaryRow.append(this.settingsBtn, this.docsBtn);
+    secondaryRow.append(this.settingsBtn, this.guideBtn, this.docsBtn);
     actions.append(
       this.continueBtn,
       this.newFortressBtn,

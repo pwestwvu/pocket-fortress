@@ -1,3 +1,122 @@
+export type DocsTabId = 'guide' | 'settings' | 'credits';
+export type GuideSectionId = 'controls' | 'digging' | 'labors' | 'military';
+
+export interface GuideSectionDef {
+  id: GuideSectionId;
+  testId: string;
+  label: string;
+  title: string;
+  summary: string;
+  bullets: readonly { heading: string; text: string }[];
+}
+
+export const GUIDE_SECTIONS: readonly GuideSectionDef[] = [
+  {
+    id: 'controls',
+    testId: 'guide-sec-controls',
+    label: 'Controls & Z-Levels',
+    title: 'Touch Controls & Z-Level Navigation',
+    summary:
+      'Pocket Fortress is built for one-handed portrait and two-handed landscape play across a 40-slice mountain world.',
+    bullets: [
+      {
+        heading: 'Camera Pan & Zoom',
+        text: 'In Look mode, drag with 1 finger to pan smoothly. Pinch with 2 fingers (or scroll on desktop) to zoom between 0.5× and 4×.',
+      },
+      {
+        heading: 'Tap & Long-Press',
+        text: 'Tap any tile or Cragkin settler to open the Inspect Sheet. Press and hold for 450 ms to open the radial tile context menu.',
+      },
+      {
+        heading: 'Z-Rail (Bedrock to Sky)',
+        text: 'Use the ▲ / ▼ buttons or drag the vertical Z-slider on the right edge to step through all 40 depth slices. Tap ⌂Z0 to snap back to the surface.',
+      },
+      {
+        heading: 'Magnifier Loupe & Confirm Bar',
+        text: 'When dragging a designation box in Dig, Build, Zone, or Stockpile mode, a 3× Magnifier Loupe previews exact tiles under your thumb before you tap Apply.',
+      },
+    ],
+  },
+  {
+    id: 'digging',
+    testId: 'guide-sec-digging',
+    label: 'Digging & Stockpiles',
+    title: 'Carving Halls & Organizing Stockpiles',
+    summary:
+      'Shape your mountain hold with designations, connect depth slices with stairs and ramps, and keep supplies flowing.',
+    bullets: [
+      {
+        heading: 'Dig Sub-Tools & Priority (P1–P7)',
+        text: 'Select Dig from the bottom toolbar to Mine stone, Channel downward, carve Ramps or Stairs (▲ / ▼ / ↕), Chop timber, or Gather wild shrubs. Tap P4 to cycle priority from P1 (urgent) to P7.',
+      },
+      {
+        heading: 'Moving Between Slices',
+        text: 'To descend underground, place a Down Stair (▼) or Up/Down Stair (↕) on the surface and an Up/Down Stair on the slice directly below.',
+      },
+      {
+        heading: 'Stockpiles & Hauling',
+        text: 'Paint Food, Wood, Stone, Ore, Goods, or Refuse stockpiles near your workshops. Tap any stockpile and press Edit Stockpile to filter categories, item quality, or workshop links.',
+      },
+      {
+        heading: 'Zones & Farming',
+        text: 'Designate Bedrooms, Dormitories, Dining Halls, Barracks, Infirmaries, Safe Zones, and Farm Plots in Zone mode to keep settlers fed, rested, and sheltered.',
+      },
+    ],
+  },
+  {
+    id: 'labors',
+    testId: 'guide-sec-labors',
+    label: 'Labors & Workshops',
+    title: 'Settler Labors, Workshops & Moods',
+    summary:
+      'Assign specialists, craft tools and furniture, brew drinks, and satisfy your Cragkin colony needs.',
+    bullets: [
+      {
+        heading: 'Auto-Labor & Manual Overrides',
+        text: 'Open Orders → Labors to view the Settler × Labor grid. Auto-Assign balances tasks automatically, or tap any cell to Lock On (✓) or Lock Off (✕) specific duties.',
+      },
+      {
+        heading: 'Workshops & Standing Orders',
+        text: 'Build Woodwright, Stonecutter, Artisan, Still, Kitchen, Butcher’s Block, Tannery, and Smithy stations in Build mode. Queue one-off recipes or automate targets under Standing Orders.',
+      },
+      {
+        heading: 'Needs & Stress',
+        text: 'Cragkin settlers need potable drink (brewed at the Still), prepared meals, and bunks. Unmet needs raise stress, while fine meals, bedrooms, and relics lift morale.',
+      },
+      {
+        heading: 'Inspired Craft & Relics',
+        text: 'Occasionally a skilled settler enters an inspired crafting mood and claims a workshop. Supply their requested materials to forge a named Fortress Relic.',
+      },
+    ],
+  },
+  {
+    id: 'military',
+    testId: 'guide-sec-military',
+    label: 'Military & Trade',
+    title: 'Defense, Squads, Wounds & Caravans',
+    summary:
+      'Protect your hold against predators and Ashfang Horde raiders, heal wounded settlers, and barter with seasonal caravans.',
+    bullets: [
+      {
+        heading: 'Squads & Uniforms',
+        text: 'Open Military → Squads to form up to 4 squads, assign settlers, choose Uniform & Metal Tier (Copper through Steel), and set Train, Station, Patrol, or Attack orders.',
+      },
+      {
+        heading: 'Safe Zone Recall & Traps',
+        text: 'Tap Recall (or Alert: Safe Zone) to pull civilians into designated Safe Zones during raids. Place Cage, Spike, and Stonefall traps along choke points in Build mode.',
+      },
+      {
+        heading: 'Wounds & Infirmary Care',
+        text: 'Combat tracks 8 body zones and blood volume. Build an Infirmary with Infirmary Tables, splints, thread, and cloth so medics can diagnose, suture, splint, and bandage.',
+      },
+      {
+        heading: 'Trade Post & Caravans',
+        text: 'Build a 5×5 Trade Post with a clear 3×3 wagon approach. Seasonal caravans arrive from the Boughkin Conclave (Spring—avoid wood, bone, leather, or charcoal!), Sunreach Freeholds (Summer), and Craghold League (Autumn).',
+      },
+    ],
+  },
+];
+
 export interface DocsDrawerCallbacks {
   onToggleLoupe?: (enabled: boolean) => void;
   onToggleMute?: () => boolean;
@@ -8,26 +127,96 @@ export interface DocsDrawerCallbacks {
 export class DocsDrawer {
   readonly el = document.createElement('section');
   private closeBtn = document.createElement('button');
+  private footerCloseBtn = document.createElement('button');
+  private tabButtons = new Map<DocsTabId, HTMLButtonElement>();
+  private tabPanels = new Map<DocsTabId, HTMLElement>();
+  private guideSectionButtons = new Map<GuideSectionId, HTMLButtonElement>();
+  private guideContentEl = document.createElement('div');
   private loupeBtn = document.createElement('button');
   private muteBtn = document.createElement('button');
+
   private loupeEnabled = true;
 
   constructor(callbacks: DocsDrawerCallbacks = {}) {
     this.el.className = 'docs-drawer';
     this.el.setAttribute('data-testid', 'docs-drawer');
+    this.el.setAttribute('role', 'dialog');
+    this.el.setAttribute('aria-label', 'Guide, Settings & Credits');
 
     const header = document.createElement('div');
     header.className = 'inspect-header';
 
     const title = document.createElement('div');
     title.className = 'inspect-title';
-    title.textContent = 'Pocket Fortress — Guide, Settings & Credits';
+    title.textContent = 'Pocket Fortress — Guide & Menu';
 
+    this.closeBtn.type = 'button';
     this.closeBtn.textContent = '✕ Close';
-    this.closeBtn.setAttribute('data-testid', 'docs-close');
+    this.closeBtn.setAttribute('data-testid', 'docs-close-btn');
     this.closeBtn.addEventListener('click', () => this.hide());
 
     header.append(title, this.closeBtn);
+
+    const tabList = document.createElement('div');
+    tabList.className = 'docs-tabs';
+    tabList.setAttribute('role', 'tablist');
+    tabList.setAttribute('aria-label', 'Menu Sections');
+
+    const tabs: Array<{ id: DocsTabId; testId: string; label: string }> = [
+      { id: 'guide', testId: 'docs-tab-guide', label: '🧭 How to Play' },
+      { id: 'settings', testId: 'docs-tab-settings', label: '⚙ Settings & Saves' },
+      { id: 'credits', testId: 'docs-tab-credits', label: '📜 Credits' },
+    ];
+
+    for (const t of tabs) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'docs-tab';
+      btn.id = `docs-tab-${t.id}`;
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('data-testid', t.testId);
+      btn.setAttribute('aria-selected', 'false');
+      btn.textContent = t.label;
+      btn.addEventListener('click', () => this.setTab(t.id));
+      this.tabButtons.set(t.id, btn);
+      tabList.appendChild(btn);
+    }
+
+    // Panel 1: How to Play
+    const guidePanel = document.createElement('div');
+    guidePanel.className = 'docs-tabpanel';
+    guidePanel.setAttribute('role', 'tabpanel');
+    guidePanel.setAttribute('aria-labelledby', 'docs-tab-guide');
+    guidePanel.setAttribute('data-testid', 'docs-panel-guide');
+
+    const subTabList = document.createElement('div');
+    subTabList.className = 'guide-subtabs';
+    subTabList.setAttribute('role', 'tablist');
+    subTabList.setAttribute('aria-label', 'How to Play Topics');
+
+    for (const sec of GUIDE_SECTIONS) {
+      const sBtn = document.createElement('button');
+      sBtn.type = 'button';
+      sBtn.className = 'guide-subtab';
+      sBtn.setAttribute('role', 'tab');
+      sBtn.setAttribute('data-testid', sec.testId);
+      sBtn.setAttribute('aria-selected', 'false');
+      sBtn.textContent = sec.label;
+      sBtn.addEventListener('click', () => this.setGuideSection(sec.id));
+      this.guideSectionButtons.set(sec.id, sBtn);
+      subTabList.appendChild(sBtn);
+    }
+
+    this.guideContentEl.className = 'guide-content';
+    guidePanel.append(subTabList, this.guideContentEl);
+    this.tabPanels.set('guide', guidePanel);
+
+    // Panel 2: Settings & Saves
+    const settingsPanel = document.createElement('div');
+    settingsPanel.className = 'docs-tabpanel';
+    settingsPanel.setAttribute('role', 'tabpanel');
+    settingsPanel.setAttribute('aria-labelledby', 'docs-tab-settings');
+    settingsPanel.setAttribute('data-testid', 'docs-panel-settings');
 
     const settingsCard = document.createElement('div');
     settingsCard.className = 'docs-card';
@@ -36,6 +225,7 @@ export class DocsDrawer {
     const settingsRow = document.createElement('div');
     settingsRow.className = 'save-slot-actions';
 
+    this.loupeBtn.type = 'button';
     this.loupeBtn.textContent = '🔍 Magnifier Loupe: On';
     this.loupeBtn.className = 'btn-accent';
     this.loupeBtn.setAttribute('data-testid', 'loupe-toggle');
@@ -49,6 +239,7 @@ export class DocsDrawer {
       callbacks.onToggleLoupe?.(this.loupeEnabled);
     });
 
+    this.muteBtn.type = 'button';
     this.muteBtn.textContent = '🔊 Audio: On';
     this.muteBtn.className = 'btn-accent';
     this.muteBtn.setAttribute('data-testid', 'docs-mute-btn');
@@ -59,6 +250,7 @@ export class DocsDrawer {
     });
 
     const openSavesBtn = document.createElement('button');
+    openSavesBtn.type = 'button';
     openSavesBtn.textContent = '💾 Colony Saves & .pfsave';
     openSavesBtn.setAttribute('data-testid', 'docs-open-saves');
     openSavesBtn.addEventListener('click', () => {
@@ -67,6 +259,7 @@ export class DocsDrawer {
     });
 
     const openWorldGenBtn = document.createElement('button');
+    openWorldGenBtn.type = 'button';
     openWorldGenBtn.textContent = '🌍 New World & Embark';
     openWorldGenBtn.className = 'btn-confirm';
     openWorldGenBtn.setAttribute('data-testid', 'open-worldgen-btn');
@@ -78,24 +271,22 @@ export class DocsDrawer {
     settingsRow.append(this.loupeBtn, this.muteBtn, openSavesBtn, openWorldGenBtn);
     settingsCard.append(settingsHeading, settingsRow);
 
-    const controlsCard = document.createElement('div');
-    controlsCard.className = 'docs-card';
-    controlsCard.innerHTML = `
-      <h3>Touch Controls (iPhone &amp; Desktop)</h3>
-      <div>• <strong>1-Finger Drag (Look):</strong> Pan camera with gentle inertia</div>
-      <div>• <strong>2-Finger Pinch / Wheel:</strong> Smooth pixel-crisp zoom (0.5× – 4×)</div>
-      <div>• <strong>Tap (&lt;250 ms):</strong> Inspect Cragkin settler or terrain tile</div>
-      <div>• <strong>Long-Press (450 ms):</strong> Radial ring + tile context menu</div>
-      <div>• <strong>Tool Mode + Drag:</strong> Sub-tool flyout, 3× Magnifier Loupe, Confirm Bar</div>
-      <div>• <strong>Z-Rail (▲ / ▼ / ⌂Z0):</strong> Step across full 40-slice fortress (Bedrock to Sky)</div>
-    `;
-
     const loreCard = document.createElement('div');
     loreCard.className = 'docs-card';
     loreCard.innerHTML = `
-      <h3>M1 Fortress Engine &amp; Offline PWA</h3>
-      <div>Guiding 7 <strong>Cragkin</strong> settlers across a 96×96×40 world in a dedicated Web Worker at 10 Hz with zero-copy transferable diffs, IndexedDB autosave, and portable .pfsave export.</div>
+      <h3>Fortress Engine &amp; Offline PWA</h3>
+      <div>Guiding <strong>Cragkin</strong> settlers across a 96×96×40 world in a dedicated Web Worker at 10 Hz with zero-copy transferable diffs, IndexedDB autosave, and portable .pfsave export.</div>
     `;
+
+    settingsPanel.append(settingsCard, loreCard);
+    this.tabPanels.set('settings', settingsPanel);
+
+    // Panel 3: Credits
+    const creditsPanel = document.createElement('div');
+    creditsPanel.className = 'docs-tabpanel';
+    creditsPanel.setAttribute('role', 'tabpanel');
+    creditsPanel.setAttribute('aria-labelledby', 'docs-tab-credits');
+    creditsPanel.setAttribute('data-testid', 'docs-panel-credits');
 
     const creditsCard = document.createElement('div');
     creditsCard.className = 'docs-card';
@@ -103,9 +294,75 @@ export class DocsDrawer {
       <h3>Credits &amp; CC0 Licenses</h3>
       <div>• <strong>Visuals:</strong> Kenney CC0 1.0 (Roguelike/RPG, Caves &amp; Dungeons, Tiny Town, Tiny Dungeon) quantized to DawnBringer 32</div>
       <div>• <strong>Audio:</strong> Juhani Junkala 512 Retro SFX (CC0 1.0) &amp; Project-Original 16-bit PCM .wav ambient</div>
+      <div>• <strong>Clean-Room Design:</strong> All mechanics, Cragkin lore, species, and UI prose are original to Pocket Fortress.</div>
     `;
+    creditsPanel.append(creditsCard);
+    this.tabPanels.set('credits', creditsPanel);
 
-    this.el.append(header, settingsCard, controlsCard, loreCard, creditsCard);
+    const footer = document.createElement('div');
+    footer.className = 'docs-footer';
+    this.footerCloseBtn.type = 'button';
+    this.footerCloseBtn.textContent = 'Return to Fortress';
+    this.footerCloseBtn.setAttribute('data-testid', 'docs-close');
+    this.footerCloseBtn.addEventListener('click', () => this.hide());
+    footer.appendChild(this.footerCloseBtn);
+
+    this.el.append(header, tabList, guidePanel, settingsPanel, creditsPanel, footer);
+
+    this.setGuideSection('controls');
+    this.setTab('settings');
+  }
+
+  setTab(tab: DocsTabId): void {
+    for (const [id, btn] of this.tabButtons.entries()) {
+      const selected = id === tab;
+      btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+      if (selected) {
+        btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    }
+    for (const [id, panel] of this.tabPanels.entries()) {
+      panel.hidden = id !== tab;
+    }
+  }
+
+  setGuideSection(sectionId: GuideSectionId): void {
+    for (const [id, btn] of this.guideSectionButtons.entries()) {
+      const selected = id === sectionId;
+      btn.setAttribute('aria-selected', selected ? 'true' : 'false');
+      if (selected) {
+        btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    }
+    const def = GUIDE_SECTIONS.find((s) => s.id === sectionId) ?? GUIDE_SECTIONS[0];
+    this.guideContentEl.innerHTML = '';
+
+    const card = document.createElement('div');
+    card.className = 'docs-card guide-section-card';
+    card.setAttribute('data-testid', 'guide-active-card');
+
+    const h3 = document.createElement('h3');
+    h3.textContent = def.title;
+
+    const intro = document.createElement('p');
+    intro.className = 'guide-summary';
+    intro.textContent = def.summary;
+
+    const list = document.createElement('div');
+    list.className = 'guide-bullets';
+    for (const b of def.bullets) {
+      const row = document.createElement('div');
+      row.className = 'guide-bullet-item';
+      const strong = document.createElement('strong');
+      strong.textContent = `${b.heading}: `;
+      const span = document.createElement('span');
+      span.textContent = b.text;
+      row.append(strong, span);
+      list.appendChild(row);
+    }
+
+    card.append(h3, intro, list);
+    this.guideContentEl.appendChild(card);
   }
 
   setMuted(muted: boolean): void {
@@ -114,7 +371,8 @@ export class DocsDrawer {
     this.muteBtn.className = muted ? 'btn-muted' : 'btn-accent';
   }
 
-  show(): void {
+  show(tab: DocsTabId = 'settings'): void {
+    this.setTab(tab);
     this.el.classList.add('open');
   }
 

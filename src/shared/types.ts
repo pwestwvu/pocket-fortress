@@ -1,6 +1,7 @@
 import type {
   AutoPauseHookId,
   BiomeIdValue,
+  BodyZoneId,
   BreakdownState,
   ContainerKindValue,
   CropId,
@@ -8,13 +9,18 @@ import type {
   ItemKindValue,
   ItemQualityValue,
   LaborIdValue,
+  MerchantMood,
+  MetalTierPreference,
   RoomGradeName,
   SeasonName,
   SkillIdValue,
+  SquadSchedule,
   StockpileCategoryValue,
   StrangeMoodKind,
   Temperament,
+  UniformPresetId,
   WorkshopKind,
+  WoundKind,
   ZoneKind,
 } from './constants';
 
@@ -207,6 +213,70 @@ export interface InspectedTileInfo {
   farmPlotId?: number | null;
 }
 
+export interface WoundSummary {
+  id: number;
+  zone: BodyZoneId;
+  kind: WoundKind;
+  severity: number;
+  treated: boolean;
+  sutured: boolean;
+  splinted: boolean;
+  bandaged: boolean;
+}
+
+export interface SquadSummary {
+  id: number;
+  name: string;
+  memberIds: number[];
+  uniform: UniformPresetId;
+  metalPref: MetalTierPreference;
+  schedule: SquadSchedule;
+  orderTarget?: { x: number; y: number; z: number };
+}
+
+export interface CombatLogEntry {
+  id: number;
+  tick: number;
+  attacker: string;
+  defender: string;
+  weapon: string;
+  hitZone: string;
+  defenseResult: 'hit' | 'dodged' | 'blocked' | 'parried';
+  woundApplied?: string;
+  summary: string;
+}
+
+export interface TradeOfferItem {
+  id: number;
+  label: string;
+  kind: ItemKindValue;
+  valueMk: number;
+  stackCount: number;
+  tabooForBoughkin: boolean;
+}
+
+export interface TradeStateSummary {
+  hasTradePost: boolean;
+  wagonPathClear: boolean;
+  activeCaravan: {
+    factionId: FactionIdValue;
+    factionName: string;
+    isPackBeast: boolean;
+    mood: MerchantMood;
+    patiencePct: number;
+    minProfitRatio: number;
+    arrivalTick: number;
+    departureTick: number;
+    goods: TradeOfferItem[];
+    stagedOfferIds: number[];
+    requestedIds: number[];
+    offeredMk: number;
+    requestedMk: number;
+    profitRatio: number;
+    appraisesExact: boolean;
+  } | null;
+}
+
 export interface InspectedEntityInfo {
   kind: 'entity';
   id: number;
@@ -221,6 +291,10 @@ export interface InspectedEntityInfo {
   hungerPct: number;
   restPct: number;
   moodLabel: string;
+  entityKind?: 'settler' | 'wildlife' | 'raider' | 'trader';
+  bloodPct?: number;
+  wounds?: WoundSummary[];
+  squadName?: string;
   equippedTool?: string | null;
   carriedItem?: string | null;
   assignedLabors?: string[];
@@ -287,6 +361,12 @@ export interface UiSnapshot {
   createdWealthMk?: number;
   currentSeason?: SeasonName;
   autoPauseModal?: AutoPauseModalInfo | null;
+  squads?: SquadSummary[];
+  safeZoneAlert?: boolean;
+  combatLog?: CombatLogEntry[];
+  trade?: TradeStateSummary;
+  wildlifeCount?: number;
+  raiderCount?: number;
 }
 
 export interface WorldCell {

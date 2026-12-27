@@ -1,10 +1,14 @@
 import {
+  BIOME_NAMES,
+  BiomeId,
+  type BiomeIdValue,
   CHUNK_SIZE,
   CHUNK_TILES,
   CHUNKS_PER_AXIS,
   DAYS_PER_MONTH,
   DesignationType,
   ENTITY_RECORD_BYTES,
+  EntityKind,
   FULL_CHUNK_BYTES,
   ItemKind,
   LaborId,
@@ -12,6 +16,7 @@ import {
   MAP_HEIGHT,
   MAP_WIDTH,
   MATERIAL_NAMES,
+  MAX_SETTLERS_CAP,
   MONTH_NAMES,
   MONTHS_PER_YEAR,
   MaterialId,
@@ -54,6 +59,7 @@ import type {
   WorldCell,
   WorldChronicle,
 } from '../shared/types';
+import { CombatManager } from './combat/combatManager';
 import { FarmManager, getSeasonForTick } from './farming/farmManager';
 import {
   evaluateEmbarkSite,
@@ -79,6 +85,7 @@ import {
   resolveDesignationType,
 } from './jobs/jobManager';
 import { LaborManager, type SettlerLaborRecord } from './labors/laborManager';
+import { MilitaryManager, isTrapKind } from './military/militaryManager';
 import { NeedsMoodManager } from './needs/needsMoodManager';
 import { type Coord3D, RegionGraph } from './path/regionGraph';
 import { RoomManager, isFurnitureKind } from './rooms/roomManager';
@@ -92,6 +99,8 @@ import {
   type StockpileZone,
   overlayIdForStockpileMask,
 } from './stockpiles/stockpileManager';
+import { TradeManager } from './trade/tradeManager';
+import { WildlifeManager } from './wildlife/wildlifeManager';
 import { getTopSkillsForEntity } from './workshops/skillQuality';
 import { WorkshopManager, isWorkshopKind } from './workshops/workshopManager';
 import { WorldGrid } from './world/WorldGrid';
@@ -132,6 +141,10 @@ export class SimEngine {
   readonly roomManager = new RoomManager();
   readonly farmManager = new FarmManager();
   readonly needsMoodManager = new NeedsMoodManager();
+  readonly combatManager = new CombatManager();
+  readonly wildlifeManager = new WildlifeManager();
+  readonly militaryManager = new MilitaryManager();
+  readonly tradeManager = new TradeManager();
 
   private rng = new Mulberry32(1337);
   private seed = 1337;
@@ -225,6 +238,10 @@ export class SimEngine {
     this.roomManager.clear();
     this.farmManager.clear();
     this.needsMoodManager.clear();
+    this.combatManager.clear();
+    this.wildlifeManager.clear();
+    this.militaryManager.clear();
+    this.tradeManager.clear();
     this.laborDirty = true;
 
     this.grid.clear();
@@ -722,9 +739,22 @@ export class SimEngine {
         this.roomManager.clear();
         this.farmManager.clear();
         this.needsMoodManager.clear();
+        this.combatManager.clear();
+        this.wildlifeManager.clear();
+        this.militaryManager.clear();
+        this.tradeManager.clear();
         this.laborDirty = true;
 
         const local = generateLocalMap(this.grid, embarkSeed, preview, selected);
+        const biomeIds: BiomeIdValue[] = [];
+        for (const [bId, bName] of Object.entries(BIOME_NAMES)) {
+          if (preview.biomes.includes(bName)) {
+            biomeIds.push(Number(bId) as BiomeIdValue);
+          }
+        }
+        this.wildlifeManager.setLocalBiomes(
+          biomeIds.length > 0 ? biomeIds : [BiomeId.FOREST, BiomeId.GRASSLAND]
+        );
         this.regionGraph.rebuildAll(this.grid);
         this.surfaceZ = local.surfaceZ;
         this.minZ = 0;
@@ -904,6 +934,31 @@ export class SimEngine {
           }
           this.roomManager.recomputeAllZones(this.grid, tz);
           markDirty(tx, ty, tz);
+        } else if (cmd.category === 'trade_post' || cmd.kind === 'trade_post') {
+          this.tradeManager.placeTradePost(
+            this.grid,
+            this.itemStore,
+            tx,
+            ty,
+            tz,
+            markDirty,
+            this.alerts,
+            this.tickCount
+          );
+        } else if (cmd.category === 'trap' || isTrapKind(cmd.kind)) {
+          if (isTrapKind(cmd.kind)) {
+            this.militaryManager.placeTrap(
+              this.grid,
+              this.itemStore,
+              cmd.kind,
+              tx,
+              ty,
+              tz,
+              markDirty,
+              this.alerts,
+              this.tickCount
+            );
+          }
         }
         return [this.flushFrameDelta(true)];
       }
@@ -1073,6 +1128,31 @@ export class SimEngine {
         return [this.flushFrameDelta(true)];
       }
 
+      case 'MILITARY_COMMAND': {
+        this.militaryManager.handleCommand(
+          cmd.action,
+          cmd.squadId,
+          cmd.payload,
+          this.laborManager,
+          this.alerts,
+          this.tickCount
+        );
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'TRADE_ACTION': {
+        this.tradeManager.handleAction(
+          cmd.action,
+          cmd.offerItemIds,
+          cmd.requestItemIds,
+          this.itemStore,
+          this.alerts,
+          this.tickCount,
+          (deltaMk) => this.workshopManager.addCreatedWealthMk(deltaMk)
+        );
+        return [this.flushFrameDelta(true)];
+      }
+
       case 'INSPECT_AT': {
         this.inspectAt(cmd.x, cmd.y, cmd.z);
         return [this.flushFrameDelta(true)];
@@ -1118,6 +1198,10 @@ export class SimEngine {
             rooms: this.roomManager.serialize(),
             farming: this.farmManager.serialize(),
             needs: this.needsMoodManager.serialize(),
+            wildlife: this.wildlifeManager.serialize(),
+            combat: this.combatManager.serialize(),
+            military: this.militaryManager.serialize(),
+            trade: this.tradeManager.serialize(),
           },
           this.grid
         );
@@ -1212,6 +1296,18 @@ export class SimEngine {
         );
         this.needsMoodManager.restore(
           meta.needs as Parameters<NeedsMoodManager['restore']>[0]
+        );
+        this.wildlifeManager.restore(
+          meta.wildlife as Parameters<WildlifeManager['restore']>[0]
+        );
+        this.combatManager.restore(
+          meta.combat as Parameters<CombatManager['restore']>[0]
+        );
+        this.militaryManager.restore(
+          meta.military as Parameters<MilitaryManager['restore']>[0]
+        );
+        this.tradeManager.restore(
+          meta.trade as Parameters<TradeManager['restore']>[0]
         );
 
         // Ensure regionGraph is valid if save predated M3 regionId population
@@ -1341,6 +1437,76 @@ export class SimEngine {
       this.updateSettler(settler, occupiedSet);
     }
 
+    const onSettlerDeath = (unitId: number, dx: number, dy: number, dz: number) => {
+      this.handleSettlerDeath(unitId, dx, dy, dz);
+    };
+
+    this.combatManager.stepTick(
+      this.entities,
+      this.tickCount,
+      this.roomManager,
+      this.itemStore,
+      this.laborManager,
+      this.needsMoodManager,
+      this.alerts,
+      onSettlerDeath
+    );
+
+    this.wildlifeManager.stepTick(
+      this.grid,
+      this.surfaceZ,
+      this.tickCount,
+      this.rng,
+      this.entities,
+      this.itemStore,
+      this.combatManager,
+      this.laborManager,
+      this.needsMoodManager,
+      this.alerts,
+      onSettlerDeath
+    );
+
+    this.militaryManager.stepTick(
+      this.grid,
+      this.surfaceZ,
+      this.tickCount,
+      this.rng,
+      this.entities,
+      this.workshopManager.getCreatedWealthMk(),
+      this.itemStore,
+      this.roomManager,
+      this.combatManager,
+      this.wildlifeManager,
+      this.laborManager,
+      this.needsMoodManager,
+      this.regionGraph,
+      this.alerts,
+      markDirty,
+      onSettlerDeath,
+      (modal, reason) => {
+        this.needsMoodManager.setAutoPauseModal(modal);
+        this.paused = true;
+        this.pauseReason = reason;
+      }
+    );
+
+    this.tradeManager.stepTick(
+      this.grid,
+      this.tickCount,
+      this.rng,
+      this.militaryManager.hasActiveSiege(),
+      this.workshopManager.getCreatedWealthMk(),
+      this.entities.filter((e) => e.hpPct > 0).length,
+      this.roomManager,
+      this.alerts,
+      (modal, reason) => {
+        this.needsMoodManager.setAutoPauseModal(modal);
+        this.paused = true;
+        this.pauseReason = reason;
+      },
+      (count) => this.spawnMigrantWave(count)
+    );
+
     this.designatedDigCount = this.jobManager
       .getJobs()
       .filter((j) => j.kind === 'designation').length;
@@ -1458,6 +1624,25 @@ export class SimEngine {
 
     if (s.pauseTicks > 0) {
       s.pauseTicks -= 1;
+      s.badge = SpriteId.BADGE_IDLE;
+      return;
+    }
+
+    if (this.combatManager.isUnconscious(s.id) || this.combatManager.isStunned(s.id)) {
+      s.badge = SpriteId.BADGE_IDLE;
+      return;
+    }
+
+    if (
+      this.militaryManager.isSoldierOnDuty(s.id) ||
+      (this.militaryManager.isSafeZoneAlert() &&
+        this.roomManager.getZones().some((z) => z.kind === 'safe_zone'))
+    ) {
+      return;
+    }
+
+    if (this.combatManager.hasArmOrHandFracture(s.id)) {
+      s.task = 'Injured (Arm/Hand Fracture)';
       s.badge = SpriteId.BADGE_IDLE;
       return;
     }
@@ -1849,10 +2034,33 @@ export class SimEngine {
     const tz = Math.max(this.minZ, Math.min(this.maxZ, Math.floor(z)));
 
     const entity = this.entities.find(
-      (e) => e.z === tz && Math.abs(e.x - tx) <= 0 && Math.abs(e.y - ty) <= 0
+      (e) => e.z === tz && e.x === tx && e.y === ty
     );
     if (entity) {
       this.inspectedEntityId = entity.id;
+      this.inspectedTile = null;
+      return;
+    }
+
+    const raider = this.militaryManager.getRaiderAt(tx, ty, tz);
+    if (raider) {
+      this.inspectedEntityId = raider.id;
+      this.inspectedTile = null;
+      return;
+    }
+
+    const wild = this.wildlifeManager.getAnimalAt(tx, ty, tz);
+    if (wild) {
+      this.inspectedEntityId = wild.id;
+      this.inspectedTile = null;
+      return;
+    }
+
+    const trader = this.tradeManager
+      .getTraders()
+      .find((t) => t.z === tz && t.x === tx && t.y === ty);
+    if (trader) {
+      this.inspectedEntityId = trader.id;
       this.inspectedTile = null;
       return;
     }
@@ -1999,6 +2207,78 @@ export class SimEngine {
             delta: t.delta,
           })),
           topSkills: getTopSkillsForEntity(e.skills, mental.skillXp, 4),
+          entityKind: 'settler',
+          bloodPct: this.combatManager.getBloodPct(e.id),
+          wounds: this.combatManager.getWoundSummaries(e.id),
+          squadName: this.militaryManager.getSquadNameForUnit(e.id),
+        };
+      }
+
+      const raider = this.militaryManager
+        .getRaiders()
+        .find((r) => r.id === this.inspectedEntityId);
+      if (raider) {
+        return {
+          kind: 'entity',
+          id: raider.id,
+          name: raider.label,
+          role: 'Ashfang Raider',
+          task: raider.isRanged ? 'Skirmishing' : 'Raiding',
+          x: raider.x,
+          y: raider.y,
+          z: raider.z,
+          hpPct: raider.hpPct,
+          thirstPct: 100,
+          hungerPct: 100,
+          restPct: 100,
+          moodLabel: 'Hostile',
+          entityKind: 'raider',
+          bloodPct: this.combatManager.getBloodPct(raider.id),
+          wounds: this.combatManager.getWoundSummaries(raider.id),
+        };
+      }
+
+      const wild = this.wildlifeManager.getAnimalById(this.inspectedEntityId);
+      if (wild) {
+        return {
+          kind: 'entity',
+          id: wild.id,
+          name: wild.label,
+          role: `Wildlife (${wild.category})`,
+          task: wild.fleeing ? 'Fleeing' : wild.aggressive ? 'Stalking' : 'Roaming',
+          x: wild.x,
+          y: wild.y,
+          z: wild.z,
+          hpPct: wild.hpPct,
+          thirstPct: 100,
+          hungerPct: 100,
+          restPct: 100,
+          moodLabel: wild.aggressive ? 'Aggressive' : 'Wild',
+          entityKind: 'wildlife',
+          bloodPct: this.combatManager.getBloodPct(wild.id),
+          wounds: this.combatManager.getWoundSummaries(wild.id),
+        };
+      }
+
+      const trader = this.tradeManager
+        .getTraders()
+        .find((t) => t.id === this.inspectedEntityId);
+      if (trader) {
+        return {
+          kind: 'entity',
+          id: trader.id,
+          name: trader.name,
+          role: trader.isPackBeast ? 'Pack Beast' : 'Caravan Merchant',
+          task: 'Trading at Trade Post',
+          x: trader.x,
+          y: trader.y,
+          z: trader.z,
+          hpPct: trader.hpPct,
+          thirstPct: 100,
+          hungerPct: 100,
+          restPct: 100,
+          moodLabel: 'Neutral',
+          entityKind: 'trader',
         };
       }
     }
@@ -2171,18 +2451,26 @@ export class SimEngine {
     }
     this.dirtyCells.clear();
 
-    const recordsBuffer = new ArrayBuffer(this.entities.length * ENTITY_RECORD_BYTES);
+    const animals = this.wildlifeManager.getAnimals();
+    const raiders = this.militaryManager.getRaiders();
+    const traders = this.tradeManager.getTraders();
+    const totalEntities =
+      this.entities.length + animals.length + raiders.length + traders.length;
+
+    const recordsBuffer = new ArrayBuffer(totalEntities * ENTITY_RECORD_BYTES);
     const recordsView = new DataView(recordsBuffer);
     let idleCount = 0;
-    this.entities.forEach((e, idx) => {
+    let recIdx = 0;
+
+    for (const e of this.entities) {
       if (e.badge === SpriteId.BADGE_IDLE) idleCount += 1;
-      writeEntityRecord(recordsView, idx, {
+      writeEntityRecord(recordsView, recIdx++, {
         id: e.id,
         sprite: e.sprite,
         xFp: e.xFp,
         yFp: e.yFp,
         z: e.z,
-        kind: 1,
+        kind: EntityKind.SETTLER,
         facing: e.facing,
         selected: this.inspectedEntityId === e.id,
         hostile: false,
@@ -2190,22 +2478,85 @@ export class SimEngine {
         status: e.badge === SpriteId.BADGE_IDLE ? 1 : 0,
         badge: e.badge,
       });
-    });
+    }
 
-    const removedIdsBuffer = new ArrayBuffer(0);
+    for (const a of animals) {
+      writeEntityRecord(recordsView, recIdx++, {
+        id: a.id,
+        sprite: a.sprite,
+        xFp: a.xFp,
+        yFp: a.yFp,
+        z: a.z,
+        kind: EntityKind.WILDLIFE,
+        facing: a.facing,
+        selected: this.inspectedEntityId === a.id,
+        hostile: a.aggressive,
+        hpPct: a.hpPct,
+        status: 0,
+        badge: 0,
+      });
+    }
+
+    for (const r of raiders) {
+      writeEntityRecord(recordsView, recIdx++, {
+        id: r.id,
+        sprite: r.sprite,
+        xFp: r.xFp,
+        yFp: r.yFp,
+        z: r.z,
+        kind: EntityKind.RAIDER,
+        facing: r.facing,
+        selected: this.inspectedEntityId === r.id,
+        hostile: true,
+        hpPct: r.hpPct,
+        status: 0,
+        badge: 0,
+      });
+    }
+
+    for (const t of traders) {
+      writeEntityRecord(recordsView, recIdx++, {
+        id: t.id,
+        sprite: t.sprite,
+        xFp: t.xFp,
+        yFp: t.yFp,
+        z: t.z,
+        kind: t.isPackBeast ? EntityKind.PACK_BEAST : EntityKind.TRADER,
+        facing: t.facing,
+        selected: this.inspectedEntityId === t.id,
+        hostile: false,
+        hpPct: t.hpPct,
+        status: 0,
+        badge: 0,
+      });
+    }
+
+    const removedIds = [
+      ...this.wildlifeManager.drainRemovedIds(),
+      ...this.militaryManager.drainRemovedIds(),
+      ...this.tradeManager.drainRemovedIds(),
+    ];
+    const removedIdsBuffer = new ArrayBuffer(removedIds.length * 4);
+    if (removedIds.length > 0) {
+      const remView = new DataView(removedIdsBuffer);
+      for (let i = 0; i < removedIds.length; i++) {
+        remView.setUint32(i * 4, removedIds[i] >>> 0, true);
+      }
+    }
+
     let metaUpserts: EntityMetaEntry[] | undefined;
     if (this.metaDirty) {
       metaUpserts = this.entities.map((e) => ({
         id: e.id,
         name: e.name,
         role: e.role,
-        kind: 1,
+        kind: EntityKind.SETTLER,
       }));
       this.metaDirty = false;
     }
 
     const entities: EntityDelta = {
-      count: this.entities.length,
+      count: totalEntities,
       recordsBuffer,
       removedIdsBuffer,
       metaUpserts,
@@ -2218,6 +2569,12 @@ export class SimEngine {
       includeSnapshot && this.selectedStockpileId !== null
         ? stockpiles?.find((z) => z.id === this.selectedStockpileId) ?? null
         : null;
+
+    const hasAppraiser = includeSnapshot
+      ? this.entities.some(
+          (e) => e.hpPct > 0 && (e.skills?.[SkillId.APPRAISAL] ?? 0) > 0
+        )
+      : false;
 
     const snapshot: UiSnapshot | undefined = includeSnapshot
       ? {
@@ -2257,6 +2614,12 @@ export class SimEngine {
           createdWealthMk: this.workshopManager.getCreatedWealthMk(),
           currentSeason: getSeasonForTick(this.tickCount),
           autoPauseModal: this.needsMoodManager.getAutoPauseModal(),
+          squads: this.militaryManager.getSquads(),
+          safeZoneAlert: this.militaryManager.isSafeZoneAlert(),
+          combatLog: this.combatManager.getCombatLog(),
+          trade: this.tradeManager.toSummary(this.grid, this.itemStore, hasAppraiser),
+          wildlifeCount: animals.length,
+          raiderCount: raiders.length,
         }
       : undefined;
 
@@ -2267,5 +2630,105 @@ export class SimEngine {
       entities,
       snapshot,
     };
+  }
+
+  private handleSettlerDeath(unitId: number, x: number, y: number, z: number): void {
+    const s = this.entities.find((e) => e.id === unitId);
+    if (!s) return;
+    s.hpPct = 0;
+    s.task = 'Deceased';
+    s.badge = 0;
+    this.alerts.unshift({
+      id: `death-${this.tickCount}-${unitId}`,
+      tick: this.tickCount,
+      severity: 'critical',
+      text: `${s.name} has died!`,
+      x,
+      y,
+      z,
+    });
+    this.needsMoodManager.setAutoPauseModal({
+      hook: 'SETTLER_DIED',
+      title: 'Settler Died',
+      detail: `${s.name} (${s.role}) perished at (${x}, ${y}, Z${z - this.surfaceZ}).`,
+      x,
+      y,
+      z,
+    });
+    this.paused = true;
+    this.pauseReason = 'Settler Died';
+  }
+
+  spawnMigrantWave(count: number): SettlerEntity[] {
+    const livingPop = this.entities.filter((e) => e.hpPct > 0).length;
+    const allowed = Math.max(0, Math.min(count, MAX_SETTLERS_CAP - livingPop));
+    if (allowed <= 0) return [];
+
+    const migrantRoles = [
+      { role: 'Miner', sprite: SpriteId.SETTLER_MINER },
+      { role: 'Woodwright', sprite: SpriteId.SETTLER_WOODWRIGHT },
+      { role: 'Stonecutter', sprite: SpriteId.SETTLER_STONECUTTER },
+      { role: 'Crossbowman', sprite: SpriteId.SETTLER_MINER },
+      { role: 'Medic', sprite: SpriteId.SETTLER_WOODWRIGHT },
+    ];
+    const migrantNames = [
+      'Durin', 'Helga', 'Torin', 'Bryn', 'Garrick',
+      'Vesper', 'Roric', 'Nora', 'Thane', 'Astrid',
+    ];
+
+    let maxId = this.entities.reduce((m, e) => Math.max(m, e.id), 0);
+    const spawned: SettlerEntity[] = [];
+
+    for (let i = 0; i < allowed; i++) {
+      maxId += 1;
+      const rm = migrantRoles[(maxId + i) % migrantRoles.length];
+      const name = `${migrantNames[(maxId + i) % migrantNames.length]} Cragkin`;
+      const mx = Math.max(2, Math.min(MAP_WIDTH - 3, 2 + (i % 5)));
+      const my = Math.max(2, Math.min(MAP_HEIGHT - 3, 45 + (i % 6)));
+      const skills = this.defaultSkillsForRole(rm.role);
+      if (rm.role === 'Medic') skills[SkillId.MEDICINE] = 2;
+      if (rm.role === 'Crossbowman') skills[SkillId.CROSSBOW_COMBAT] = 2;
+
+      this.laborManager.registerSettler(maxId, name, rm.role, skills, maxId % 3);
+      const settler: SettlerEntity = {
+        id: maxId,
+        name,
+        role: rm.role,
+        sprite: rm.sprite,
+        x: mx,
+        y: my,
+        z: this.surfaceZ,
+        xFp: mx * 256,
+        yFp: my * 256,
+        facing: 1,
+        hpPct: 100,
+        thirst: 150,
+        hunger: 150,
+        rest: 150,
+        task: 'Arrived in Migrant Wave',
+        badge: 0,
+        targetX: mx,
+        targetY: my,
+        targetZ: this.surfaceZ,
+        workProgress: 0,
+        pauseTicks: 0,
+        skills: skills as Record<number, number>,
+      };
+      this.entities.push(settler);
+      spawned.push(settler);
+    }
+
+    this.laborDirty = true;
+    this.metaDirty = true;
+    this.alerts.unshift({
+      id: `migrants-${this.tickCount}`,
+      tick: this.tickCount,
+      severity: 'info',
+      text: `${spawned.length} Cragkin migrants arrived!`,
+      x: spawned[0]?.x ?? 4,
+      y: spawned[0]?.y ?? 48,
+      z: this.surfaceZ,
+    });
+    return spawned;
   }
 }

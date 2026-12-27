@@ -1,6 +1,9 @@
 import {
+  BUILDING_META,
   FURNITURE_KINDS,
   FURNITURE_META,
+  TRAP_KINDS,
+  TRAP_META,
   WORKSHOP_KINDS,
   WORKSHOP_META,
   ZONE_KINDS,
@@ -18,7 +21,9 @@ const BUILD_SUBTOOLS: SubToolDef[] = [
   { id: 'floor', label: 'Floor' },
   { id: 'door', label: 'Door' },
   ...WORKSHOP_KINDS.map((k) => ({ id: k, label: WORKSHOP_META[k].label })),
+  { id: 'trade_post', label: BUILDING_META.trade_post.label },
   ...FURNITURE_KINDS.map((k) => ({ id: k, label: FURNITURE_META[k].label })),
+  ...TRAP_KINDS.map((k) => ({ id: k, label: TRAP_META[k].label })),
 ];
 
 const ZONE_SUBTOOLS: SubToolDef[] = [
@@ -65,6 +70,7 @@ const SUBTOOLS_BY_MODE: Record<Exclude<ToolMode, 'look'>, SubToolDef[]> = {
     { id: 'station', label: 'Station' },
     { id: 'patrol', label: 'Patrol' },
     { id: 'recall', label: 'Recall' },
+    { id: 'combat_log', label: 'Combat Log' },
   ],
 };
 

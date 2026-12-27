@@ -4,6 +4,7 @@ import { PixiRenderer } from '../render/PixiRenderer';
 import {
   FURNITURE_KINDS,
   type FurnitureKind,
+  TRAP_KINDS,
   WORKSHOP_KINDS,
   type WorkshopKind,
   ZONE_KINDS,
@@ -21,10 +22,12 @@ import { HomeScreen } from './HomeScreen';
 import { InspectSheet } from './InspectSheet';
 import { LaborModal } from './LaborModal';
 import { MagnifierLoupe } from './MagnifierLoupe';
+import { MilitaryModal } from './MilitaryModal';
 import { SaveModal } from './SaveModal';
 import { StockpileModal } from './StockpileModal';
 import { SubToolFlyout } from './SubToolFlyout';
 import { TopBar } from './TopBar';
+import { TradeModal } from './TradeModal';
 import { WorkshopModal } from './WorkshopModal';
 import { WorldGenModal } from './WorldGenModal';
 import { ZoneModal } from './ZoneModal';
@@ -61,12 +64,18 @@ export class AppShell {
   private stockpileModal: StockpileModal;
   private workshopModal: WorkshopModal;
   private zoneModal: ZoneModal;
+  private militaryModal: MilitaryModal;
+  private tradeModal: TradeModal;
   private autoPauseModal: AutoPauseModal;
   private homeScreen: HomeScreen;
 
   private mode: ToolMode = 'look';
   private pendingRect: TileRect | null = null;
   private pendingOpenCustomStockpile = false;
+  private pendingMilitaryOrder: {
+    squadId: number;
+    action: 'station' | 'patrol' | 'attack';
+  } | null = null;
   private snapshot: UiSnapshot | null = null;
   private worldInitPosted = false;
   private desiredPaused = false;
@@ -228,11 +237,15 @@ export class AppShell {
       },
       onSettings: () => {
         void this.audio.play('tap');
-        this.docsDrawer.show();
+        this.docsDrawer.show('settings');
+      },
+      onGuide: () => {
+        void this.audio.play('tap');
+        this.docsDrawer.show('guide');
       },
       onDocs: () => {
         void this.audio.play('tap');
-        this.docsDrawer.show();
+        this.docsDrawer.show('credits');
       },
     });
 
@@ -284,6 +297,93 @@ export class AppShell {
       onDeleteZone: (zoneId) => {
         void this.audio.play('cancel');
         this.postCommand({ type: 'DELETE_ZONE', zoneId });
+      },
+    });
+
+    this.militaryModal = new MilitaryModal({
+      onCreateSquad: (name) => {
+        void this.audio.play('confirm');
+        this.postCommand({ type: 'MILITARY_COMMAND', action: 'create_squad', payload: { name } });
+      },
+      onAssignMember: (squadId, unitId) => {
+        void this.audio.play('tap');
+        this.postCommand({
+          type: 'MILITARY_COMMAND',
+          action: 'assign_member',
+          squadId,
+          payload: { unitId },
+        });
+      },
+      onRemoveMember: (squadId, unitId) => {
+        void this.audio.play('tap');
+        this.postCommand({
+          type: 'MILITARY_COMMAND',
+          action: 'remove_member',
+          squadId,
+          payload: { unitId },
+        });
+      },
+      onSetUniform: (squadId, uniform, metalPref) => {
+        void this.audio.play('tap');
+        this.postCommand({
+          type: 'MILITARY_COMMAND',
+          action: 'set_uniform',
+          squadId,
+          payload: { uniform, metalPref },
+        });
+      },
+      onSetSchedule: (squadId, schedule) => {
+        void this.audio.play('tap');
+        this.postCommand({
+          type: 'MILITARY_COMMAND',
+          action: 'set_schedule',
+          squadId,
+          payload: { schedule },
+        });
+      },
+      onRequestMapOrder: (squadId, order) => {
+        void this.audio.play('tap');
+        this.pendingMilitaryOrder = { squadId, action: order };
+        this.showToast(`Tap map to set squad ${order} target`);
+      },
+      onStandDown: (squadId) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'MILITARY_COMMAND', action: 'stand_down', squadId });
+      },
+      onToggleAlert: () => {
+        void this.audio.play('confirm');
+        this.postCommand({ type: 'MILITARY_COMMAND', action: 'toggle_alert' });
+      },
+    });
+
+    this.tradeModal = new TradeModal({
+      onStageGoods: (offerItemIds) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'TRADE_ACTION', action: 'stage_goods', offerItemIds });
+      },
+      onUnstageGoods: (offerItemIds) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'TRADE_ACTION', action: 'unstage_goods', offerItemIds });
+      },
+      onToggleRequest: (requestItemIds) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'TRADE_ACTION', action: 'toggle_request', requestItemIds });
+      },
+      onProposeTrade: () => {
+        void this.audio.play('confirm');
+        this.postCommand({ type: 'TRADE_ACTION', action: 'propose' });
+      },
+      onGiveGift: () => {
+        void this.audio.play('confirm');
+        this.postCommand({ type: 'TRADE_ACTION', action: 'gift' });
+      },
+      onSeizeGoods: () => {
+        void this.audio.play('cancel');
+        this.postCommand({ type: 'TRADE_ACTION', action: 'seize' });
+      },
+      onDismissCaravan: () => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'TRADE_ACTION', action: 'dismiss' });
       },
     });
 
@@ -424,6 +524,26 @@ export class AppShell {
         return;
       }
 
+      if (mode === 'military') {
+        if (subTool === 'squads') {
+          this.militaryModal.show(this.snapshot, 'squads');
+        } else if (subTool === 'combat_log') {
+          this.militaryModal.show(this.snapshot, 'combat');
+        } else if (subTool === 'recall') {
+          this.postCommand({ type: 'MILITARY_COMMAND', action: 'toggle_alert' });
+        } else if (subTool === 'station' || subTool === 'patrol') {
+          const squads = this.snapshot?.squads ?? [];
+          if (squads.length === 0) {
+            this.militaryModal.show(this.snapshot, 'squads');
+            this.showToast('Create a squad first to set map orders');
+          } else {
+            this.pendingMilitaryOrder = { squadId: squads[0].id, action: subTool };
+            this.showToast(`Tap map to set ${squads[0].name} ${subTool} target`);
+          }
+        }
+        return;
+      }
+
       if (mode === 'stockpile' && subTool === 'custom') {
         const targetZone =
           this.snapshot?.selectedStockpile ??
@@ -499,6 +619,30 @@ export class AppShell {
               type: 'PLACE_BUILDING',
               kind: subTool as FurnitureKind,
               category: 'furniture',
+              x: x0,
+              y: y0,
+              z: this.activeZ,
+            });
+            this.clearPendingMarquee();
+            return;
+          }
+          if (subTool === 'trade_post') {
+            this.postCommand({
+              type: 'PLACE_BUILDING',
+              kind: 'trade_post',
+              category: 'trade_post',
+              x: x0,
+              y: y0,
+              z: this.activeZ,
+            });
+            this.clearPendingMarquee();
+            return;
+          }
+          if ((TRAP_KINDS as readonly string[]).includes(subTool)) {
+            this.postCommand({
+              type: 'PLACE_BUILDING',
+              kind: subTool,
+              category: 'trap',
               x: x0,
               y: y0,
               z: this.activeZ,
@@ -599,6 +743,10 @@ export class AppShell {
         void this.audio.play('tap');
         this.zoneModal.show(this.snapshot, zoneId);
       },
+      onOpenTrade: () => {
+        void this.audio.play('tap');
+        this.tradeModal.show(this.snapshot);
+      },
     });
 
     this.contextMenu = new ContextMenu({
@@ -641,6 +789,8 @@ export class AppShell {
       this.stockpileModal.el,
       this.workshopModal.el,
       this.zoneModal.el,
+      this.militaryModal.el,
+      this.tradeModal.el,
       this.autoPauseModal.el
     );
 
@@ -668,6 +818,19 @@ export class AppShell {
       onTapInspect: (tx, ty) => {
         this.contextMenu.hide();
         this.topBar.hideAlertsPopover();
+        if (this.pendingMilitaryOrder) {
+          const order = this.pendingMilitaryOrder;
+          this.pendingMilitaryOrder = null;
+          void this.audio.play('confirm');
+          this.postCommand({
+            type: 'MILITARY_COMMAND',
+            action: order.action,
+            squadId: order.squadId,
+            payload: { x: tx, y: ty, z: this.activeZ },
+          });
+          this.showToast(`Squad ${order.action} order set at (${tx}, ${ty})`);
+          return;
+        }
         void this.audio.play('tap');
         this.renderer.setInspectedTile(tx, ty);
         this.postCommand({ type: 'INSPECT_AT', x: tx, y: ty, z: this.activeZ });
@@ -997,6 +1160,8 @@ export class AppShell {
     this.stockpileModal.update(effectiveSnap);
     this.workshopModal.update(effectiveSnap);
     this.zoneModal.update(effectiveSnap);
+    this.militaryModal.update(effectiveSnap);
+    this.tradeModal.update(effectiveSnap);
     if (!this.homeScreen.isOpen()) {
       this.autoPauseModal.update(effectiveSnap.autoPauseModal);
     }

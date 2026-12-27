@@ -5,6 +5,18 @@ All notable design, asset, engine, and gameplay updates for **Pocket Fortress** 
 
 ---
 
+## [M5] — Wildlife, Combat, Military, Trade & Guide ("How to Play") (`F27–F30`) (Complete)
+
+### Added
+- **Guide / "How to Play" Menu Button (`src/ui/HomeScreen.ts`, `src/ui/DocsDrawer.ts`, `src/ui/AppShell.ts`)**: Added `🧭 Guide` button on the Home Screen and tabbed `How to Play` section in `DocsDrawer` (`Controls & Z-Levels`, `Digging & Stockpiles`, `Labors & Workshops`, `Military & Trade`) with `>= 44×44 pt` targets, safe areas, and rotation-adaptive layout.
+- **Wildlife & Crossbow Hunting (`src/sim/wildlife/wildlifeManager.ts`)**: Biome-filtered ambient wildlife (`Mossback Elk`, `Horned Craggoat`, `Bristlehare`, `Cinderwolf`, `Thornbear`, `Mirelurker`), predator/prey/pilferer AI, and `Hunting` crossbow harvesting -> `Butcher's Block` (`+Bone`).
+- **8-Zone Body-Part Combat, Wounds & Infirmary (`src/sim/combat/combatManager.ts`, `src/ui/MilitaryModal.ts`)**: Dodge/Block/Parry/Armor mitigation, `cut`/`bleed`/`bruise`/`fracture`/`stun` wounds, blood volume & unconsciousness/death (`SETTLER_DIED` auto-pause), Infirmary rescue (`Diagnose -> Suture -> Splint -> Bandage -> Tend`), and rolling 40-entry `Combat Log`.
+- **Military Squads, Training, Raids & Traps (`src/sim/military/militaryManager.ts`, `src/ui/MilitaryModal.ts`)**: Up to `4` squads, uniform/metal presets, Barracks `3×` XP sparring, `Station`/`Patrol`/`Attack`/`Stand Down`, `Safe Zone` recall, *Ashfang Horde* Scout/Ambush/Siege waves + `Brute Hulker` door smash, and `Cage`/`Spike`/`Stonefall` traps.
+- **Trade Post, Seasonal Caravans, Barter & Migrants (`src/sim/trade/tradeManager.ts`, `src/ui/TradeModal.ts`)**: `5×5` Trade Post (`3`-tile wagon clearance check), Spring *Boughkin* (wood/bone taboo), Summer *Sunreach*, Autumn *Craghold* caravans, `Marks (mk)` appraisal & barter, and Winter/Spring migrant waves.
+- **Unit & E2E Verification (`tests/unit/m5-*.test.ts`, `tests/e2e/suite/tier*-m5-*.spec.ts`)**: `52/52` Vitest unit tests and `22/22` Playwright WebKit iPhone 13 portrait & landscape M5 E2E tests.
+
+---
+
 ## [M4] — Workshops, Zones, Farming, Needs, Moods & Animated Home Screen (`F22–F26`) (Complete)
 
 ### Added

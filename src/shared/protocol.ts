@@ -38,7 +38,7 @@ export type SimCommand =
   | {
       type: 'PLACE_BUILDING';
       kind: string;
-      category?: 'workshop' | 'furniture' | 'wall' | 'floor' | 'door';
+      category?: 'workshop' | 'furniture' | 'wall' | 'floor' | 'door' | 'trade_post' | 'trap';
       x: number;
       y: number;
       z: number;
@@ -91,13 +91,30 @@ export type SimCommand =
   | { type: 'APPLY_LABOR_PRESET'; unitId: number; preset: LaborPresetId }
   | {
       type: 'MILITARY_COMMAND';
-      action: 'create_squad' | 'set_uniform' | 'set_schedule' | 'station' | 'patrol' | 'attack' | 'toggle_alert';
+      action:
+        | 'create_squad'
+        | 'assign_member'
+        | 'remove_member'
+        | 'set_uniform'
+        | 'set_schedule'
+        | 'station'
+        | 'patrol'
+        | 'attack'
+        | 'stand_down'
+        | 'toggle_alert';
       squadId?: number;
       payload?: unknown;
     }
   | {
       type: 'TRADE_ACTION';
-      action: 'stage_goods' | 'propose' | 'gift' | 'seize' | 'dismiss';
+      action:
+        | 'stage_goods'
+        | 'unstage_goods'
+        | 'toggle_request'
+        | 'propose'
+        | 'gift'
+        | 'seize'
+        | 'dismiss';
       offerItemIds?: number[];
       requestItemIds?: number[];
     }

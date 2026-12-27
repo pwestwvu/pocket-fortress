@@ -1,5 +1,5 @@
 import { Container, Sprite } from 'pixi.js';
-import { SpriteId, TILE_PX } from '../shared/constants';
+import { DB32, EntityKind, SpriteId, TILE_PX } from '../shared/constants';
 import { type EntityDelta, readEntityRecord } from '../shared/protocol';
 import type { LoadedAtlas } from './AtlasLoader';
 
@@ -88,7 +88,17 @@ export class EntityLayer {
         item.badge.visible = false;
       }
 
-      item.body.tint = rec.selected ? 0xfbf236 : 0xffffff;
+      if (rec.selected) {
+        item.body.tint = DB32.BRIGHT_GOLD;
+      } else if (rec.hostile || rec.kind === EntityKind.RAIDER) {
+        item.body.tint = DB32.CORAL_RED;
+      } else if (rec.kind === EntityKind.WILDLIFE) {
+        item.body.tint = DB32.WARM_SAND;
+      } else if (rec.kind === EntityKind.TRADER || rec.kind === EntityKind.PACK_BEAST) {
+        item.body.tint = DB32.BRIGHT_GOLD;
+      } else {
+        item.body.tint = 0xffffff;
+      }
       this.applyZVisibility(item);
     }
   }

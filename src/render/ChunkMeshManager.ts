@@ -1,5 +1,6 @@
 import { Container, Graphics, Mesh, MeshGeometry } from 'pixi.js';
 import {
+  BUILDING_META,
   CHUNK_SIZE,
   CHUNK_TILES,
   CHUNKS_PER_AXIS,
@@ -9,12 +10,16 @@ import {
   OVERLAY_DESIGNATION_BASE,
   OVERLAY_FURNITURE_BASE,
   OVERLAY_STOCKPILE_BASE,
+  OVERLAY_TRADE_POST,
+  OVERLAY_TRAP_BASE,
   OVERLAY_WORKSHOP_BASE,
   OVERLAY_ZONE_BASE,
   OverlayFlag,
   SpriteId,
   StockpileCategory,
   TILE_PX,
+  TRAP_KINDS,
+  TRAP_META,
   TileFlag,
   TileShape,
   WORKSHOP_KINDS,
@@ -391,6 +396,24 @@ export class ChunkMeshManager {
               .fill({ color: accent, alpha: 0.85 })
               .stroke({ color: DB32.DEEP_SLATE_NIGHT, width: 1, alpha: 0.95 });
           }
+        } else if (baseId === OVERLAY_TRADE_POST) {
+          const accent = BUILDING_META.trade_post.accentColor;
+          pair.forbidGraphics
+            .rect(px + 1, py + 1, TILE_PX - 2, TILE_PX - 2)
+            .fill({ color: accent, alpha: 0.24 })
+            .stroke({ color: accent, width: 1.5, alpha: 0.95 })
+            .rect(px + 5, py + 5, TILE_PX - 10, TILE_PX - 10)
+            .fill({ color: DB32.OCHRE_WOOD, alpha: 0.85 });
+        } else if (baseId >= OVERLAY_TRAP_BASE && baseId <= OVERLAY_TRAP_BASE + 2) {
+          const trapIdx = baseId - OVERLAY_TRAP_BASE;
+          const trapKind = TRAP_KINDS[trapIdx] ?? 'trap_cage';
+          const trapColor = TRAP_META[trapKind].accentColor;
+          pair.forbidGraphics
+            .rect(px + 2, py + 2, TILE_PX - 4, TILE_PX - 4)
+            .fill({ color: trapColor, alpha: 0.26 })
+            .stroke({ color: trapColor, width: 1.25, alpha: 0.95 })
+            .rect(px + 6, py + 6, 4, 4)
+            .fill({ color: DB32.CORAL_RED, alpha: 0.9 });
         } else if (baseId >= OVERLAY_FURNITURE_BASE && baseId <= OVERLAY_FURNITURE_BASE + 15) {
           const furnIdx = baseId - OVERLAY_FURNITURE_BASE;
           const furnColor =

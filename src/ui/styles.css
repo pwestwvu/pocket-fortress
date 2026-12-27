@@ -1647,3 +1647,321 @@ button:active {
   line-height: 1.4;
   color: var(--db-mist);
 }
+
+/* M5: Guide / Docs Tabbed Navigation */
+.docs-tabs,
+.guide-subtabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: inline proximity;
+  scrollbar-width: none;
+  flex-shrink: 0;
+  padding-bottom: 4px;
+  max-width: 100%;
+}
+
+.docs-tabs::-webkit-scrollbar,
+.guide-subtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.docs-tab,
+.guide-subtab {
+  position: relative;
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  scroll-snap-align: start;
+  background: var(--db-surface);
+  border: 1px solid var(--db-divider);
+  color: var(--db-mist);
+  white-space: nowrap;
+}
+
+.docs-tab[aria-selected='true'],
+.guide-subtab[aria-selected='true'] {
+  background: var(--db-panel);
+  border-color: var(--db-gold);
+  color: var(--db-gold);
+}
+
+.docs-tab[aria-selected='true']::after,
+.guide-subtab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 8px 0;
+  border-block-end: 3px solid var(--db-gold);
+}
+
+.docs-tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.docs-tabpanel[hidden] {
+  display: none;
+}
+
+.guide-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.guide-summary {
+  margin: 0 0 8px;
+  color: var(--db-white);
+  font-size: 13px;
+}
+
+.guide-bullets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guide-bullet-item {
+  background: var(--db-bg);
+  border: 1px solid var(--db-divider);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.docs-footer {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.docs-footer button {
+  width: 100%;
+  min-height: 44px;
+}
+
+/* M5: Danger button & Military Modal */
+.btn-danger {
+  background: var(--db-plum);
+  border-color: var(--db-coral);
+  color: var(--db-white);
+}
+
+.btn-danger.active {
+  background: var(--db-crimson);
+  border-color: var(--db-gold);
+  color: var(--db-gold);
+}
+
+.squad-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.squad-controls-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.squad-roster {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.combat-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.combat-log-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.combat-log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--db-white);
+}
+
+.combat-log-detail {
+  font-size: 12px;
+  color: var(--db-mist);
+  line-height: 1.4;
+}
+
+.combat-result-hit {
+  border-left: 3px solid var(--db-coral);
+}
+
+.combat-result-blocked,
+.combat-result-parried {
+  border-left: 3px solid var(--db-cyan);
+}
+
+.combat-result-dodged {
+  border-left: 3px solid var(--db-emerald);
+}
+
+/* M5: Trade Post Barter Modal */
+.trade-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.trade-caravan-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trade-mood-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--db-bg);
+  border: 1px solid var(--db-gold);
+  color: var(--db-gold);
+}
+
+.trade-mood-badge.mood-impatient,
+.trade-mood-badge.mood-departed {
+  border-color: var(--db-coral);
+  color: var(--db-coral);
+}
+
+.trade-patience-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.trade-patience-label {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--db-mist);
+}
+
+.trade-patience-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--db-bg);
+  border: 1px solid var(--db-divider);
+  overflow: hidden;
+}
+
+.trade-patience-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--db-coral), var(--db-gold), var(--db-emerald));
+}
+
+.trade-segmented {
+  display: flex;
+  gap: 8px;
+}
+
+.trade-segmented button {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.trade-columns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  min-width: 0;
+}
+
+.trade-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.trade-pane-hidden-portrait {
+  display: none;
+}
+
+.trade-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.trade-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--db-bg);
+  border: 1px solid var(--db-divider);
+  border-radius: 8px;
+}
+
+.trade-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.trade-item-info strong {
+  font-size: 12px;
+  color: var(--db-white);
+  overflow-wrap: anywhere;
+}
+
+.trade-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trade-totals {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--db-gold);
+}
+
+@media (min-width: 640px), (orientation: landscape) and (max-height: 540px) {
+  .squad-controls-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .trade-segmented {
+    display: none;
+  }
+
+  .trade-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .trade-pane-hidden-portrait {
+    display: flex;
+  }
+}
+
