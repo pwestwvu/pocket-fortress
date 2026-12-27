@@ -1,6 +1,5 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
-  LANDSCAPE_VIEWPORT,
   PORTRAIT_VIEWPORT,
   assertTouchTargetSize,
   attachErrorGuards,
