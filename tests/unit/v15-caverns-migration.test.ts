@@ -356,6 +356,17 @@ describe('v1.5 Task 2: PFSTATE1 (40-z) -> PFSTATE2 (72-z) Save Migration', () =>
           },
         ],
       },
+      needs: {
+        autoPauseModal: {
+          hook: 'TANTRUM',
+          title: 'Test',
+          body: 'Test',
+          x: 10,
+          y: 10,
+          z: 24,
+          dismissed: false,
+        },
+      },
     };
 
     const legacyBytes = buildLegacyPfState1Save(legacyMeta);
@@ -412,6 +423,9 @@ describe('v1.5 Task 2: PFSTATE1 (40-z) -> PFSTATE2 (72-z) Save Migration', () =>
     expect(migratedFarm.plots[0].tiles[0].tileIdx).toBe(
       24 * SLICE_TILES + 10 * 96 + 10 + shiftOffset
     );
+
+    const migratedNeeds = decoded.meta.needs as { autoPauseModal?: { z?: number } };
+    expect(migratedNeeds.autoPauseModal?.z).toBe(56);
 
     const migratedItem = (decoded.meta.items?.items[0] as { z: number });
     expect(migratedItem.z).toBe(23 + LEGACY_Z_SHIFT);
@@ -989,6 +1003,92 @@ describe('v1.5 Task 4: Cavern Breach Discovery, regionId Rebuild & Capped Deep E
     expect(engine.needsMoodManager.getAutoPauseModal()?.hook).toBe('CAVERN_BREACHED');
     expect((engine.grid.flags[pocketIdx] & TileFlag.REVEALED) !== 0).toBe(true);
     expect(engine.regionGraph.areConnected(engine.grid, 19, 20, 26, 20, 20, 26)).toBe(true);
+  });
+
+  it('chopping a trunkH = 2 LANTERN_CAP leaves GLOOM_MOSS floor and clears both upper trunk and canopy', async () => {
+    const { SimEngine } = await import('../../src/sim/engine');
+    const { LaborId } = await import('../../src/shared/constants');
+
+    const engine = new SimEngine(1337);
+    engine.initWorld(1337, 'fortress');
+
+    // Clear a small cavern room around (30, 30, 28)
+    for (let dz = 0; dz <= 2; dz++) {
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const tx = 30 + dx;
+          const ty = 30 + dy;
+          const tz = 28 + dz;
+          const idx = engine.grid.index(tx, ty, tz);
+          engine.grid.shape[idx] = dz === 0 ? TileShape.FLOOR : TileShape.OPEN_SPACE;
+          engine.grid.materialId[idx] = dz === 0 ? MaterialId.GLOOM_MOSS : MaterialId.AIR;
+          engine.grid.flags[idx] = TileFlag.REVEALED;
+          engine.regionGraph.onTileOpened(engine.grid, tx, ty, tz);
+        }
+      }
+    }
+
+    // Place trunkH = 2 LANTERN_CAP at (30, 30, 28..29) and canopy at z = 30
+    const baseIdx = engine.grid.index(30, 30, 28);
+    const upperIdx = engine.grid.index(30, 30, 29);
+    const capCenterIdx = engine.grid.index(30, 30, 30);
+    const capSideIdx = engine.grid.index(31, 30, 30);
+    engine.grid.shape[baseIdx] = TileShape.TREE_TRUNK;
+    engine.grid.materialId[baseIdx] = MaterialId.LANTERN_CAP;
+    engine.grid.shape[upperIdx] = TileShape.TREE_TRUNK;
+    engine.grid.materialId[upperIdx] = MaterialId.LANTERN_CAP;
+    engine.grid.shape[capCenterIdx] = TileShape.TREE_CANOPY;
+    engine.grid.materialId[capCenterIdx] = MaterialId.LANTERN_CAP;
+    engine.grid.shape[capSideIdx] = TileShape.TREE_CANOPY;
+    engine.grid.materialId[capSideIdx] = MaterialId.LANTERN_CAP;
+
+    const settlers = (
+      engine as unknown as {
+        entities: Array<{
+          id: number;
+          x: number;
+          y: number;
+          z: number;
+          xFp: number;
+          yFp: number;
+          activeJobId?: number;
+        }>;
+      }
+    ).entities;
+    settlers[0].x = 29;
+    settlers[0].y = 30;
+    settlers[0].z = 28;
+    settlers[0].xFp = 29 * 256;
+    settlers[0].yFp = 30 * 256;
+    settlers[0].activeJobId = undefined;
+    engine.handleCommand({
+      type: 'SET_LABOR_LOCK',
+      unitId: settlers[0].id,
+      laborId: LaborId.WOODCUTTING,
+      lock: 'on',
+    });
+
+    engine.handleCommand({
+      type: 'ISSUE_DESIGNATION',
+      tool: 'dig',
+      subTool: 'chop',
+      rect: { x0: 30, y0: 30, x1: 30, y1: 30 },
+      z: 28,
+    });
+
+    for (let i = 0; i < 200; i++) {
+      engine.stepSingleTick();
+      if (engine.grid.shape[baseIdx] === TileShape.FLOOR) break;
+    }
+
+    expect(engine.grid.shape[baseIdx]).toBe(TileShape.FLOOR);
+    expect(engine.grid.materialId[baseIdx]).toBe(MaterialId.GLOOM_MOSS);
+    expect(engine.grid.shape[upperIdx]).toBe(TileShape.OPEN_SPACE);
+    expect(engine.grid.materialId[upperIdx]).toBe(MaterialId.AIR);
+    expect(engine.grid.shape[capCenterIdx]).toBe(TileShape.OPEN_SPACE);
+    expect(engine.grid.materialId[capCenterIdx]).toBe(MaterialId.AIR);
+    expect(engine.grid.shape[capSideIdx]).toBe(TileShape.OPEN_SPACE);
+    expect(engine.grid.materialId[capSideIdx]).toBe(MaterialId.AIR);
   });
 });
 

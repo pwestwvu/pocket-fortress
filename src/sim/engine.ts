@@ -288,7 +288,7 @@ export class SimEngine {
           id: 'welcome-m1',
           tick: 0,
           severity: 'info',
-          text: 'Craghold Expedition arrived (96×96×40)',
+          text: 'Craghold Expedition arrived (96×96×72)',
           x: 48,
           y: 48,
           z: FORTRESS_SURFACE_Z,

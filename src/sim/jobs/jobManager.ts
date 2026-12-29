@@ -971,21 +971,33 @@ export class JobManager {
       prevShape === TileShape.TREE_TRUNK
     ) {
       grid.shape[idx] = TileShape.FLOOR;
-      grid.materialId[idx] = MaterialId.GRASS_TURF;
+      grid.materialId[idx] =
+        mat === MaterialId.LANTERN_CAP || mat === MaterialId.SPORE_STALK
+          ? MaterialId.GLOOM_MOSS
+          : MaterialId.GRASS_TURF;
       regionGraph.onTileOpened(grid, x, y, z);
 
-      // Clear connected canopy on z + 1
-      if (z + 1 < grid.depth) {
+      // Clear connected upper trunk & canopy on z + 1..z + 3
+      for (let h = 1; h <= 3; h++) {
+        const tz = z + h;
+        if (tz >= grid.depth) break;
+        const tIdx = grid.index(x, y, tz);
+        if (grid.shape[tIdx] === TileShape.TREE_TRUNK) {
+          grid.shape[tIdx] = TileShape.OPEN_SPACE;
+          grid.materialId[tIdx] = MaterialId.AIR;
+          markDirty?.(x, y, tz);
+          recomputeLightColumn(grid, x, y, MAP_DEPTH - 1, markDirty);
+        }
         for (let cy = -2; cy <= 2; cy++) {
           for (let cx = -2; cx <= 2; cx++) {
             const nx = x + cx;
             const ny = y + cy;
-            if (!grid.inBounds(nx, ny, z + 1)) continue;
-            const cIdx = grid.index(nx, ny, z + 1);
+            if (!grid.inBounds(nx, ny, tz)) continue;
+            const cIdx = grid.index(nx, ny, tz);
             if (grid.shape[cIdx] === TileShape.TREE_CANOPY) {
               grid.shape[cIdx] = TileShape.OPEN_SPACE;
               grid.materialId[cIdx] = MaterialId.AIR;
-              markDirty?.(nx, ny, z + 1);
+              markDirty?.(nx, ny, tz);
               recomputeLightColumn(grid, nx, ny, MAP_DEPTH - 1, markDirty);
             }
           }

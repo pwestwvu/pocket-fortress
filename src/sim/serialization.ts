@@ -401,6 +401,24 @@ function migrateLegacyMetadataCoords(meta: SimSaveMetadata): SimSaveMetadata {
       )
     : [];
 
+  let needs = meta.needs;
+  if (needs && typeof needs === 'object') {
+    const nData = needs as { autoPauseModal?: { z?: number } | null };
+    if (
+      nData.autoPauseModal &&
+      typeof nData.autoPauseModal === 'object' &&
+      typeof nData.autoPauseModal.z === 'number'
+    ) {
+      needs = {
+        ...nData,
+        autoPauseModal: {
+          ...nData.autoPauseModal,
+          z: shiftZCoord(nData.autoPauseModal.z),
+        },
+      };
+    }
+  }
+
   return {
     ...meta,
     saveSchemaVersion: SIM_SAVE_VERSION,
@@ -417,6 +435,7 @@ function migrateLegacyMetadataCoords(meta: SimSaveMetadata): SimSaveMetadata {
     workshops,
     rooms,
     farming,
+    needs,
     wildlife,
     military,
     trade,

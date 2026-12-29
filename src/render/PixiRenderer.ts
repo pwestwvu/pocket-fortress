@@ -182,34 +182,14 @@ export class PixiRenderer {
     for (const diff of diffs) {
       if (diff.z === this.activeZ) touchedActiveZ = true;
       this.chunkCache.applyDiff(diff);
-      toRebuild.set(`${diff.z}:${diff.cx}:${diff.cy}`, { z: diff.z, cx: diff.cx, cy: diff.cy });
-      if (diff.cx > 0) {
-        toRebuild.set(`${diff.z}:${diff.cx - 1}:${diff.cy}`, {
-          z: diff.z,
-          cx: diff.cx - 1,
-          cy: diff.cy,
-        });
-      }
-      if (diff.cx < 2) {
-        toRebuild.set(`${diff.z}:${diff.cx + 1}:${diff.cy}`, {
-          z: diff.z,
-          cx: diff.cx + 1,
-          cy: diff.cy,
-        });
-      }
-      if (diff.cy > 0) {
-        toRebuild.set(`${diff.z}:${diff.cx}:${diff.cy - 1}`, {
-          z: diff.z,
-          cx: diff.cx,
-          cy: diff.cy - 1,
-        });
-      }
-      if (diff.cy < 2) {
-        toRebuild.set(`${diff.z}:${diff.cx}:${diff.cy + 1}`, {
-          z: diff.z,
-          cx: diff.cx,
-          cy: diff.cy + 1,
-        });
+      for (let dy = -1; dy <= 1; dy++) {
+        const ncy = diff.cy + dy;
+        if (ncy < 0 || ncy >= CHUNKS_PER_AXIS) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const ncx = diff.cx + dx;
+          if (ncx < 0 || ncx >= CHUNKS_PER_AXIS) continue;
+          toRebuild.set(`${diff.z}:${ncx}:${ncy}`, { z: diff.z, cx: ncx, cy: ncy });
+        }
       }
     }
     for (const item of toRebuild.values()) {
@@ -294,6 +274,8 @@ export class PixiRenderer {
     let shimmerCount = 0;
     const isCavernZ =
       (this.activeZ >= 8 && this.activeZ <= 16) || (this.activeZ >= 26 && this.activeZ <= 34);
+    const fungiCandidates: Array<{ x: number; y: number }> = [];
+    const mossCandidates: Array<{ x: number; y: number }> = [];
 
     for (let cy = 0; cy < CHUNKS_PER_AXIS; cy++) {
       for (let cx = 0; cx < CHUNKS_PER_AXIS; cx++) {
@@ -341,23 +323,33 @@ export class PixiRenderer {
             s.active = true;
           }
 
-          if (
-            sporeCount < MAX_SPORES &&
-            (mat === MaterialId.LANTERN_CAP ||
-              mat === MaterialId.SPORE_STALK ||
-              (isCavernZ && mat === MaterialId.GLOOM_MOSS && ((wx + wy) & 7) === 0))
-          ) {
-            const sp = this.spores[sporeCount++];
-            sp.anchorX = px + TILE_PX * 0.5;
-            sp.anchorY = py + TILE_PX * 0.5;
-            sp.sprite.x = sp.anchorX;
-            sp.sprite.y = sp.anchorY;
-            sp.sprite.visible = true;
-            sp.active = true;
+          if (mat === MaterialId.LANTERN_CAP || mat === MaterialId.SPORE_STALK) {
+            fungiCandidates.push({ x: px + TILE_PX * 0.5, y: py + TILE_PX * 0.5 });
+          } else if (isCavernZ && mat === MaterialId.GLOOM_MOSS && ((wx + wy) & 7) === 0) {
+            mossCandidates.push({ x: px + TILE_PX * 0.5, y: py + TILE_PX * 0.5 });
           }
         }
       }
     }
+
+    const assignSpores = (candidates: Array<{ x: number; y: number }>) => {
+      const remaining = MAX_SPORES - sporeCount;
+      if (remaining <= 0 || candidates.length === 0) return;
+      const slots = Math.min(remaining, candidates.length);
+      for (let k = 0; k < slots; k++) {
+        const c = candidates[Math.floor((k * candidates.length) / slots)];
+        const sp = this.spores[sporeCount++];
+        sp.anchorX = c.x;
+        sp.anchorY = c.y;
+        sp.sprite.x = sp.anchorX;
+        sp.sprite.y = sp.anchorY;
+        sp.sprite.visible = true;
+        sp.active = true;
+      }
+    };
+
+    assignSpores(fungiCandidates);
+    assignSpores(mossCandidates);
 
     for (let i = sporeCount; i < MAX_SPORES; i++) {
       this.spores[i].active = false;
