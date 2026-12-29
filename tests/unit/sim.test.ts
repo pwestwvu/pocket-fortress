@@ -166,7 +166,7 @@ describe('M1 Fortress 96x96x40 Engine & Serialization', () => {
     expect(elapsedPerTick).toBeLessThan(8);
   });
 
-  it('emits newly visited z-slices on SET_VIEW_Z across 0..39 without redundant re-sends', () => {
+  it('emits newly visited z-slices on SET_VIEW_Z across 0..MAP_DEPTH-1 without redundant re-sends', () => {
     const engine = new SimEngine(1337);
     engine.initWorld(1337, 'fortress');
 
@@ -188,7 +188,7 @@ describe('M1 Fortress 96x96x40 Engine & Serialization', () => {
     // Clamping out-of-bounds z
     const clampHigh = engine.handleCommand({ type: 'SET_VIEW_Z', z: 99 })[0];
     if (clampHigh.type === 'FRAME_DELTA') {
-      expect(clampHigh.snapshot?.activeZ).toBe(39);
+      expect(clampHigh.snapshot?.activeZ).toBe(MAP_DEPTH - 1);
     }
     const clampLow = engine.handleCommand({ type: 'SET_VIEW_Z', z: -5 })[0];
     if (clampLow.type === 'FRAME_DELTA') {

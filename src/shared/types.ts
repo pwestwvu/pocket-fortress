@@ -40,8 +40,16 @@ export type MaterialCategory =
   | 'gem'
   | 'tree'
   | 'shrub'
+  | 'fungus'
   | 'constructed'
   | 'special';
+
+export interface CavernAnchor {
+  x: number;
+  y: number;
+  z: number;
+  layer: 1 | 2;
+}
 
 export interface MaterialProperty {
   id: MaterialIdValue;

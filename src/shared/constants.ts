@@ -4,9 +4,11 @@ export const PROTOCOL_VERSION = 1 as const;
 
 export const MAP_WIDTH = 96;
 export const MAP_HEIGHT = 96;
-export const MAP_DEPTH = 40;
+export const MAP_DEPTH = 72;
+export const LEGACY_MAP_DEPTH = 40;
+export const LEGACY_Z_SHIFT = 32;
 export const SLICE_TILES = MAP_WIDTH * MAP_HEIGHT; // 9,216
-export const TOTAL_TILES = SLICE_TILES * MAP_DEPTH; // 368,640
+export const TOTAL_TILES = SLICE_TILES * MAP_DEPTH; // 663,552
 
 export const CHUNK_SIZE = 32;
 export const CHUNK_TILES = CHUNK_SIZE * CHUNK_SIZE; // 1,024
@@ -413,6 +415,14 @@ export const MaterialId = {
   ASHWOOD_TREE: 72,
   DEEP_IRONWOOD: 73,
   GLACIER_SPRUCE: 74,
+
+  // v1.5 Cavern Flora, Minerals, Stone & Pools
+  GLOOM_MOSS: 75,
+  LANTERN_CAP: 76,
+  SPORE_STALK: 77,
+  GLOW_CRYSTAL: 78,
+  OBSIDIAN_GLASS: 79,
+  CAVERN_POOL: 80,
 } as const;
 export type MaterialIdValue = (typeof MaterialId)[keyof typeof MaterialId];
 
@@ -492,6 +502,12 @@ export const MATERIAL_NAMES: Record<number, string> = {
   [MaterialId.ASHWOOD_TREE]: 'Ashwood',
   [MaterialId.DEEP_IRONWOOD]: 'Deep Ironwood',
   [MaterialId.GLACIER_SPRUCE]: 'Glacier Spruce',
+  [MaterialId.GLOOM_MOSS]: 'Gloom-Moss',
+  [MaterialId.LANTERN_CAP]: 'Lantern-Cap',
+  [MaterialId.SPORE_STALK]: 'Spore-Stalk',
+  [MaterialId.GLOW_CRYSTAL]: 'Glow-Crystal',
+  [MaterialId.OBSIDIAN_GLASS]: 'Obsidian-Glass',
+  [MaterialId.CAVERN_POOL]: 'Cavern Pool',
 };
 
 export const SOIL_MATERIALS: readonly MaterialIdValue[] = [
@@ -2679,6 +2695,7 @@ export const MAX_SQUADS = 4;
 export const MAX_SQUAD_SIZE = 10;
 export const MAX_SETTLERS_CAP = 60;
 export const MAX_WILD_CAP = 20;
+export const CAVERN_CREATURE_CAP = 18;
 
 export type UniformPresetId =
   | 'light_skirmisher'
@@ -3624,6 +3641,72 @@ export const MATERIAL_PROPERTIES: Record<MaterialIdValue, MaterialProperty> = {
     armorMult: 0.64,
     woodYield: 4,
     colorHex: DB32.ICE_CYAN,
+  },
+  [MaterialId.GLOOM_MOSS]: {
+    id: MaterialId.GLOOM_MOSS,
+    name: 'Gloom-Moss',
+    category: 'fungus',
+    density: 420,
+    valueMk: 3,
+    weaponMult: 0.45,
+    armorMult: 0.45,
+    woodYield: 0,
+    colorHex: DB32.TEAL_MOSS,
+  },
+  [MaterialId.LANTERN_CAP]: {
+    id: MaterialId.LANTERN_CAP,
+    name: 'Lantern-Cap',
+    category: 'fungus',
+    density: 620,
+    valueMk: 8,
+    weaponMult: 0.65,
+    armorMult: 0.65,
+    woodYield: 4,
+    colorHex: DB32.ICE_CYAN,
+  },
+  [MaterialId.SPORE_STALK]: {
+    id: MaterialId.SPORE_STALK,
+    name: 'Spore-Stalk',
+    category: 'fungus',
+    density: 660,
+    valueMk: 7,
+    weaponMult: 0.68,
+    armorMult: 0.68,
+    woodYield: 5,
+    colorHex: DB32.ROYAL_VIOLET,
+  },
+  [MaterialId.GLOW_CRYSTAL]: {
+    id: MaterialId.GLOW_CRYSTAL,
+    name: 'Glow-Crystal',
+    category: 'gem',
+    density: 3400,
+    valueMk: 55,
+    weaponMult: 0.85,
+    armorMult: 0.85,
+    woodYield: 0,
+    colorHex: DB32.SKY_CYAN_BLUE,
+  },
+  [MaterialId.OBSIDIAN_GLASS]: {
+    id: MaterialId.OBSIDIAN_GLASS,
+    name: 'Obsidian-Glass',
+    category: 'extrusive',
+    density: 2550,
+    valueMk: 12,
+    weaponMult: 1.05,
+    armorMult: 0.82,
+    woodYield: 0,
+    colorHex: DB32.DEEP_SLATE_NIGHT,
+  },
+  [MaterialId.CAVERN_POOL]: {
+    id: MaterialId.CAVERN_POOL,
+    name: 'Cavern Pool',
+    category: 'water',
+    density: 1000,
+    valueMk: 0,
+    weaponMult: 0,
+    armorMult: 0,
+    woodYield: 0,
+    colorHex: DB32.DEEP_COBALT,
   },
 };
 

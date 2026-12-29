@@ -10,6 +10,8 @@ export class WorldGrid {
   readonly width = MAP_WIDTH;
   readonly height = MAP_HEIGHT;
   readonly depth = MAP_DEPTH;
+  readonly sliceTiles = SLICE_TILES;
+  readonly totalTiles = TOTAL_TILES;
 
   readonly shape = new Uint8Array(TOTAL_TILES);
   readonly materialId = new Uint16Array(TOTAL_TILES);
