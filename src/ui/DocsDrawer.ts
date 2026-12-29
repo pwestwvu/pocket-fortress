@@ -3,6 +3,7 @@ export type GuideSectionId =
   | 'controls'
   | 'digging'
   | 'materials'
+  | 'caverns'
   | 'labors'
   | 'farming'
   | 'military'
@@ -24,7 +25,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionDef[] = [
     label: 'Controls & Z-Levels',
     title: 'Touch Controls & Z-Level Navigation',
     summary:
-      'Pocket Fortress is built for one-handed portrait and two-handed landscape play across a 40-slice mountain world.',
+      'Pocket Fortress is built for one-handed portrait and two-handed landscape play across a 72-slice mountain world.',
     bullets: [
       {
         heading: 'Camera Pan & Zoom',
@@ -36,7 +37,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionDef[] = [
       },
       {
         heading: 'Z-Rail (Bedrock to Sky)',
-        text: 'Use the ▲ / ▼ buttons or drag the vertical Z-slider on the right edge to step through all 40 depth slices. Tap ⌂Z0 to snap back to the surface.',
+        text: 'Use the ▲ / ▼ buttons or drag the vertical Z-slider on the right edge to step through all 72 depth slices (z = 0..71). Tap ⌂Z0 to snap back to the surface.',
       },
       {
         heading: 'Magnifier Loupe & Confirm Bar',
@@ -93,6 +94,32 @@ export const GUIDE_SECTIONS: readonly GuideSectionDef[] = [
       {
         heading: 'Biome Trees & Timber',
         text: 'Fell Valley Oak, Highland Pine, Silver Birch, Stoneheart Cedar, Bog Willow, Ashwood, Deep Ironwood, and Glacier Spruce. Denser woods like Deep Ironwood and Stoneheart Cedar produce sturdier furniture and higher trade value.',
+      },
+    ],
+  },
+  {
+    id: 'caverns',
+    testId: 'guide-sec-caverns',
+    label: 'Caverns & Deep World',
+    title: 'Subterranean Caverns & Deep World',
+    summary:
+      'Descend beneath the mountain hold through 72 depth slices to discover two ancient cavern biomes, bioluminescent flora, and perilous deep ecology.',
+    bullets: [
+      {
+        heading: 'Upper Fungal Cavern (z = 26–34)',
+        text: 'Lush subterranean halls carpeted in Cavern Moss and Glowcap fungi, dotted with shimmering Cavern Pools and Glow-Crystal clusters.',
+      },
+      {
+        heading: 'Deep Echo Cavern (z = 8–16)',
+        text: 'Vast obsidian-flecked vaults rich in Starvein Ore and rare gems, bathed in cold deep-earth echoes.',
+      },
+      {
+        heading: 'Cavern Breach & Auto-Pause',
+        text: 'Piercing into an undiscovered cavern triggers a Cavern Breached alert and auto-pauses the simulation so you can seal or fortify the entry.',
+      },
+      {
+        heading: 'Deep Ecology',
+        text: 'Upper Fungal caverns harbor Blind Cave-Crawlers, Spore-Bats, and Silkmoths, while Deep Echo vaults conceal aggressive Stone-Stalkers and Deepscale Wyrms.',
       },
     ],
   },
@@ -360,7 +387,7 @@ export class DocsDrawer {
     loreCard.className = 'docs-card';
     loreCard.innerHTML = `
       <h3>Fortress Engine &amp; Offline PWA</h3>
-      <div>Guiding <strong>Cragkin</strong> settlers across a 96×96×40 world in a dedicated Web Worker at 10 Hz with zero-copy transferable diffs, IndexedDB autosave, and portable .pfsave export.</div>
+      <div>Guiding <strong>Cragkin</strong> settlers across a 96×96×72 world in a dedicated Web Worker at 10 Hz with zero-copy transferable diffs, IndexedDB autosave, and portable .pfsave export.</div>
     `;
 
     settingsPanel.append(settingsCard, loreCard);

@@ -1,6 +1,22 @@
+import { MAP_DEPTH } from '../shared/constants';
+
 export interface ZSliderCallbacks {
   onChangeZ: (z: number) => void;
   onSnapSurface: () => void;
+}
+
+export interface ZLayerInfo {
+  id: 'bedrock' | 'deep-echo' | 'upper-fungal' | 'subterranean' | 'surface' | 'sky';
+  label: string;
+}
+
+export function describeZLayer(z: number, surfaceZ: number): ZLayerInfo {
+  if (z <= 0) return { id: 'bedrock', label: 'Bedrock' };
+  if (z >= 8 && z <= 16) return { id: 'deep-echo', label: 'Deep Echo Cavern' };
+  if (z >= 26 && z <= 34) return { id: 'upper-fungal', label: 'Upper Fungal Cavern' };
+  if (z === surfaceZ) return { id: 'surface', label: 'Surface' };
+  if (z > surfaceZ) return { id: 'sky', label: 'Mountain Sky' };
+  return { id: 'subterranean', label: 'Subterranean Strata' };
 }
 
 export class ZSlider {
@@ -11,9 +27,9 @@ export class ZSlider {
   private downBtn = document.createElement('button');
   private surfaceBtn = document.createElement('button');
 
-  private activeZ = 3;
+  private activeZ = 54;
   private minZ = 0;
-  private maxZ = 4;
+  private maxZ = MAP_DEPTH - 1;
 
   constructor(callbacks: ZSliderCallbacks) {
     this.el.className = 'z-rail';
@@ -40,6 +56,7 @@ export class ZSlider {
     this.rangeInput.min = String(this.minZ);
     this.rangeInput.max = String(this.maxZ);
     this.rangeInput.value = String(this.activeZ);
+    this.rangeInput.setAttribute('data-testid', 'z-slider-input');
     this.rangeInput.setAttribute('aria-label', 'Z-Level Slider');
     this.rangeInput.addEventListener('input', () => {
       callbacks.onChangeZ(Number(this.rangeInput.value));
@@ -74,6 +91,13 @@ export class ZSlider {
     this.rangeInput.value = String(activeZ);
 
     const displayZ = activeZ - surfaceZ;
-    this.labelEl.textContent = displayZ > 0 ? `Z +${displayZ}` : `Z ${displayZ}`;
+    const zText = displayZ > 0 ? `Z +${displayZ}` : `Z ${displayZ}`;
+    this.labelEl.textContent = zText;
+
+    const layer = describeZLayer(activeZ, surfaceZ);
+    this.rangeInput.setAttribute('data-layer', layer.id);
+    this.rangeInput.setAttribute('data-z', String(activeZ));
+    this.rangeInput.setAttribute('aria-valuetext', `${layer.label} (${zText})`);
+    this.labelEl.title = `${layer.label} (${zText}, slice ${activeZ}/${maxZ})`;
   }
 }
