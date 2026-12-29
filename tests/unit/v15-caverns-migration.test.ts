@@ -12,9 +12,85 @@ import {
   MaterialId,
   SLICE_TILES,
   TOTAL_TILES,
+  TileShape,
   getMaterialProperties,
 } from '../../src/shared/constants';
+import {
+  SIM_SAVE_MAGIC,
+  SIM_SAVE_VERSION,
+  type SimSaveMetadata,
+  decodeSimSave,
+  encodeSimSave,
+} from '../../src/sim/serialization';
 import { WorldGrid } from '../../src/sim/world/WorldGrid';
+
+function crc32BytesForTest(data: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < data.length; i++) {
+    crc ^= data[i];
+    for (let j = 0; j < 8; j++) {
+      crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildLegacyPfState1Save(
+  meta: SimSaveMetadata,
+  legacyShapeVal: number = TileShape.FLOOR,
+  legacyMatVal: number = MaterialId.GRASS_TURF
+): Uint8Array {
+  const legacyTiles = 96 * 96 * LEGACY_MAP_DEPTH; // 368,640
+  const gridBytes = legacyTiles * 10;
+  const headerBytes = 24;
+  const metaBytes = new TextEncoder().encode(JSON.stringify(meta));
+  const paddedMetaLen = (metaBytes.byteLength + 3) & ~3;
+
+  const out = new Uint8Array(headerBytes + paddedMetaLen + gridBytes);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < SIM_SAVE_MAGIC.length; i++) {
+    out[i] = SIM_SAVE_MAGIC.charCodeAt(i);
+  }
+  view.setUint32(8, 2, true); // legacy v2
+  view.setUint32(12, metaBytes.byteLength, true);
+  view.setUint32(16, legacyTiles, true);
+
+  let offset = headerBytes;
+  out.set(metaBytes, offset);
+  offset += paddedMetaLen;
+
+  const shape = new Uint8Array(legacyTiles);
+  const materialId = new Uint16Array(legacyTiles);
+  const flags = new Uint8Array(legacyTiles);
+  const designation = new Uint8Array(legacyTiles);
+  const traffic = new Uint8Array(legacyTiles);
+  const regionId = new Uint16Array(legacyTiles);
+  const overlay = new Uint16Array(legacyTiles);
+
+  // Put a recognizable floor tile at legacy z = 24, x = 10, y = 10
+  const legacyIdx = 24 * SLICE_TILES + 10 * 96 + 10;
+  shape[legacyIdx] = legacyShapeVal;
+  materialId[legacyIdx] = legacyMatVal;
+
+  const layers: ArrayBufferView[] = [
+    shape,
+    materialId,
+    flags,
+    designation,
+    traffic,
+    regionId,
+    overlay,
+  ];
+  for (const layer of layers) {
+    const src = new Uint8Array(layer.buffer, layer.byteOffset, layer.byteLength);
+    out.set(src, offset);
+    offset += src.byteLength;
+  }
+
+  const payloadCrc = crc32BytesForTest(out.subarray(headerBytes));
+  view.setUint32(20, payloadCrc, true);
+  return out;
+}
 
 describe('v1.5 Task 1: Expanded Z-Depth (MAP_DEPTH = 72) & Clean-Room Cavern Constants', () => {
   it('sets MAP_DEPTH = 72, TOTAL_TILES = 96 * 96 * 72, and legacy migration constants', () => {
@@ -88,5 +164,317 @@ describe('v1.5 Task 1: Expanded Z-Depth (MAP_DEPTH = 72) & Clean-Room Cavern Con
     expect(MATERIAL_PROPERTIES[MaterialId.OBSIDIAN_GLASS].category).toBe('extrusive');
     expect(MATERIAL_PROPERTIES[MaterialId.GLOW_CRYSTAL].category).toBe('gem');
     expect(MATERIAL_PROPERTIES[MaterialId.CAVERN_POOL].category).toBe('water');
+  });
+});
+
+describe('v1.5 Task 2: PFSTATE1 (40-z) -> PFSTATE2 (72-z) Save Migration', () => {
+  it('migrates a 40-z PFSTATE1 save to 72-z, shifting z by +32 and padding bottom 32 layers with solid stone + bedrock', () => {
+    const legacyTileA = 23 * SLICE_TILES + 10 * 96 + 10;
+    const legacyTileB = 23 * SLICE_TILES + 12 * 96 + 12;
+    const legacyMeta: SimSaveMetadata = {
+      saveSchemaVersion: 2,
+      seed: 1337,
+      tickCount: 500,
+      speed: 1,
+      paused: false,
+      pauseReason: null,
+      surfaceZ: 24,
+      minZ: 0,
+      maxZ: 39,
+      activeZ: 24,
+      foodCount: 25,
+      drinkCount: 30,
+      designatedDigCount: 1,
+      alerts: [],
+      entities: [
+        {
+          id: 1,
+          name: 'Bramwell Flintbeard',
+          role: 'Miner',
+          sprite: 1,
+          x: 10,
+          y: 10,
+          z: 24,
+          xFp: 10 * 256,
+          yFp: 10 * 256,
+          facing: 0,
+          hpPct: 100,
+          thirst: 10,
+          hunger: 10,
+          rest: 10,
+          task: 'Idle',
+          badge: 0,
+          targetX: 11,
+          targetY: 11,
+          targetZ: 23,
+          workProgress: 0,
+          pauseTicks: 0,
+        },
+      ],
+      prioritizedTiles: [legacyTileA],
+      items: {
+        nextId: 2,
+        items: [
+          {
+            id: 1,
+            kind: 0,
+            category: 2,
+            materialId: MaterialId.SPECKLE_GRANITE,
+            label: 'Granite Boulder',
+            x: 10,
+            y: 10,
+            z: 23,
+            stackCount: 1,
+            quality: 0,
+            forbidden: false,
+          },
+        ],
+      },
+      stockpiles: {
+        nextZoneId: 2,
+        zones: [
+          {
+            id: 1,
+            name: 'Stone Pile',
+            rect: { x0: 12, y0: 12, x1: 12, y1: 12 },
+            z: 23,
+            categoriesMask: 4,
+            minQuality: 0,
+            maxCasks: 0,
+            maxCrates: 0,
+            allowAnywhere: true,
+            giveWorkshopIds: [],
+            takeFromIds: [],
+            tiles: [legacyTileB],
+          },
+        ],
+        miasma: [[legacyTileB, 45]],
+      },
+      jobs: {
+        nextJobId: 2,
+        jobs: [
+          {
+            id: 1,
+            kind: 'designation',
+            designationType: 1,
+            laborId: 0,
+            label: 'Mine',
+            stage: 'queued',
+            priority: 'normal',
+            x: 10,
+            y: 10,
+            z: 23,
+            standX: 11,
+            standY: 10,
+            standZ: 23,
+            destX: 12,
+            destY: 12,
+            destZ: 23,
+            destTileIdx: legacyTileB,
+            retryAfterTick: 0,
+            workProgress: 0,
+            workRequired: 10,
+            createdAtTick: 100,
+          },
+        ],
+      },
+      workshops: {
+        nextWorkshopId: 2,
+        nextOrderId: 1,
+        workshops: [
+          {
+            id: 1,
+            kind: 'mason',
+            label: 'Mason',
+            x: 15,
+            y: 15,
+            z: 23,
+            orders: [],
+          },
+        ],
+        standingOrders: [],
+        kitchenPermissions: [],
+        createdWealthMk: 0,
+      },
+      rooms: {
+        nextFurnitureId: 2,
+        nextZoneId: 2,
+        furniture: [
+          {
+            id: 1,
+            kind: 'bed',
+            x: 20,
+            y: 20,
+            z: 23,
+            installed: true,
+            installProgress: 100,
+            quality: 0,
+            valueMk: 10,
+            blocksMovement: false,
+          },
+        ],
+        zones: [
+          {
+            id: 1,
+            kind: 'bedroom',
+            label: 'Bedroom',
+            rect: { x0: 10, y0: 10, x1: 10, y1: 10 },
+            z: 23,
+            tiles: [legacyTileA],
+            enclosed: true,
+            overlapped: false,
+            score: 10,
+            grade: 'Adequate',
+          },
+        ],
+      },
+      farming: {
+        nextPlotId: 2,
+        lastSeason: 'Spring',
+        plots: [
+          {
+            id: 1,
+            rect: { x0: 10, y0: 10, x1: 10, y1: 10 },
+            z: 24,
+            seasonCrop: { Spring: 'fallow', Summer: 'fallow', Autumn: 'fallow', Winter: 'fallow' },
+            mixedLightWarning: false,
+            tiles: [
+              {
+                tileIdx: 24 * SLICE_TILES + 10 * 96 + 10,
+                x: 10,
+                y: 10,
+                light: 'surface',
+                state: 'empty',
+                growthTicks: 0,
+                workProgress: 0,
+              },
+            ],
+          },
+        ],
+      },
+    };
+
+    const legacyBytes = buildLegacyPfState1Save(legacyMeta);
+    const decoded = decodeSimSave(legacyBytes);
+
+    expect(decoded.meta.saveSchemaVersion).toBe(SIM_SAVE_VERSION);
+    expect(decoded.meta.surfaceZ).toBe(24 + LEGACY_Z_SHIFT);
+    expect(decoded.meta.activeZ).toBe(24 + LEGACY_Z_SHIFT);
+    expect(decoded.meta.minZ).toBe(0);
+    expect(decoded.meta.maxZ).toBe(MAP_DEPTH - 1);
+
+    // Entity z & targetZ shifted by +32
+    expect(decoded.meta.entities[0].z).toBe(24 + LEGACY_Z_SHIFT);
+    expect(decoded.meta.entities[0].targetZ).toBe(23 + LEGACY_Z_SHIFT);
+
+    // Flat indices shifted by +32 * 9216
+    const shiftOffset = LEGACY_Z_SHIFT * SLICE_TILES;
+    expect(decoded.meta.prioritizedTiles).toEqual([legacyTileA + shiftOffset]);
+    expect(decoded.meta.stockpiles?.miasma).toEqual([[legacyTileB + shiftOffset, 45]]);
+    expect((decoded.meta.stockpiles?.zones[0] as { z: number; tiles: number[] }).z).toBe(
+      23 + LEGACY_Z_SHIFT
+    );
+    expect((decoded.meta.stockpiles?.zones[0] as { tiles: number[] }).tiles).toEqual([
+      legacyTileB + shiftOffset,
+    ]);
+
+    // Job, workshop, room, farming, item z shifted
+    const migratedJob = decoded.meta.jobs?.jobs[0] as {
+      z: number;
+      standZ: number;
+      destZ?: number;
+      destTileIdx?: number;
+    };
+    expect(migratedJob.z).toBe(23 + LEGACY_Z_SHIFT);
+    expect(migratedJob.standZ).toBe(23 + LEGACY_Z_SHIFT);
+    expect(migratedJob.destZ).toBe(23 + LEGACY_Z_SHIFT);
+    expect(migratedJob.destTileIdx).toBe(legacyTileB + shiftOffset);
+
+    const migratedWs = (decoded.meta.workshops as { workshops: Array<{ z: number }> }).workshops[0];
+    expect(migratedWs.z).toBe(23 + LEGACY_Z_SHIFT);
+
+    const migratedRooms = decoded.meta.rooms as {
+      furniture: Array<{ z: number }>;
+      zones: Array<{ z: number; tiles: number[] }>;
+    };
+    expect(migratedRooms.furniture[0].z).toBe(23 + LEGACY_Z_SHIFT);
+    expect(migratedRooms.zones[0].z).toBe(23 + LEGACY_Z_SHIFT);
+    expect(migratedRooms.zones[0].tiles).toEqual([legacyTileA + shiftOffset]);
+
+    const migratedFarm = decoded.meta.farming as {
+      plots: Array<{ z: number; tiles: Array<{ tileIdx: number }> }>;
+    };
+    expect(migratedFarm.plots[0].z).toBe(24 + LEGACY_Z_SHIFT);
+    expect(migratedFarm.plots[0].tiles[0].tileIdx).toBe(
+      24 * SLICE_TILES + 10 * 96 + 10 + shiftOffset
+    );
+
+    const migratedItem = (decoded.meta.items?.items[0] as { z: number });
+    expect(migratedItem.z).toBe(23 + LEGACY_Z_SHIFT);
+
+    // Grid dimensions & shifted tile contents
+    expect(decoded.shape.length).toBe(TOTAL_TILES);
+    const shiftedIdx = (24 + LEGACY_Z_SHIFT) * SLICE_TILES + 10 * 96 + 10;
+    expect(decoded.shape[shiftedIdx]).toBe(TileShape.FLOOR);
+    expect(decoded.materialId[shiftedIdx]).toBe(MaterialId.GRASS_TURF);
+
+    // Bottom 32 layers: z = 0 is BEDROCK, z = 1..31 is solid stone (SILT_SHALE / SPECKLE_GRANITE), zero cavern air pockets
+    let bedrockMismatches = 0;
+    for (let i = 0; i < SLICE_TILES; i++) {
+      if (decoded.shape[i] !== TileShape.WALL || decoded.materialId[i] !== MaterialId.BEDROCK) {
+        bedrockMismatches++;
+      }
+    }
+    expect(bedrockMismatches).toBe(0);
+
+    let stoneMismatches = 0;
+    for (let z = 1; z < LEGACY_Z_SHIFT; z++) {
+      const sliceBase = z * SLICE_TILES;
+      for (let i = 0; i < SLICE_TILES; i++) {
+        const mat = decoded.materialId[sliceBase + i];
+        if (
+          decoded.shape[sliceBase + i] !== TileShape.WALL ||
+          (mat !== MaterialId.SILT_SHALE && mat !== MaterialId.SPECKLE_GRANITE)
+        ) {
+          stoneMismatches++;
+        }
+      }
+    }
+    expect(stoneMismatches).toBe(0);
+  });
+
+  it('round-trips PFSTATE2 (72-z) saves without shifting z coordinates', () => {
+    const grid = new WorldGrid();
+    const idx = 55 * SLICE_TILES + 10 * 96 + 10;
+    grid.shape[idx] = TileShape.FLOOR;
+    grid.materialId[idx] = MaterialId.GLOW_CRYSTAL;
+
+    const meta: SimSaveMetadata = {
+      seed: 99,
+      tickCount: 10,
+      speed: 1,
+      paused: false,
+      pauseReason: null,
+      surfaceZ: 56,
+      minZ: 0,
+      maxZ: 71,
+      activeZ: 55,
+      foodCount: 10,
+      drinkCount: 10,
+      designatedDigCount: 0,
+      alerts: [],
+      entities: [],
+      prioritizedTiles: [idx],
+    };
+
+    const encoded = encodeSimSave(meta, grid);
+    expect(String.fromCharCode(...encoded.subarray(0, 8))).toBe('PFSTATE2');
+    const decoded = decodeSimSave(encoded);
+    expect(decoded.meta.surfaceZ).toBe(56);
+    expect(decoded.meta.activeZ).toBe(55);
+    expect(decoded.meta.maxZ).toBe(71);
+    expect(decoded.meta.prioritizedTiles).toEqual([idx]);
+    expect(decoded.shape[idx]).toBe(TileShape.FLOOR);
+    expect(decoded.materialId[idx]).toBe(MaterialId.GLOW_CRYSTAL);
   });
 });
