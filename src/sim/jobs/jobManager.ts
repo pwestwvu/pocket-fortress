@@ -913,6 +913,7 @@ export class JobManager {
     grid.overlay[idx] = 0;
 
     let removedSupport = false;
+    let channeledRampBelow = false;
 
     if (desig === DesignationType.CHANNEL) {
       if (mat !== MaterialId.BEDROCK) {
@@ -931,7 +932,7 @@ export class JobManager {
             grid.flags[belowIdx] |= TileFlag.REVEALED;
             regionGraph.onTileOpened(grid, x, y, z - 1);
             markDirty?.(x, y, z - 1);
-            this.revealAround(grid, x, y, z - 1, markDirty);
+            channeledRampBelow = true;
           }
         }
       }
@@ -1113,6 +1114,9 @@ export class JobManager {
     onDesignationCompleted?.(x, y, z);
     markDirty?.(x, y, z);
     this.revealAround(grid, x, y, z, markDirty);
+    if (channeledRampBelow && z - 1 >= 0) {
+      this.revealAround(grid, x, y, z - 1, markDirty);
+    }
     recomputeLightColumn(grid, x, y, MAP_DEPTH - 1, markDirty);
 
     const allItems = itemStore.getItemsMutable();

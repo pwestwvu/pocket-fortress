@@ -912,6 +912,85 @@ describe('v1.5 Task 4: Cavern Breach Discovery, regionId Rebuild & Capped Deep E
       .snapshot?.alerts.filter((a) => a.text.includes('Cavern Breached!')).length ?? 0;
     expect(breachAlertsAfter).toBe(breachAlertsBefore);
   });
+
+  it('detects CAVERN_BREACHED when CHANNEL opens a ramp at z-1 adjacent to a 1-tile-high unrevealed pocket', async () => {
+    const { SimEngine } = await import('../../src/sim/engine');
+    const { LaborId } = await import('../../src/shared/constants');
+
+    const engine = new SimEngine(1337);
+    engine.initWorld(1337, 'fortress');
+
+    // Carve an isolated unrevealed cavern pocket at z=26, x=20, y=20 (with OPEN_SPACE at z=27 so z=26 is walkable)
+    const pocketIdx = engine.grid.index(20, 20, 26);
+    const pocketAboveIdx = engine.grid.index(20, 20, 27);
+    engine.grid.shape[pocketIdx] = TileShape.FLOOR;
+    engine.grid.materialId[pocketIdx] = MaterialId.GLOOM_MOSS;
+    engine.grid.flags[pocketIdx] = 0;
+    engine.grid.shape[pocketAboveIdx] = TileShape.OPEN_SPACE;
+    engine.grid.materialId[pocketAboveIdx] = MaterialId.AIR;
+    engine.grid.flags[pocketAboveIdx] = 0;
+    engine.regionGraph.onTileOpened(engine.grid, 20, 20, 26);
+
+    // Ensure (19, 20, 26) is WALL (will become RAMP) and (19, 20, 27) is FLOOR (will be CHANNELED)
+    const belowIdx = engine.grid.index(19, 20, 26);
+    engine.grid.shape[belowIdx] = TileShape.WALL;
+    engine.grid.flags[belowIdx] = 0;
+
+    const standIdx = engine.grid.index(18, 20, 27);
+    const chanIdx = engine.grid.index(19, 20, 27);
+    engine.grid.shape[standIdx] = TileShape.FLOOR;
+    engine.grid.flags[standIdx] = TileFlag.REVEALED;
+    engine.grid.shape[chanIdx] = TileShape.FLOOR;
+    engine.grid.flags[chanIdx] = TileFlag.REVEALED;
+    engine.regionGraph.onTileOpened(engine.grid, 18, 20, 27);
+    engine.regionGraph.onTileOpened(engine.grid, 19, 20, 27);
+
+    const settlers = (
+      engine as unknown as {
+        entities: Array<{
+          id: number;
+          x: number;
+          y: number;
+          z: number;
+          xFp: number;
+          yFp: number;
+          activeJobId?: number;
+        }>;
+      }
+    ).entities;
+    settlers[0].x = 18;
+    settlers[0].y = 20;
+    settlers[0].z = 27;
+    settlers[0].xFp = 18 * 256;
+    settlers[0].yFp = 20 * 256;
+    settlers[0].activeJobId = undefined;
+    engine.handleCommand({
+      type: 'SET_LABOR_LOCK',
+      unitId: settlers[0].id,
+      laborId: LaborId.MINING,
+      lock: 'on',
+    });
+
+    engine.handleCommand({
+      type: 'ISSUE_DESIGNATION',
+      tool: 'dig',
+      subTool: 'channel',
+      rect: { x0: 19, y0: 20, x1: 19, y1: 20 },
+      z: 27,
+    });
+
+    for (let i = 0; i < 200; i++) {
+      engine.stepSingleTick();
+      if (engine.needsMoodManager.getAutoPauseModal()?.hook === 'CAVERN_BREACHED') {
+        break;
+      }
+    }
+
+    expect(engine.needsMoodManager.getAutoPauseModal()?.hook).toBe('CAVERN_BREACHED');
+    expect((engine.grid.flags[pocketIdx] & TileFlag.REVEALED) !== 0).toBe(true);
+    expect(engine.regionGraph.areConnected(engine.grid, 19, 20, 26, 20, 20, 26)).toBe(true);
+  });
 });
+
 
 
