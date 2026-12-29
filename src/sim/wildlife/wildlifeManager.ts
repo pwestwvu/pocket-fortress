@@ -71,6 +71,23 @@ function spriteForWildlifeCategory(category: 'prey' | 'pilferer' | 'predator'): 
   return SpriteId.SETTLER_STONECUTTER;
 }
 
+function spriteForSpecies(speciesId: string, category: 'prey' | 'pilferer' | 'predator'): number {
+  switch (speciesId) {
+    case 'blind_cave_crawler':
+      return SpriteId.CREATURE_CAVE_CRAWLER;
+    case 'spore_bat':
+      return SpriteId.CREATURE_SPORE_BAT;
+    case 'silkmoth':
+      return SpriteId.CREATURE_SILKMOTH;
+    case 'stone_stalker':
+      return SpriteId.CREATURE_STONE_STALKER;
+    case 'deepscale_wyrm':
+      return SpriteId.CREATURE_DEEPSCALE_WYRM;
+    default:
+      return spriteForWildlifeCategory(category);
+  }
+}
+
 export class WildlifeManager {
   private nextId = 10000;
   private animals: WildlifeEntity[] = [];
@@ -166,7 +183,8 @@ export class WildlifeManager {
       speciesId: meta.id,
       label: meta.label,
       category: meta.category === 'raider' ? 'predator' : meta.category,
-      sprite: spriteForWildlifeCategory(
+      sprite: spriteForSpecies(
+        meta.id,
         meta.category === 'raider' ? 'predator' : meta.category
       ),
       x: cx,

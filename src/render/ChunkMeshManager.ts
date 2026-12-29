@@ -187,6 +187,9 @@ function getMaterialTintRgb(materialId: number, out: [number, number, number]): 
     case 'gem':
       weight = 0.12;
       break;
+    case 'fungus':
+      weight = 0.34;
+      break;
     default:
       weight = 0;
       break;
@@ -195,6 +198,248 @@ function getMaterialTintRgb(materialId: number, out: [number, number, number]): 
   out[0] = 1 - weight + mr * weight;
   out[1] = 1 - weight + mg * weight;
   out[2] = 1 - weight + mb * weight;
+}
+
+const LIGHT_RADIUS = 4;
+const LIGHT_RADIUS_SQ = LIGHT_RADIUS * LIGHT_RADIUS;
+const LIGHT_FALLOFF_DIV = LIGHT_RADIUS + 0.5;
+const LIGHT_STRIDE = LIGHT_RADIUS * 2 + 1;
+const LIGHT_FALLOFF_LUT = new Float32Array(LIGHT_STRIDE * LIGHT_STRIDE);
+for (let dy = -LIGHT_RADIUS; dy <= LIGHT_RADIUS; dy++) {
+  for (let dx = -LIGHT_RADIUS; dx <= LIGHT_RADIUS; dx++) {
+    const distSq = dx * dx + dy * dy;
+    LIGHT_FALLOFF_LUT[(dy + LIGHT_RADIUS) * LIGHT_STRIDE + (dx + LIGHT_RADIUS)] =
+      distSq <= LIGHT_RADIUS_SQ ? Math.max(0, 1 - Math.sqrt(distSq) / LIGHT_FALLOFF_DIV) : 0;
+  }
+}
+
+export function computeTileLightTint(
+  cache: ChunkCache,
+  wx: number,
+  wy: number,
+  z: number,
+  flags: number,
+  out: [number, number, number] = [1, 1, 1]
+): [number, number, number] {
+  if (
+    (flags & TileFlag.REVEALED) === 0 ||
+    (flags & (TileFlag.OUTSIDE | TileFlag.LIGHT_ABOVE_GROUND)) !== 0
+  ) {
+    out[0] = 1;
+    out[1] = 1;
+    out[2] = 1;
+    return out;
+  }
+
+  let warm = 0;
+  let coolCyan = 0;
+  let coolViolet = 0;
+
+  const baseCx = wx >> 5;
+  const baseCy = wy >> 5;
+  const centerChunk = cache.getChunk(z, baseCx, baseCy);
+  const lx0 = wx & 31;
+  const ly0 = wy & 31;
+  const interior = lx0 >= LIGHT_RADIUS && lx0 <= 31 - LIGHT_RADIUS && ly0 >= LIGHT_RADIUS && ly0 <= 31 - LIGHT_RADIUS;
+
+  if (interior && centerChunk) {
+    const cMat = centerChunk.material;
+    const cFlags = centerChunk.flags;
+    const cOv = centerChunk.overlay;
+
+    for (let dy = -LIGHT_RADIUS; dy <= LIGHT_RADIUS; dy++) {
+      const rowOff = (ly0 + dy) << 5;
+      const lutRow = (dy + LIGHT_RADIUS) * LIGHT_STRIDE;
+      for (let dx = -LIGHT_RADIUS; dx <= LIGHT_RADIUS; dx++) {
+        const falloff = LIGHT_FALLOFF_LUT[lutRow + dx + LIGHT_RADIUS];
+        if (falloff === 0) continue;
+        const idx = rowOff | (lx0 + dx);
+        if ((cFlags[idx] & TileFlag.REVEALED) === 0) continue;
+
+        const baseId = cOv[idx] & 0x03ff;
+        if (
+          (baseId >= OVERLAY_WORKSHOP_BASE && baseId < OVERLAY_FURNITURE_BASE) ||
+          baseId === OVERLAY_TRADE_POST
+        ) {
+          warm += falloff * (baseId === OVERLAY_WORKSHOP_BASE + 7 ? 1.0 : 0.75);
+        }
+
+        const mat = cMat[idx] & 0x0fff;
+        if (mat === MaterialId.LANTERN_CAP || mat === MaterialId.GLOW_CRYSTAL) {
+          coolCyan += falloff * (mat === MaterialId.GLOW_CRYSTAL ? 0.95 : 0.85);
+        } else if (mat === MaterialId.SPORE_STALK) {
+          coolViolet += falloff * 0.65;
+        }
+      }
+    }
+  } else {
+    for (let dy = -LIGHT_RADIUS; dy <= LIGHT_RADIUS; dy++) {
+      const ty = wy + dy;
+      if (ty < 0 || ty >= 96) continue;
+      const ncy = ty >> 5;
+      const nly = ty & 31;
+      const lutRow = (dy + LIGHT_RADIUS) * LIGHT_STRIDE;
+
+      for (let dx = -LIGHT_RADIUS; dx <= LIGHT_RADIUS; dx++) {
+        const falloff = LIGHT_FALLOFF_LUT[lutRow + dx + LIGHT_RADIUS];
+        if (falloff === 0) continue;
+        const tx = wx + dx;
+        if (tx < 0 || tx >= 96) continue;
+
+        const ncx = tx >> 5;
+        const chunk =
+          ncx === baseCx && ncy === baseCy ? centerChunk : cache.getChunk(z, ncx, ncy);
+        if (!chunk) continue;
+
+        const idx = (nly << 5) | (tx & 31);
+        if ((chunk.flags[idx] & TileFlag.REVEALED) === 0) continue;
+
+        const baseId = chunk.overlay[idx] & 0x03ff;
+        if (
+          (baseId >= OVERLAY_WORKSHOP_BASE && baseId < OVERLAY_FURNITURE_BASE) ||
+          baseId === OVERLAY_TRADE_POST
+        ) {
+          warm += falloff * (baseId === OVERLAY_WORKSHOP_BASE + 7 ? 1.0 : 0.75);
+        }
+
+        const mat = chunk.material[idx] & 0x0fff;
+        if (mat === MaterialId.LANTERN_CAP || mat === MaterialId.GLOW_CRYSTAL) {
+          coolCyan += falloff * (mat === MaterialId.GLOW_CRYSTAL ? 0.95 : 0.85);
+        } else if (mat === MaterialId.SPORE_STALK) {
+          coolViolet += falloff * 0.65;
+        }
+      }
+    }
+  }
+
+  if (warm === 0 && coolCyan === 0 && coolViolet === 0) {
+    out[0] = 1;
+    out[1] = 1;
+    out[2] = 1;
+    return out;
+  }
+
+  const w = Math.min(1.2, warm);
+  const c = Math.min(1.2, coolCyan);
+  const v = Math.min(1.0, coolViolet);
+
+  out[0] = Math.max(0.7, Math.min(1.28, 1 + w * 0.22 - c * 0.1 + v * 0.08));
+  out[1] = Math.max(0.7, Math.min(1.25, 1 + w * 0.09 + c * 0.15 - v * 0.04));
+  out[2] = Math.max(0.7, Math.min(1.32, 1 - w * 0.12 + c * 0.24 + v * 0.22));
+  return out;
+}
+
+/**
+ * Computes per-tile RGB light multipliers for a 32x32 chunk in a single
+ * source-splat pass: O(tiles + lightSources * 81). Returns true if any
+ * revealed underground tile in the chunk received non-neutral lighting.
+ */
+export function computeChunkLightMap(
+  cache: ChunkCache,
+  z: number,
+  cx: number,
+  cy: number,
+  outRgb: Float32Array
+): boolean {
+  const baseWx = cx * CHUNK_SIZE;
+  const baseWy = cy * CHUNK_SIZE;
+  let hasAny = false;
+
+  // Accumulate warm, coolCyan, coolViolet in a scratch buffer? Use outRgb directly:
+  // store warm in r, coolCyan in g, coolViolet in b, then convert in-place at the end.
+  outRgb.fill(0);
+
+  const minX = Math.max(0, baseWx - LIGHT_RADIUS);
+  const maxX = Math.min(95, baseWx + CHUNK_SIZE - 1 + LIGHT_RADIUS);
+  const minY = Math.max(0, baseWy - LIGHT_RADIUS);
+  const maxY = Math.min(95, baseWy + CHUNK_SIZE - 1 + LIGHT_RADIUS);
+
+  const minCx = minX >> 5;
+  const maxCx = maxX >> 5;
+  const minCy = minY >> 5;
+  const maxCy = maxY >> 5;
+
+  for (let ncy = minCy; ncy <= maxCy; ncy++) {
+    const chunkY0 = ncy << 5;
+    const lyStart = Math.max(0, minY - chunkY0);
+    const lyEnd = Math.min(CHUNK_SIZE - 1, maxY - chunkY0);
+    for (let ncx = minCx; ncx <= maxCx; ncx++) {
+      const chunk = cache.getChunk(z, ncx, ncy);
+      if (!chunk) continue;
+      const chunkX0 = ncx << 5;
+      const lxStart = Math.max(0, minX - chunkX0);
+      const lxEnd = Math.min(CHUNK_SIZE - 1, maxX - chunkX0);
+
+      for (let ly = lyStart; ly <= lyEnd; ly++) {
+        const wy = chunkY0 + ly;
+        const rowOff = ly << 5;
+        for (let lx = lxStart; lx <= lxEnd; lx++) {
+          const idx = rowOff | lx;
+          if ((chunk.flags[idx] & TileFlag.REVEALED) === 0) continue;
+
+          const baseId = chunk.overlay[idx] & 0x03ff;
+          const isWarm =
+            (baseId >= OVERLAY_WORKSHOP_BASE && baseId < OVERLAY_FURNITURE_BASE) ||
+            baseId === OVERLAY_TRADE_POST;
+          const mat = chunk.material[idx] & 0x0fff;
+          const isCyan = mat === MaterialId.LANTERN_CAP || mat === MaterialId.GLOW_CRYSTAL;
+          const isViolet = mat === MaterialId.SPORE_STALK;
+
+          if (!isWarm && !isCyan && !isViolet) continue;
+
+          hasAny = true;
+          const wx = chunkX0 + lx;
+          const warmStrength = isWarm ? (baseId === OVERLAY_WORKSHOP_BASE + 7 ? 1.0 : 0.75) : 0;
+          const cyanStrength = isCyan ? (mat === MaterialId.GLOW_CRYSTAL ? 0.95 : 0.85) : 0;
+          const violetStrength = isViolet ? 0.65 : 0;
+
+          const dyMin = Math.max(-LIGHT_RADIUS, baseWy - wy);
+          const dyMax = Math.min(LIGHT_RADIUS, baseWy + CHUNK_SIZE - 1 - wy);
+          const dxMin = Math.max(-LIGHT_RADIUS, baseWx - wx);
+          const dxMax = Math.min(LIGHT_RADIUS, baseWx + CHUNK_SIZE - 1 - wx);
+
+          for (let dy = dyMin; dy <= dyMax; dy++) {
+            const targetLy = wy + dy - baseWy;
+            const lutRow = (dy + LIGHT_RADIUS) * LIGHT_STRIDE;
+            const outRow = targetLy * CHUNK_SIZE;
+            for (let dx = dxMin; dx <= dxMax; dx++) {
+              const falloff = LIGHT_FALLOFF_LUT[lutRow + dx + LIGHT_RADIUS];
+              if (falloff === 0) continue;
+              const o = (outRow + (wx + dx - baseWx)) * 3;
+              outRgb[o] += warmStrength * falloff;
+              outRgb[o + 1] += cyanStrength * falloff;
+              outRgb[o + 2] += violetStrength * falloff;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (!hasAny) {
+    return false;
+  }
+
+  for (let i = 0; i < CHUNK_TILES; i++) {
+    const o = i * 3;
+    const w = outRgb[o];
+    const c = outRgb[o + 1];
+    const v = outRgb[o + 2];
+    if (w === 0 && c === 0 && v === 0) {
+      outRgb[o] = 1;
+      outRgb[o + 1] = 1;
+      outRgb[o + 2] = 1;
+    } else {
+      const wc = w > 1.2 ? 1.2 : w;
+      const cc = c > 1.2 ? 1.2 : c;
+      const vc = v > 1.0 ? 1.0 : v;
+      outRgb[o] = Math.max(0.7, Math.min(1.28, 1 + wc * 0.22 - cc * 0.1 + vc * 0.08));
+      outRgb[o + 1] = Math.max(0.7, Math.min(1.25, 1 + wc * 0.09 + cc * 0.15 - vc * 0.04));
+      outRgb[o + 2] = Math.max(0.7, Math.min(1.32, 1 - wc * 0.12 + cc * 0.24 + vc * 0.22));
+    }
+  }
+
+  return true;
 }
 
 export class ChunkMeshManager {
@@ -210,6 +455,7 @@ export class ChunkMeshManager {
   private cache: ChunkCache;
   private sharedShader: Shader;
   private tmpRgb: [number, number, number] = [1, 1, 1];
+  private chunkLightMap = new Float32Array(CHUNK_TILES * 3);
 
   constructor(atlas: LoadedAtlas, cache: ChunkCache) {
     this.atlas = atlas;
@@ -454,6 +700,7 @@ export class ChunkMeshManager {
 
     const baseWx = cx * CHUNK_SIZE;
     const baseWy = cy * CHUNK_SIZE;
+    const hasLightMap = !isBelow && computeChunkLightMap(this.cache, z, cx, cy, this.chunkLightMap);
 
     for (let localIdx = 0; localIdx < CHUNK_TILES; localIdx++) {
       const lx = localIdx % CHUNK_SIZE;
@@ -562,6 +809,13 @@ export class ChunkMeshManager {
           r *= 1.02;
           g *= 1.02;
           b *= 1.04;
+        }
+
+        if (hasLightMap && (flags & (TileFlag.OUTSIDE | TileFlag.LIGHT_ABOVE_GROUND)) === 0) {
+          const lo = localIdx * 3;
+          r *= this.chunkLightMap[lo];
+          g *= this.chunkLightMap[lo + 1];
+          b *= this.chunkLightMap[lo + 2];
         }
 
         const isWall =

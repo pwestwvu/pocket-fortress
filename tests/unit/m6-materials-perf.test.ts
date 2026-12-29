@@ -1,15 +1,25 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { ChunkCache } from '../../src/render/ChunkCache';
+import { computeChunkLightMap, computeTileLightTint } from '../../src/render/ChunkMeshManager';
 import {
   BiomeId,
   type BiomeIdValue,
+  CHUNK_TILES,
   ItemKind,
   ItemQuality,
   LaborId,
   MaterialId,
+  OVERLAY_WORKSHOP_BASE,
   SkillId,
+  SpriteId,
+  TileFlag,
   TileShape,
   getMaterialProperties,
+  packVisualTileCode,
 } from '../../src/shared/constants';
+import { ChunkDiffMode } from '../../src/shared/protocol';
 import { Mulberry32 } from '../../src/shared/rng';
 import type { EmbarkSitePreview, WorldCell } from '../../src/shared/types';
 import {
@@ -459,5 +469,126 @@ describe('M6: Performance (< 8ms Tick Budget) & Save Versioning', () => {
 
     // Verify magic constant unchanged
     expect(SIM_SAVE_MAGIC).toBe('PFSTATE1');
+  });
+});
+
+describe('v1.5 Task 5: Cavern Atlas Sprites, Ambient Lighting & 60fps Budget', () => {
+  it('preserves existing sprites and includes all new cavern, relief, variant, and creature sprites in atlas.json and SpriteId', () => {
+    const atlasPath = resolve(process.cwd(), 'public/assets/tiles/atlas.json');
+    const atlas = JSON.parse(readFileSync(atlasPath, 'utf-8')) as {
+      frames: Record<string, { frame: { x: number; y: number; w: number; h: number } }>;
+    };
+
+    const requiredNewFrames = [
+      'cavern_moss',
+      'cavern_moss_1',
+      'lantern_cap',
+      'spore_stalk',
+      'glow_crystal',
+      'obsidian_glass',
+      'cavern_pool',
+      'cavern_stalagmite',
+      'stone_relief',
+      'grass_surface_4',
+      'stone_floor_cavern_1',
+      'stone_floor_cavern_2',
+      'creature_cave_crawler',
+      'creature_spore_bat',
+      'creature_silkmoth',
+      'creature_stone_stalker',
+      'creature_deepscale_wyrm',
+    ];
+
+    // Existing frames preserved
+    expect(atlas.frames.grass_surface?.frame).toEqual({ x: 48, y: 0, w: 16, h: 16 });
+    expect(atlas.frames.crop_fungal_3?.frame).toBeDefined();
+
+    for (const name of requiredNewFrames) {
+      expect(atlas.frames[name], `Missing frame ${name} in atlas.json`).toBeDefined();
+      expect(atlas.frames[name].frame.w).toBe(16);
+      expect(atlas.frames[name].frame.h).toBe(16);
+    }
+
+    const spriteIds = SpriteId as Record<string, number>;
+    expect(spriteIds.CAVERN_MOSS).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.LANTERN_CAP).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.SPORE_STALK).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.GLOW_CRYSTAL).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.OBSIDIAN_GLASS).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.CAVERN_POOL).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.CAVERN_STALAGMITE).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.STONE_RELIEF).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.CREATURE_CAVE_CRAWLER).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.CREATURE_SPORE_BAT).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.CREATURE_SILKMOTH).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.CREATURE_STONE_STALKER).toBeGreaterThanOrEqual(177);
+    expect(spriteIds.CREATURE_DEEPSCALE_WYRM).toBeGreaterThanOrEqual(177);
+  });
+
+  it('computeTileLightTint returns warm tint near workshops and cool cyan/violet tint near Lantern-Cap / Glow-Crystal within 60fps budget', () => {
+    const cache = new ChunkCache();
+    const buf = new ArrayBuffer(5120);
+    const mat = new Uint16Array(buf, 0, CHUNK_TILES);
+    const flags = new Uint8Array(buf, 2048, CHUNK_TILES);
+    const overlay = new Uint16Array(buf, 3072, CHUNK_TILES);
+
+    const floorCode = packVisualTileCode(TileShape.FLOOR, MaterialId.SILT_SHALE);
+    mat.fill(floorCode);
+    flags.fill(TileFlag.REVEALED);
+
+    // Surface/outside tile at (5, 5)
+    flags[5 * 32 + 5] = TileFlag.REVEALED | TileFlag.OUTSIDE;
+
+    // Workshop (smithy = +7) at (10, 10)
+    overlay[10 * 32 + 10] = OVERLAY_WORKSHOP_BASE + 7;
+
+    // Bioluminescent Lantern-Cap at (22, 10) and Glow-Crystal at (22, 22)
+    mat[10 * 32 + 22] = packVisualTileCode(TileShape.FLOOR, MaterialId.LANTERN_CAP);
+    mat[22 * 32 + 22] = packVisualTileCode(TileShape.WALL, MaterialId.GLOW_CRYSTAL);
+
+    cache.applyDiff({
+      z: 28,
+      cx: 0,
+      cy: 0,
+      mode: ChunkDiffMode.FullChunk,
+      cellCount: CHUNK_TILES,
+      buffer: buf,
+    });
+
+    // Near workshop -> warm tint (r > b, r > 1)
+    const warm = computeTileLightTint(cache, 11, 10, 28, TileFlag.REVEALED);
+    expect(warm[0]).toBeGreaterThan(1.0);
+    expect(warm[0]).toBeGreaterThan(warm[2]);
+
+    // Near Lantern-Cap -> cool cyan tint (b > r, g > r)
+    const coolLantern = computeTileLightTint(cache, 21, 10, 28, TileFlag.REVEALED);
+    expect(coolLantern[2]).toBeGreaterThan(coolLantern[0]);
+    expect(coolLantern[1]).toBeGreaterThan(coolLantern[0]);
+
+    // Near Glow-Crystal -> cool cyan/violet tint (b > r)
+    const coolCrystal = computeTileLightTint(cache, 21, 22, 28, TileFlag.REVEALED);
+    expect(coolCrystal[2]).toBeGreaterThan(coolCrystal[0]);
+
+    // Surface/outside tile -> neutral [1, 1, 1]
+    const outside = computeTileLightTint(
+      cache,
+      5,
+      5,
+      28,
+      TileFlag.REVEALED | TileFlag.OUTSIDE
+    );
+    expect(outside).toEqual([1, 1, 1]);
+
+    // Far unlit underground tile -> neutral [1, 1, 1]
+    const unlit = computeTileLightTint(cache, 2, 2, 28, TileFlag.REVEALED);
+    expect(unlit).toEqual([1, 1, 1]);
+
+    // Performance: full 32x32 chunk lightmap pass well under 60fps (16.6ms) budget
+    const lightMap = new Float32Array(CHUNK_TILES * 3);
+    const t0 = performance.now();
+    const hasLight = computeChunkLightMap(cache, 28, 0, 0, lightMap);
+    const elapsedMs = performance.now() - t0;
+    expect(hasLight).toBe(true);
+    expect(elapsedMs).toBeLessThan(16.6);
   });
 });

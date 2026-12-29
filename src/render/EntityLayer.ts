@@ -92,7 +92,10 @@ export class EntityLayer {
         item.body.tint = DB32.BRIGHT_GOLD;
       } else if (rec.hostile || rec.kind === EntityKind.RAIDER) {
         item.body.tint = DB32.CORAL_RED;
-      } else if (rec.kind === EntityKind.WILDLIFE) {
+      } else if (
+        rec.kind === EntityKind.WILDLIFE &&
+        rec.sprite < SpriteId.CREATURE_CAVE_CRAWLER
+      ) {
         item.body.tint = DB32.WARM_SAND;
       } else if (rec.kind === EntityKind.TRADER || rec.kind === EntityKind.PACK_BEAST) {
         item.body.tint = DB32.BRIGHT_GOLD;

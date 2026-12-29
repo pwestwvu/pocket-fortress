@@ -194,6 +194,24 @@ const ORDERED_SPRITE_NAMES: string[] = [
   'crop_fungal_1',
   'crop_fungal_2',
   'crop_fungal_3',
+  // v1.5 Cavern, reliefs, variants & cavern creatures (177..193)
+  'cavern_moss',
+  'cavern_moss_1',
+  'lantern_cap',
+  'spore_stalk',
+  'glow_crystal',
+  'obsidian_glass',
+  'cavern_pool',
+  'cavern_stalagmite',
+  'stone_relief',
+  'grass_surface_4',
+  'stone_floor_cavern_1',
+  'stone_floor_cavern_2',
+  'creature_cave_crawler',
+  'creature_spore_bat',
+  'creature_silkmoth',
+  'creature_stone_stalker',
+  'creature_deepscale_wyrm',
 ];
 
 export interface LoadedAtlas {
@@ -268,6 +286,19 @@ const GRASS_VARIANTS = [
   SpriteId.GRASS_SURFACE_1,
   SpriteId.GRASS_SURFACE_2,
   SpriteId.GRASS_SURFACE_3,
+  SpriteId.GRASS_SURFACE_4,
+] as const;
+
+const CAVERN_MOSS_VARIANTS = [
+  SpriteId.CAVERN_MOSS,
+  SpriteId.CAVERN_MOSS_1,
+] as const;
+
+const STONE_FLOOR_CAVERN_VARIANTS = [
+  SpriteId.STONE_FLOOR_GRANITE,
+  SpriteId.STONE_FLOOR_CAVERN_1,
+  SpriteId.STONE_FLOOR_CAVERN_2,
+  SpriteId.STONE_FLOOR_GRANITE_1,
 ] as const;
 
 const SOIL_LOAM_VARIANTS = [
@@ -390,23 +421,43 @@ export function resolveTerrainSpriteId(
     case TileShape.FORTIFICATION:
       return SpriteId.CARVED_SLIT;
     case TileShape.RIVER_FORD:
-      return SpriteId.RIVER_FORD;
+      return materialId === MaterialId.CAVERN_POOL ? SpriteId.CAVERN_POOL : SpriteId.RIVER_FORD;
     case TileShape.RIVER_DEEP:
-      return SpriteId.RIVER_DEEP;
+      return materialId === MaterialId.CAVERN_POOL ? SpriteId.CAVERN_POOL : SpriteId.RIVER_DEEP;
     case TileShape.TREE_TRUNK:
+      if (materialId === MaterialId.LANTERN_CAP) return SpriteId.LANTERN_CAP;
+      if (materialId === MaterialId.SPORE_STALK) return SpriteId.SPORE_STALK;
       return resolveTreeTrunkSpriteId(materialId);
     case TileShape.TREE_CANOPY:
+      if (materialId === MaterialId.LANTERN_CAP) return SpriteId.LANTERN_CAP;
+      if (materialId === MaterialId.SPORE_STALK) return SpriteId.SPORE_STALK;
       return resolveTreeCanopySpriteId(materialId);
     case TileShape.CONSTRUCTED_FLOOR:
-      if ((flags & TileFlag.ENGRAVED) !== 0) return SpriteId.STONE_ENGRAVED;
+      if ((flags & TileFlag.ENGRAVED) !== 0) {
+        return (hash & 1) === 1 ? SpriteId.STONE_RELIEF : SpriteId.STONE_ENGRAVED;
+      }
       if ((flags & TileFlag.SMOOTHED) !== 0) return SpriteId.STONE_SMOOTHED;
       return SpriteId.FLOOR_CONSTRUCTED;
     case TileShape.WALL:
-      if ((flags & TileFlag.ENGRAVED) !== 0) return SpriteId.STONE_ENGRAVED;
+      if ((flags & TileFlag.ENGRAVED) !== 0) {
+        return (hash & 1) === 1 ? SpriteId.STONE_RELIEF : SpriteId.STONE_ENGRAVED;
+      }
       if ((flags & TileFlag.SMOOTHED) !== 0) return SpriteId.STONE_SMOOTHED;
       switch (materialId) {
         case MaterialId.BEDROCK:
           return SpriteId.BEDROCK;
+        case MaterialId.GLOW_CRYSTAL:
+          return SpriteId.GLOW_CRYSTAL;
+        case MaterialId.OBSIDIAN_GLASS:
+          return SpriteId.OBSIDIAN_GLASS;
+        case MaterialId.LANTERN_CAP:
+          return SpriteId.LANTERN_CAP;
+        case MaterialId.SPORE_STALK:
+          return SpriteId.SPORE_STALK;
+        case MaterialId.GLOOM_MOSS:
+          return CAVERN_MOSS_VARIANTS[hash % CAVERN_MOSS_VARIANTS.length];
+        case MaterialId.CAVERN_POOL:
+          return SpriteId.CAVERN_POOL;
         case MaterialId.BLACKSEAM_COAL:
         case MaterialId.BROWN_LIGNITE:
           return SpriteId.COAL_VEIN;
@@ -453,6 +504,7 @@ export function resolveTerrainSpriteId(
         case MaterialId.FELSITE_ROCK:
         case MaterialId.DARKGLASS:
         case MaterialId.PUMICE_TUFF:
+          if (z <= 34 && (hash & 0x1f) === 0) return SpriteId.CAVERN_STALAGMITE;
           return STONE_WALL_GRANITE_VARIANTS[hash % STONE_WALL_GRANITE_VARIANTS.length];
         case MaterialId.TOPSOIL_LOAM:
         case MaterialId.PEAT:
@@ -467,15 +519,30 @@ export function resolveTerrainSpriteId(
         case MaterialId.TIMBER_PLANK:
           return SpriteId.WALL_CONSTRUCTED;
         default:
+          if (z <= 34 && (hash & 0x1f) === 0) return SpriteId.CAVERN_STALAGMITE;
           return STONE_WALL_SEDIMENTARY_VARIANTS[hash % STONE_WALL_SEDIMENTARY_VARIANTS.length];
       }
     case TileShape.FLOOR:
     default:
-      if ((flags & TileFlag.ENGRAVED) !== 0) return SpriteId.STONE_ENGRAVED;
+      if ((flags & TileFlag.ENGRAVED) !== 0) {
+        return (hash & 1) === 1 ? SpriteId.STONE_RELIEF : SpriteId.STONE_ENGRAVED;
+      }
       if ((flags & TileFlag.SMOOTHED) !== 0) return SpriteId.STONE_SMOOTHED;
       switch (materialId) {
         case MaterialId.GRASS_TURF:
           return GRASS_VARIANTS[hash % GRASS_VARIANTS.length];
+        case MaterialId.GLOOM_MOSS:
+          return CAVERN_MOSS_VARIANTS[hash % CAVERN_MOSS_VARIANTS.length];
+        case MaterialId.LANTERN_CAP:
+          return SpriteId.LANTERN_CAP;
+        case MaterialId.SPORE_STALK:
+          return SpriteId.SPORE_STALK;
+        case MaterialId.GLOW_CRYSTAL:
+          return SpriteId.GLOW_CRYSTAL;
+        case MaterialId.OBSIDIAN_GLASS:
+          return SpriteId.OBSIDIAN_GLASS;
+        case MaterialId.CAVERN_POOL:
+          return SpriteId.CAVERN_POOL;
         case MaterialId.CRIMSONBERRY_SHRUB:
         case MaterialId.GOLDSTALK_SHRUB:
         case MaterialId.FLAXREED_SHRUB:
@@ -505,6 +572,9 @@ export function resolveTerrainSpriteId(
         case MaterialId.DARKGLASS:
         case MaterialId.PUMICE_TUFF:
         case MaterialId.BEDROCK:
+          if (z <= 34 && (flags & TileFlag.OUTSIDE) === 0) {
+            return STONE_FLOOR_CAVERN_VARIANTS[hash % STONE_FLOOR_CAVERN_VARIANTS.length];
+          }
           return STONE_FLOOR_GRANITE_VARIANTS[hash % STONE_FLOOR_GRANITE_VARIANTS.length];
         case MaterialId.SILT_SHALE:
         case MaterialId.DUNESAND_ROCK:

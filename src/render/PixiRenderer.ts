@@ -1,5 +1,19 @@
-import { Application, Container, TextureStyle } from 'pixi.js';
-import { DB32 } from '../shared/constants';
+import { Application, Container, Sprite, Texture, TextureStyle } from 'pixi.js';
+import {
+  CHUNK_SIZE,
+  CHUNK_TILES,
+  CHUNKS_PER_AXIS,
+  DB32,
+  MaterialId,
+  OVERLAY_FURNITURE_BASE,
+  OVERLAY_WORKSHOP_BASE,
+  TILE_PX,
+  TileFlag,
+  TileShape,
+  unpackOverlayBase,
+  unpackVisualMaterial,
+  unpackVisualShape,
+} from '../shared/constants';
 import type { DirtyChunkDiff, EntityDelta } from '../shared/protocol';
 import type { TileRect, ToolMode } from '../shared/types';
 import { type LoadedAtlas, loadTileAtlas } from './AtlasLoader';
@@ -9,9 +23,29 @@ import { ChunkMeshManager } from './ChunkMeshManager';
 import { EntityLayer } from './EntityLayer';
 import { OverlayLayer } from './OverlayLayer';
 
+interface AmbientSpore {
+  sprite: Sprite;
+  anchorX: number;
+  anchorY: number;
+  phase: number;
+  speed: number;
+  active: boolean;
+}
+
+interface AmbientPulse {
+  sprite: Sprite;
+  phase: number;
+  active: boolean;
+}
+
+const MAX_SPORES = 24;
+const MAX_HEARTHS = 12;
+const MAX_SHIMMERS = 24;
+
 export class PixiRenderer {
   private app: Application | null = null;
   private worldContainer = new Container();
+  private ambientContainer = new Container();
   private atlas: LoadedAtlas | null = null;
   private chunkCache = new ChunkCache();
   private chunkMeshes: ChunkMeshManager | null = null;
@@ -20,6 +54,11 @@ export class PixiRenderer {
   private host: HTMLElement;
   private onContextLossChange?: (lost: boolean) => void;
   private resizeObserver: ResizeObserver | null = null;
+  private activeZ = 3;
+  private ambientTime = 0;
+  private spores: AmbientSpore[] = [];
+  private hearths: AmbientPulse[] = [];
+  private shimmers: AmbientPulse[] = [];
 
   readonly camera = new CameraController();
 
@@ -70,13 +109,16 @@ export class PixiRenderer {
     this.atlas = await loadTileAtlas();
     this.chunkMeshes = new ChunkMeshManager(this.atlas, this.chunkCache);
     this.entityLayer = new EntityLayer(this.atlas);
+    this.initAmbientPool();
 
     this.worldContainer.addChild(
       this.chunkMeshes.container,
+      this.ambientContainer,
       this.entityLayer.container,
       this.overlayLayer.container
     );
     app.stage.addChild(this.worldContainer);
+    app.ticker.add(this.onAmbientTick);
 
     this.syncViewport();
     this.resizeObserver = new ResizeObserver(() => this.onResize());
@@ -102,6 +144,7 @@ export class PixiRenderer {
     this.overlayLayer.setMarquee(null, false);
     this.overlayLayer.setInspectedTile(null, null);
     this.chunkMeshes?.rebuildAllVisible();
+    this.refreshAmbientAnchors();
   }
 
   getChunkCache(): ChunkCache {
@@ -126,14 +169,18 @@ export class PixiRenderer {
   }
 
   setActiveZ(z: number): void {
+    this.activeZ = z;
     this.chunkMeshes?.setActiveZ(z);
     this.entityLayer?.setActiveZ(z);
+    this.refreshAmbientAnchors();
   }
 
   applyChunks(diffs: DirtyChunkDiff[]): void {
     if (diffs.length === 0) return;
+    let touchedActiveZ = false;
     const toRebuild = new Map<string, { z: number; cx: number; cy: number }>();
     for (const diff of diffs) {
+      if (diff.z === this.activeZ) touchedActiveZ = true;
       this.chunkCache.applyDiff(diff);
       toRebuild.set(`${diff.z}:${diff.cx}:${diff.cy}`, { z: diff.z, cx: diff.cx, cy: diff.cy });
       if (diff.cx > 0) {
@@ -168,6 +215,9 @@ export class PixiRenderer {
     for (const item of toRebuild.values()) {
       this.chunkMeshes?.rebuildIfVisible(item.z, item.cx, item.cy);
     }
+    if (touchedActiveZ) {
+      this.refreshAmbientAnchors();
+    }
   }
 
   applyEntities(delta: EntityDelta): void {
@@ -197,7 +247,160 @@ export class PixiRenderer {
     return this.app?.canvas ?? null;
   }
 
+  private initAmbientPool(): void {
+    const sporeColors = [DB32.ICE_CYAN, DB32.BLOSSOM_PINK, DB32.SPRING_LIME, DB32.MIST_WHITE_BLUE];
+    for (let i = 0; i < MAX_SPORES; i++) {
+      const sprite = new Sprite(Texture.WHITE);
+      sprite.width = 2;
+      sprite.height = 2;
+      sprite.tint = sporeColors[i % sporeColors.length];
+      sprite.visible = false;
+      this.ambientContainer.addChild(sprite);
+      this.spores.push({
+        sprite,
+        anchorX: 0,
+        anchorY: 0,
+        phase: i * 1.37,
+        speed: 0.7 + (i % 4) * 0.2,
+        active: false,
+      });
+    }
+
+    for (let i = 0; i < MAX_HEARTHS; i++) {
+      const sprite = new Sprite(Texture.WHITE);
+      sprite.width = TILE_PX;
+      sprite.height = TILE_PX;
+      sprite.tint = i % 2 === 0 ? DB32.AMBER_ORANGE : DB32.BRIGHT_GOLD;
+      sprite.visible = false;
+      this.ambientContainer.addChild(sprite);
+      this.hearths.push({ sprite, phase: i * 1.91, active: false });
+    }
+
+    for (let i = 0; i < MAX_SHIMMERS; i++) {
+      const sprite = new Sprite(Texture.WHITE);
+      sprite.width = 4;
+      sprite.height = 1;
+      sprite.tint = i % 2 === 0 ? DB32.ICE_CYAN : DB32.MIST_WHITE_BLUE;
+      sprite.visible = false;
+      this.ambientContainer.addChild(sprite);
+      this.shimmers.push({ sprite, phase: i * 1.13, active: false });
+    }
+  }
+
+  private refreshAmbientAnchors(): void {
+    let sporeCount = 0;
+    let hearthCount = 0;
+    let shimmerCount = 0;
+    const isCavernZ =
+      (this.activeZ >= 8 && this.activeZ <= 16) || (this.activeZ >= 26 && this.activeZ <= 34);
+
+    for (let cy = 0; cy < CHUNKS_PER_AXIS; cy++) {
+      for (let cx = 0; cx < CHUNKS_PER_AXIS; cx++) {
+        const chunk = this.chunkCache.getChunk(this.activeZ, cx, cy);
+        if (!chunk) continue;
+        const baseWx = cx * CHUNK_SIZE;
+        const baseWy = cy * CHUNK_SIZE;
+
+        for (let i = 0; i < CHUNK_TILES; i++) {
+          if ((chunk.flags[i] & TileFlag.REVEALED) === 0) continue;
+          const lx = i % CHUNK_SIZE;
+          const ly = Math.floor(i / CHUNK_SIZE);
+          const wx = baseWx + lx;
+          const wy = baseWy + ly;
+          const px = wx * TILE_PX;
+          const py = wy * TILE_PX;
+
+          const code = chunk.material[i];
+          const shape = unpackVisualShape(code);
+          const mat = unpackVisualMaterial(code);
+          const baseOverlay = unpackOverlayBase(chunk.overlay[i]);
+
+          if (
+            hearthCount < MAX_HEARTHS &&
+            baseOverlay >= OVERLAY_WORKSHOP_BASE &&
+            baseOverlay < OVERLAY_FURNITURE_BASE &&
+            ((wx + wy) & 3) === 0
+          ) {
+            const h = this.hearths[hearthCount++];
+            h.sprite.x = px;
+            h.sprite.y = py;
+            h.sprite.visible = true;
+            h.active = true;
+          }
+
+          if (
+            shimmerCount < MAX_SHIMMERS &&
+            (shape === TileShape.RIVER_FORD || mat === MaterialId.CAVERN_POOL) &&
+            ((wx * 3 + wy * 5) & 7) === 0
+          ) {
+            const s = this.shimmers[shimmerCount++];
+            s.sprite.x = px + 3 + ((wx * 7) % 8);
+            s.sprite.y = py + 4 + ((wy * 5) % 8);
+            s.sprite.visible = true;
+            s.active = true;
+          }
+
+          if (
+            sporeCount < MAX_SPORES &&
+            (mat === MaterialId.LANTERN_CAP ||
+              mat === MaterialId.SPORE_STALK ||
+              (isCavernZ && mat === MaterialId.GLOOM_MOSS && ((wx + wy) & 7) === 0))
+          ) {
+            const sp = this.spores[sporeCount++];
+            sp.anchorX = px + TILE_PX * 0.5;
+            sp.anchorY = py + TILE_PX * 0.5;
+            sp.sprite.x = sp.anchorX;
+            sp.sprite.y = sp.anchorY;
+            sp.sprite.visible = true;
+            sp.active = true;
+          }
+        }
+      }
+    }
+
+    for (let i = sporeCount; i < MAX_SPORES; i++) {
+      this.spores[i].active = false;
+      this.spores[i].sprite.visible = false;
+    }
+    for (let i = hearthCount; i < MAX_HEARTHS; i++) {
+      this.hearths[i].active = false;
+      this.hearths[i].sprite.visible = false;
+    }
+    for (let i = shimmerCount; i < MAX_SHIMMERS; i++) {
+      this.shimmers[i].active = false;
+      this.shimmers[i].sprite.visible = false;
+    }
+  }
+
+  private onAmbientTick = (ticker: { deltaMS: number }): void => {
+    this.ambientTime += Math.min(ticker.deltaMS, 50) * 0.001;
+    const t = this.ambientTime;
+
+    for (let i = 0; i < MAX_SPORES; i++) {
+      const sp = this.spores[i];
+      if (!sp.active) continue;
+      const cycle = (t * sp.speed + sp.phase) % 6.283185;
+      sp.sprite.x = Math.round(sp.anchorX + Math.sin(cycle) * 6);
+      sp.sprite.y = Math.round(sp.anchorY - ((t * 4 * sp.speed + sp.phase) % 12) + 4);
+      sp.sprite.alpha = 0.28 + 0.32 * (0.5 + 0.5 * Math.sin(cycle * 2));
+    }
+
+    for (let i = 0; i < MAX_HEARTHS; i++) {
+      const h = this.hearths[i];
+      if (!h.active) continue;
+      h.sprite.alpha = 0.07 + 0.06 * Math.sin(t * 7.5 + h.phase);
+    }
+
+    for (let i = 0; i < MAX_SHIMMERS; i++) {
+      const s = this.shimmers[i];
+      if (!s.active) continue;
+      const pulse = Math.sin(t * 3.2 + s.phase);
+      s.sprite.alpha = pulse > 0.2 ? (pulse - 0.2) * 0.55 : 0;
+    }
+  };
+
   dispose(): void {
+    this.app?.ticker.remove(this.onAmbientTick);
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.onResize);
     window.visualViewport?.removeEventListener('resize', this.onResize);

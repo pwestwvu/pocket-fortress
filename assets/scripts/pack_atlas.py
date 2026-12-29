@@ -348,6 +348,241 @@ def make_carved_slit() -> Image.Image:
 
 
 # ---------------------------------------------------------------------------
+# v1.5 Cavern Flora, Crystals, Obsidian, Pools, Reliefs & Cavern Creatures
+# ---------------------------------------------------------------------------
+
+def make_cavern_moss(variant: int = 0) -> Image.Image:
+    img = make_solid_tile("#323c39")
+    # Organic moss patches in DB32 teal/forest/lime
+    patches = [
+        (1, 2), (2, 2), (3, 2), (2, 3), (3, 3),
+        (10, 1), (11, 1), (12, 1), (11, 2), (12, 2),
+        (5, 7), (6, 7), (7, 7), (6, 8), (7, 8), (8, 8),
+        (12, 10), (13, 10), (14, 10), (13, 11), (12, 11),
+        (2, 12), (3, 12), (4, 12), (3, 13), (4, 13),
+    ]
+    if variant == 1:
+        patches = [(15 - x, y) for (x, y) in patches]
+    draw_pixels(img, patches, "#4b692f")
+    tufts = [(2, 2), (11, 2), (6, 7), (13, 11), (3, 12)]
+    if variant == 1:
+        tufts = [(15 - x, y) for (x, y) in tufts]
+    draw_pixels(img, tufts, "#37946e")
+    dew = [(3, 2), (7, 8), (12, 10)] if variant == 0 else [(4, 3), (9, 7), (13, 12)]
+    draw_pixels(img, dew, "#5fcde4")
+    return img
+
+
+def make_lantern_cap() -> Image.Image:
+    img = make_solid_tile("#323c39")
+    d = ImageDraw.Draw(img)
+    # Shadowed cavern floor base
+    draw_pixels(img, [(2, 13), (3, 14), (12, 13), (13, 12), (4, 14), (11, 14)], "#222034")
+    # Stem
+    d.rectangle([7, 8, 8, 13], fill=(*C["#306082"], 255))
+    draw_pixels(img, [(7, 9), (7, 11)], "#9badb7")
+    # Glowing cyan dome cap
+    d.rectangle([4, 4, 11, 7], fill=(*C["#306082"], 255))
+    d.rectangle([5, 3, 10, 6], fill=(*C["#5fcde4"], 255))
+    draw_pixels(img, [(6, 2), (7, 2), (8, 2), (9, 2)], "#5fcde4")
+    draw_pixels(img, [(6, 3), (7, 3), (9, 4)], "#cbdbfc")
+    draw_pixels(img, [(7, 4), (10, 5)], "#ffffff")
+    # Small side cap
+    d.rectangle([2, 10, 4, 11], fill=(*C["#5fcde4"], 255))
+    draw_pixels(img, [(3, 12), (3, 9)], "#306082")
+    return img
+
+
+def make_spore_stalk() -> Image.Image:
+    img = make_solid_tile("#323c39")
+    d = ImageDraw.Draw(img)
+    draw_pixels(img, [(3, 14), (12, 14), (5, 13), (10, 13)], "#222034")
+    # Tall segmented fungal stalk
+    d.rectangle([7, 5, 8, 13], fill=(*C["#45283c"], 255))
+    draw_pixels(img, [(7, 6), (7, 9), (7, 12)], "#76428a")
+    # Spore pods & tendrils
+    d.rectangle([5, 2, 10, 4], fill=(*C["#76428a"], 255))
+    draw_pixels(img, [(6, 2), (8, 3), (9, 2)], "#d77bba")
+    d.rectangle([3, 6, 5, 8], fill=(*C["#76428a"], 255))
+    draw_pixels(img, [(4, 6), (11, 8), (12, 7)], "#5fcde4")
+    draw_pixels(img, [(4, 3), (11, 4), (12, 10)], "#d77bba")
+    return img
+
+
+def make_glow_crystal() -> Image.Image:
+    img = make_solid_tile("#222034")
+    d = ImageDraw.Draw(img)
+    # Dark rock base
+    d.polygon([(1, 15), (3, 11), (12, 11), (14, 15)], fill=(*C["#323c39"], 255))
+    # Main central crystal spire
+    d.polygon([(6, 13), (6, 4), (8, 1), (10, 4), (10, 13)], fill=(*C["#306082"], 255))
+    d.polygon([(7, 12), (7, 4), (8, 2), (9, 5), (9, 12)], fill=(*C["#639bff"], 255))
+    draw_pixels(img, [(8, 3), (8, 4), (8, 5), (7, 6), (7, 7)], "#5fcde4")
+    draw_pixels(img, [(8, 2), (8, 6)], "#ffffff")
+    # Left & right smaller shards
+    d.polygon([(3, 13), (2, 7), (4, 5), (5, 8), (5, 13)], fill=(*C["#5fcde4"], 255))
+    d.polygon([(11, 13), (11, 7), (13, 5), (14, 8), (13, 13)], fill=(*C["#5fcde4"], 255))
+    draw_pixels(img, [(3, 7), (13, 6)], "#cbdbfc")
+    return img
+
+
+def make_obsidian_glass() -> Image.Image:
+    img = make_solid_tile("#000000")
+    d = ImageDraw.Draw(img)
+    # Deep volcanic glass facets
+    d.polygon([(0, 15), (3, 6), (7, 2), (11, 5), (15, 15)], fill=(*C["#222034"], 255))
+    d.polygon([(4, 14), (7, 3), (10, 7), (8, 14)], fill=(*C["#3f3f74"], 255))
+    # Sharp specular edge highlights
+    d.line([7, 2, 4, 8], fill=(*C["#9badb7"], 255))
+    d.line([11, 5, 13, 11], fill=(*C["#595652"], 255))
+    draw_pixels(img, [(7, 2), (6, 4), (5, 6), (11, 5)], "#cbdbfc")
+    return img
+
+
+def make_cavern_pool() -> Image.Image:
+    img = make_solid_tile("#222034")
+    d = ImageDraw.Draw(img)
+    d.rectangle([1, 1, 14, 14], fill=(*C["#306082"], 255))
+    d.rectangle([2, 2, 13, 13], fill=(*C["#306082"], 255))
+    # Subtle water ripples
+    d.line([3, 4, 7, 4], fill=(*C["#5fcde4"], 255))
+    d.line([8, 8, 12, 8], fill=(*C["#5fcde4"], 255))
+    d.line([4, 11, 8, 11], fill=(*C["#37946e"], 255))
+    draw_pixels(img, [(4, 4), (10, 8), (6, 6)], "#cbdbfc")
+    return img
+
+
+def make_cavern_stalagmite() -> Image.Image:
+    img = make_solid_tile("#323c39")
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, 15, 15], outline=(*C["#222034"], 255))
+    # Tapered rocky spire
+    d.polygon([(2, 14), (5, 5), (8, 2), (11, 6), (13, 14)], fill=(*C["#595652"], 255))
+    d.polygon([(4, 14), (6, 6), (8, 3), (9, 8), (8, 14)], fill=(*C["#696a6a"], 255))
+    d.line([8, 2, 6, 7], fill=(*C["#847e87"], 255))
+    draw_pixels(img, [(8, 2), (7, 4), (6, 6)], "#9badb7")
+    return img
+
+
+def make_stone_relief() -> Image.Image:
+    img = make_stone_smoothed()
+    d = ImageDraw.Draw(img)
+    # Recessed inner frame + carved pillar & arch relief
+    d.rectangle([2, 2, 13, 13], outline=(*C["#323c39"], 255))
+    d.rectangle([4, 4, 11, 11], fill=(*C["#595652"], 255), outline=(*C["#847e87"], 255))
+    draw_pixels(img, [(7, 5), (8, 5), (6, 6), (9, 6), (6, 7), (9, 7), (7, 8), (8, 8), (6, 9), (9, 9), (7, 10), (8, 10)], "#d9a066")
+    draw_pixels(img, [(7, 7), (8, 7)], "#cbdbfc")
+    return img
+
+
+def make_grass_variant_4(base: Image.Image) -> Image.Image:
+    img = base.copy()
+    draw_pixels(img, [(3, 3), (4, 3), (11, 11), (12, 11)], "#37946e")
+    draw_pixels(img, [(3, 2), (11, 10), (8, 6)], "#cbdbfc")
+    draw_pixels(img, [(8, 7), (7, 6)], "#6abe30")
+    return img
+
+
+def make_cavern_stone_floor(base: Image.Image, variant: int) -> Image.Image:
+    img = base.copy()
+    if variant == 1:
+        draw_pixels(img, [(2, 3), (3, 3), (3, 4), (10, 11), (11, 11)], "#323c39")
+        draw_pixels(img, [(2, 4), (11, 12), (7, 7)], "#306082")
+    else:
+        draw_pixels(img, [(4, 9), (5, 9), (12, 4), (13, 4)], "#37946e")
+        draw_pixels(img, [(9, 13), (10, 13), (3, 2)], "#847e87")
+    return img
+
+
+def _outline_sprite(img: Image.Image, outline_hex: str = "#222034") -> Image.Image:
+    px = img.load()
+    outline_rgb = (*C[outline_hex], 255)
+    to_outline: list[tuple[int, int]] = []
+    for y in range(TILE_SIZE):
+        for x in range(TILE_SIZE):
+            if px[x, y][3] == 0:
+                for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < TILE_SIZE and 0 <= ny < TILE_SIZE and px[nx, ny][3] == 255:
+                        to_outline.append((x, y))
+                        break
+    for x, y in to_outline:
+        px[x, y] = outline_rgb
+    return img
+
+
+def make_creature_cave_crawler() -> Image.Image:
+    img = make_air_void()
+    d = ImageDraw.Draw(img)
+    # Segmented blind crawler body
+    d.rectangle([4, 5, 11, 11], fill=(*C["#d9a066"], 255))
+    d.rectangle([5, 6, 10, 9], fill=(*C["#eec39a"], 255))
+    draw_pixels(img, [(6, 5), (9, 5), (6, 10), (9, 10)], "#8f563b")
+    # Legs
+    draw_pixels(img, [(3, 6), (3, 8), (3, 10), (12, 6), (12, 8), (12, 10)], "#847e87")
+    # Feelers
+    draw_pixels(img, [(5, 3), (6, 4), (10, 3), (9, 4)], "#cbdbfc")
+    return _outline_sprite(img)
+
+
+def make_creature_spore_bat() -> Image.Image:
+    img = make_air_void()
+    d = ImageDraw.Draw(img)
+    # Spread wings
+    d.polygon([(2, 5), (6, 7), (6, 10), (3, 9)], fill=(*C["#76428a"], 255))
+    d.polygon([(13, 5), (9, 7), (9, 10), (12, 9)], fill=(*C["#76428a"], 255))
+    # Body & ears
+    d.rectangle([6, 6, 9, 11], fill=(*C["#45283c"], 255))
+    draw_pixels(img, [(6, 5), (9, 5)], "#d77bba")
+    # Glowing spore eyes
+    draw_pixels(img, [(7, 7), (8, 7)], "#5fcde4")
+    return _outline_sprite(img)
+
+
+def make_creature_silkmoth() -> Image.Image:
+    img = make_air_void()
+    d = ImageDraw.Draw(img)
+    # Luminous moth wings
+    d.polygon([(2, 4), (6, 6), (6, 11), (3, 11)], fill=(*C["#cbdbfc"], 255))
+    d.polygon([(13, 4), (9, 6), (9, 11), (12, 11)], fill=(*C["#cbdbfc"], 255))
+    draw_pixels(img, [(4, 6), (11, 6), (4, 9), (11, 9)], "#5fcde4")
+    draw_pixels(img, [(3, 5), (12, 5)], "#ffffff")
+    # Thorax & antennae
+    d.rectangle([7, 5, 8, 11], fill=(*C["#76428a"], 255))
+    draw_pixels(img, [(6, 3), (9, 3), (6, 4), (9, 4)], "#d77bba")
+    return _outline_sprite(img)
+
+
+def make_creature_stone_stalker() -> Image.Image:
+    img = make_air_void()
+    d = ImageDraw.Draw(img)
+    # Armored stone body
+    d.rectangle([4, 5, 11, 10], fill=(*C["#696a6a"], 255))
+    d.rectangle([5, 4, 10, 7], fill=(*C["#847e87"], 255))
+    draw_pixels(img, [(6, 5), (9, 5)], "#9badb7")
+    # Legs & claws
+    draw_pixels(img, [(4, 11), (4, 12), (7, 11), (11, 11), (11, 12)], "#595652")
+    # Glowing predator eyes
+    draw_pixels(img, [(5, 7), (7, 7)], "#d95763")
+    draw_pixels(img, [(3, 8), (3, 9)], "#cbdbfc")
+    return _outline_sprite(img)
+
+
+def make_creature_deepscale_wyrm() -> Image.Image:
+    img = make_air_void()
+    d = ImageDraw.Draw(img)
+    # Coiled wyrm body
+    d.rectangle([3, 9, 12, 12], fill=(*C["#306082"], 255))
+    d.rectangle([4, 6, 9, 9], fill=(*C["#37946e"], 255))
+    # Head & crest
+    d.rectangle([7, 3, 12, 6], fill=(*C["#37946e"], 255))
+    draw_pixels(img, [(8, 2), (10, 2), (6, 5), (5, 8)], "#5fcde4")
+    draw_pixels(img, [(10, 4)], "#fbf236")
+    draw_pixels(img, [(12, 5)], "#df7126")
+    return _outline_sprite(img)
+
+
+# ---------------------------------------------------------------------------
 # M6 Distinct Ores, Fuel & Gems
 # ---------------------------------------------------------------------------
 
@@ -998,12 +1233,33 @@ def build_sprites() -> list[tuple[str, str, str, str, Image.Image]]:
     for st in range(4):
         specs.append((f"crop_fungal_{st}", "crop", SRC_PROC, LIC_PROC, lambda s=st: make_crop_sprite(s, True)))
 
+    # --- v1.5 Cavern Flora, Crystals, Obsidian, Pools, Reliefs & Creatures (177..193) ---
+    specs.extend([
+        ("cavern_moss", "terrain", SRC_PROC, LIC_PROC, lambda: make_cavern_moss(0)),
+        ("cavern_moss_1", "terrain", SRC_PROC, LIC_PROC, lambda: make_cavern_moss(1)),
+        ("lantern_cap", "flora", SRC_PROC, LIC_PROC, make_lantern_cap),
+        ("spore_stalk", "flora", SRC_PROC, LIC_PROC, make_spore_stalk),
+        ("glow_crystal", "terrain", SRC_PROC, LIC_PROC, make_glow_crystal),
+        ("obsidian_glass", "terrain", SRC_PROC, LIC_PROC, make_obsidian_glass),
+        ("cavern_pool", "terrain", SRC_PROC, LIC_PROC, make_cavern_pool),
+        ("cavern_stalagmite", "terrain", SRC_PROC, LIC_PROC, make_cavern_stalagmite),
+        ("stone_relief", "structure", SRC_PROC, LIC_PROC, make_stone_relief),
+        ("grass_surface_4", "terrain", SRC_PROC, LIC_PROC, lambda: make_grass_variant_4(base_grass)),
+        ("stone_floor_cavern_1", "terrain", SRC_PROC, LIC_PROC, lambda: make_cavern_stone_floor(base_gran_floor, 1)),
+        ("stone_floor_cavern_2", "terrain", SRC_PROC, LIC_PROC, lambda: make_cavern_stone_floor(base_gran_floor, 2)),
+        ("creature_cave_crawler", "entity", SRC_PROC, LIC_PROC, make_creature_cave_crawler),
+        ("creature_spore_bat", "entity", SRC_PROC, LIC_PROC, make_creature_spore_bat),
+        ("creature_silkmoth", "entity", SRC_PROC, LIC_PROC, make_creature_silkmoth),
+        ("creature_stone_stalker", "entity", SRC_PROC, LIC_PROC, make_creature_stone_stalker),
+        ("creature_deepscale_wyrm", "entity", SRC_PROC, LIC_PROC, make_creature_deepscale_wyrm),
+    ])
+
     return [(k, cat, src, lic, fn()) for k, cat, src, lic, fn in specs]
 
 
 def main() -> None:
     sprites = build_sprites()
-    assert len(sprites) == 177, f"Expected 177 sprites, got {len(sprites)}"
+    assert len(sprites) == 194, f"Expected 194 sprites, got {len(sprites)}"
 
     cols = 16
     rows = 16  # 256x256
