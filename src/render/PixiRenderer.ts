@@ -288,6 +288,7 @@ export class PixiRenderer {
   }
 
   private refreshAmbientAnchors(): void {
+    if (this.spores.length === 0) return;
     let sporeCount = 0;
     let hearthCount = 0;
     let shimmerCount = 0;
