@@ -72,14 +72,19 @@ test.describe('Tier 1 — v1.5 Deeper World, Z-Slider 0..71 & Caverns Guide', ()
     await expect(zLabel).toHaveText(`Z ${12 - surfaceZ}`);
     await expect(slider).toHaveAttribute('aria-valuetext', /Deep Echo Cavern/);
 
-    // Navigate to Bedrock (z = 0) and Sky (z = 71)
+    // Navigate to Bedrock (z = 0) and verify z-down clamps at 0
     await setZSliderValue(page, 0);
     await expect(zLabel).toHaveText(`Z ${-surfaceZ}`);
     await expect(slider).toHaveAttribute('data-layer', 'bedrock');
+    await page.getByTestId('z-down').click();
+    await expect(slider).toHaveAttribute('data-z', '0');
 
+    // Navigate to Sky (z = 71) and verify z-up clamps at 71
     await setZSliderValue(page, 71);
     await expect(zLabel).toHaveText(`Z +${71 - surfaceZ}`);
     await expect(slider).toHaveAttribute('data-layer', 'sky');
+    await page.getByTestId('z-up').click();
+    await expect(slider).toHaveAttribute('data-z', '71');
 
     // Snap back to surface
     await page.getByTestId('z-surface').click();
@@ -114,6 +119,9 @@ test.describe('Tier 1 — v1.5 Deeper World, Z-Slider 0..71 & Caverns Guide', ()
     await cavernsBtn.click();
     await expect(cavernsBtn).toHaveAttribute('aria-selected', 'true');
     await expect(activeCard).toContainText('Upper Fungal Cavern');
+    await expect(activeCard).toContainText('Gloom-Moss');
+    await expect(activeCard).toContainText('Lantern-Cap');
+    await expect(activeCard).toContainText('Spore-Stalk');
     await expect(activeCard).toContainText('Deep Echo Cavern');
     await expect(activeCard).toContainText('Blind Cave-Crawler');
     await expect(activeCard).toContainText('Deepscale Wyrm');
@@ -136,8 +144,11 @@ test.describe('Tier 1 — v1.5 Deeper World, Z-Slider 0..71 & Caverns Guide', ()
       await assertTouchTargetSize(page.getByTestId('z-down'), `z-down (${entry.label})`);
       await assertTouchTargetSize(page.getByTestId('z-surface'), `z-surface (${entry.label})`);
 
+      // On Quick Start (surfaceZ = 24), z = 30 is Mountain Sky and z = 12 is Subterranean Strata
       await setZSliderValue(page, 30);
-      await expect(page.locator('.z-slider-input')).toHaveAttribute('data-layer', 'upper-fungal');
+      await expect(page.locator('.z-slider-input')).toHaveAttribute('data-layer', 'sky');
+      await setZSliderValue(page, 12);
+      await expect(page.locator('.z-slider-input')).toHaveAttribute('data-layer', 'subterranean');
 
       await page.getByTestId('docs-btn').click();
       const drawer = page.getByTestId('docs-drawer');

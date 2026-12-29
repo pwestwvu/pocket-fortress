@@ -12,10 +12,12 @@ export interface ZLayerInfo {
 
 export function describeZLayer(z: number, surfaceZ: number): ZLayerInfo {
   if (z <= 0) return { id: 'bedrock', label: 'Bedrock' };
-  if (z >= 8 && z <= 16) return { id: 'deep-echo', label: 'Deep Echo Cavern' };
-  if (z >= 26 && z <= 34) return { id: 'upper-fungal', label: 'Upper Fungal Cavern' };
   if (z === surfaceZ) return { id: 'surface', label: 'Surface' };
   if (z > surfaceZ) return { id: 'sky', label: 'Mountain Sky' };
+  if (surfaceZ >= 40) {
+    if (z >= 8 && z <= 16) return { id: 'deep-echo', label: 'Deep Echo Cavern' };
+    if (z >= 26 && z <= 34) return { id: 'upper-fungal', label: 'Upper Fungal Cavern' };
+  }
   return { id: 'subterranean', label: 'Subterranean Strata' };
 }
 

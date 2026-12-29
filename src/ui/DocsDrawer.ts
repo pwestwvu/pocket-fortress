@@ -107,7 +107,7 @@ export const GUIDE_SECTIONS: readonly GuideSectionDef[] = [
     bullets: [
       {
         heading: 'Upper Fungal Cavern (z = 26–34)',
-        text: 'Lush subterranean halls carpeted in Cavern Moss and Glowcap fungi, dotted with shimmering Cavern Pools and Glow-Crystal clusters.',
+        text: 'Lush subterranean halls carpeted in Gloom-Moss, Lantern-Cap, and Spore-Stalk fungi, dotted with shimmering Cavern Pools and Glow-Crystal clusters.',
       },
       {
         heading: 'Deep Echo Cavern (z = 8–16)',
