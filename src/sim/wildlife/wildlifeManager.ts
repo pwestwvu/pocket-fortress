@@ -1,6 +1,8 @@
 import {
   BiomeId,
   type BiomeIdValue,
+  CAVERN_CREATURE_CAP,
+  CAVERN_SPECIES,
   EntityKind,
   ItemKind,
   LaborId,
@@ -16,7 +18,7 @@ import {
   WILDLIFE_SPECIES,
 } from '../../shared/constants';
 import type { Mulberry32 } from '../../shared/rng';
-import type { UiAlert } from '../../shared/types';
+import type { CavernAnchor, UiAlert } from '../../shared/types';
 import type { CombatManager } from '../combat/combatManager';
 import type { ItemStore } from '../items/itemStore';
 import type { LaborManager } from '../labors/laborManager';
@@ -54,6 +56,7 @@ export interface WildlifeEntity {
   stolenItemId?: number;
   fleeing?: boolean;
   attackCooldown: number;
+  cavernLayer?: 1 | 2;
 }
 
 const DEFAULT_BIOMES: readonly BiomeIdValue[] = [
@@ -72,12 +75,14 @@ export class WildlifeManager {
   private nextId = 10000;
   private animals: WildlifeEntity[] = [];
   private localBiomes: BiomeIdValue[] = [...DEFAULT_BIOMES];
+  private cavernAnchors: CavernAnchor[] = [];
   private pendingRemovedIds: number[] = [];
 
   clear(): void {
     this.nextId = 10000;
     this.animals = [];
     this.localBiomes = [...DEFAULT_BIOMES];
+    this.cavernAnchors = [];
     this.pendingRemovedIds = [];
   }
 
@@ -89,12 +94,32 @@ export class WildlifeManager {
     return [...this.localBiomes];
   }
 
+  getCavernAnchors(): CavernAnchor[] {
+    return this.cavernAnchors.map((a) => ({ ...a }));
+  }
+
   getAnimals(): WildlifeEntity[] {
     return this.animals;
   }
 
   getCount(): number {
     return this.animals.length;
+  }
+
+  getCavernCount(): number {
+    let count = 0;
+    for (let i = 0; i < this.animals.length; i++) {
+      if (this.animals[i].cavernLayer !== undefined) count++;
+    }
+    return count;
+  }
+
+  getSurfaceCount(): number {
+    let count = 0;
+    for (let i = 0; i < this.animals.length; i++) {
+      if (this.animals[i].cavernLayer === undefined) count++;
+    }
+    return count;
   }
 
   getAnimalById(id: number): WildlifeEntity | undefined {
@@ -125,9 +150,15 @@ export class WildlifeManager {
     y: number,
     z: number
   ): WildlifeEntity | null {
-    if (this.animals.length >= MAX_WILD_CAP) return null;
-    const meta = WILDLIFE_SPECIES.find((s) => s.id === speciesId);
+    const meta =
+      WILDLIFE_SPECIES.find((s) => s.id === speciesId) ??
+      CAVERN_SPECIES.find((s) => s.id === speciesId);
     if (!meta) return null;
+    if (meta.cavernLayer !== undefined) {
+      if (this.getCavernCount() >= CAVERN_CREATURE_CAP) return null;
+    } else {
+      if (this.getSurfaceCount() >= MAX_WILD_CAP) return null;
+    }
     const cx = Math.max(0, Math.min(MAP_WIDTH - 1, Math.floor(x)));
     const cy = Math.max(0, Math.min(MAP_HEIGHT - 1, Math.floor(y)));
     const entity: WildlifeEntity = {
@@ -158,6 +189,7 @@ export class WildlifeManager {
       targetY: cy,
       pauseTicks: 0,
       attackCooldown: 0,
+      ...(meta.cavernLayer !== undefined ? { cavernLayer: meta.cavernLayer } : {}),
     };
     this.animals.push(entity);
     return entity;
@@ -169,7 +201,7 @@ export class WildlifeManager {
     rng: Mulberry32,
     speciesId?: string
   ): WildlifeEntity | null {
-    if (this.animals.length >= MAX_WILD_CAP) return null;
+    if (this.getSurfaceCount() >= MAX_WILD_CAP) return null;
     const pool = this.getMatchingSpecies();
     const meta = speciesId
       ? WILDLIFE_SPECIES.find((s) => s.id === speciesId) ?? pool[0]
@@ -196,6 +228,92 @@ export class WildlifeManager {
       if (isTileWalkable(grid, x, y, surfaceZ)) {
         return this.spawnSpecies(meta.id, x, y, surfaceZ);
       }
+    }
+    return null;
+  }
+
+  private findWalkableNearAnchor(
+    grid: WorldGrid,
+    anchor: CavernAnchor,
+    rng: Mulberry32
+  ): { x: number; y: number; z: number } | null {
+    if (isTileWalkable(grid, anchor.x, anchor.y, anchor.z)) {
+      return { x: anchor.x, y: anchor.y, z: anchor.z };
+    }
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const nx = Math.max(1, Math.min(MAP_WIDTH - 2, anchor.x + rng.nextInt(-2, 2)));
+      const ny = Math.max(1, Math.min(MAP_HEIGHT - 2, anchor.y + rng.nextInt(-2, 2)));
+      if (isTileWalkable(grid, nx, ny, anchor.z)) {
+        return { x: nx, y: ny, z: anchor.z };
+      }
+    }
+    return null;
+  }
+
+  spawnCavernEcology(
+    grid: WorldGrid,
+    anchors: readonly CavernAnchor[],
+    rng: Mulberry32
+  ): WildlifeEntity[] {
+    this.cavernAnchors = anchors.map((a) => ({ ...a }));
+    const spawned: WildlifeEntity[] = [];
+    if (this.cavernAnchors.length === 0) return spawned;
+
+    const layer1Anchors = this.cavernAnchors.filter((a) => a.layer === 1);
+    const layer2Anchors = this.cavernAnchors.filter((a) => a.layer === 2);
+    const layer1Species = CAVERN_SPECIES.filter((s) => s.cavernLayer === 1);
+    const layer2Species = CAVERN_SPECIES.filter((s) => s.cavernLayer === 2);
+
+    const targetLayer1 =
+      layer1Anchors.length > 0 && layer2Anchors.length > 0
+        ? Math.floor(CAVERN_CREATURE_CAP / 2)
+        : layer1Anchors.length > 0
+          ? CAVERN_CREATURE_CAP
+          : 0;
+
+    for (let i = 0; i < targetLayer1 && this.getCavernCount() < CAVERN_CREATURE_CAP; i++) {
+      const anchor = layer1Anchors[i % layer1Anchors.length];
+      const pos = this.findWalkableNearAnchor(grid, anchor, rng);
+      if (!pos) continue;
+      const spec = layer1Species[rng.nextInt(0, layer1Species.length - 1)];
+      const ent = this.spawnSpecies(spec.id, pos.x, pos.y, pos.z);
+      if (ent) spawned.push(ent);
+    }
+
+    for (
+      let i = 0;
+      i < CAVERN_CREATURE_CAP &&
+      layer2Anchors.length > 0 &&
+      this.getCavernCount() < CAVERN_CREATURE_CAP;
+      i++
+    ) {
+      const anchor = layer2Anchors[i % layer2Anchors.length];
+      const pos = this.findWalkableNearAnchor(grid, anchor, rng);
+      if (!pos) continue;
+      const spec = layer2Species[rng.nextInt(0, layer2Species.length - 1)];
+      const ent = this.spawnSpecies(spec.id, pos.x, pos.y, pos.z);
+      if (ent) spawned.push(ent);
+    }
+
+    return spawned;
+  }
+
+  spawnDeepCavernReplacement(
+    grid: WorldGrid,
+    rng: Mulberry32
+  ): WildlifeEntity | null {
+    if (this.getCavernCount() >= CAVERN_CREATURE_CAP) return null;
+    const layer2Anchors = this.cavernAnchors.filter((a) => a.layer === 2);
+    if (layer2Anchors.length === 0) return null;
+    const layer2Species = CAVERN_SPECIES.filter((s) => s.cavernLayer === 2);
+    if (layer2Species.length === 0) return null;
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const anchor = layer2Anchors[rng.nextInt(0, layer2Anchors.length - 1)];
+      const pos = this.findWalkableNearAnchor(grid, anchor, rng);
+      if (!pos) continue;
+      const spec = layer2Species[rng.nextInt(0, layer2Species.length - 1)];
+      return this.spawnSpecies(spec.id, pos.x, pos.y, pos.z);
     }
     return null;
   }
@@ -257,8 +375,8 @@ export class WildlifeManager {
     alerts: UiAlert[],
     onSettlerDeath: (unitId: number, x: number, y: number, z: number) => void
   ): void {
-    // Periodic biome-aware wildlife spawning near map edges (starts at tick 120)
-    if (tick >= 120 && tick % 180 === 120 && this.animals.length < Math.min(MAX_WILD_CAP, 12)) {
+    // Periodic biome-aware surface wildlife spawning near map edges (starts at tick 120)
+    if (tick >= 120 && tick % 180 === 120 && this.getSurfaceCount() < Math.min(MAX_WILD_CAP, 12)) {
       if (tick < 3600) {
         const preyPool = this.getMatchingSpecies().filter((s) => s.category === 'prey');
         const pick = preyPool[rng.nextInt(0, Math.max(0, preyPool.length - 1))];
@@ -266,6 +384,16 @@ export class WildlifeManager {
       } else {
         this.spawnNearEdge(grid, surfaceZ, rng);
       }
+    }
+
+    // Periodic Deep Echo Cavern (layer 2) respawn up to CAVERN_CREATURE_CAP
+    if (
+      tick >= 120 &&
+      tick % 180 === 120 &&
+      this.cavernAnchors.length > 0 &&
+      this.getCavernCount() < CAVERN_CREATURE_CAP
+    ) {
+      this.spawnDeepCavernReplacement(grid, rng);
     }
 
     // Update each wild animal
@@ -699,11 +827,13 @@ export class WildlifeManager {
   serialize(): {
     nextId: number;
     localBiomes: BiomeIdValue[];
+    cavernAnchors: CavernAnchor[];
     animals: WildlifeEntity[];
   } {
     return {
       nextId: this.nextId,
       localBiomes: [...this.localBiomes],
+      cavernAnchors: this.cavernAnchors.map((a) => ({ ...a })),
       animals: this.animals.map((a) => ({ ...a })),
     };
   }
@@ -711,6 +841,7 @@ export class WildlifeManager {
   restore(data?: {
     nextId?: number;
     localBiomes?: BiomeIdValue[];
+    cavernAnchors?: CavernAnchor[];
     animals?: WildlifeEntity[];
   }): void {
     this.clear();
@@ -718,6 +849,9 @@ export class WildlifeManager {
     this.nextId = data.nextId ?? 10000;
     if (data.localBiomes && data.localBiomes.length > 0) {
       this.localBiomes = [...data.localBiomes];
+    }
+    if (Array.isArray(data.cavernAnchors)) {
+      this.cavernAnchors = data.cavernAnchors.map((a) => ({ ...a }));
     }
     this.animals = (data.animals ?? []).map((a) => ({ ...a }));
   }

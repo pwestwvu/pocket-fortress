@@ -600,3 +600,318 @@ describe('v1.5 Task 3: Two Underground Cavern Layers in localMapGen', () => {
   });
 });
 
+describe('v1.5 Task 4: Cavern Breach Discovery, regionId Rebuild & Capped Deep Ecology', () => {
+  it('defines all 5 clean-room cavern species and spawns/respawns capped at CAVERN_CREATURE_CAP=18 only at Layer 2 anchors', async () => {
+    const constants = await import('../../src/shared/constants');
+    const { WildlifeManager } = await import('../../src/sim/wildlife/wildlifeManager');
+    const { Mulberry32 } = await import('../../src/shared/rng');
+    const { CombatManager } = await import('../../src/sim/combat/combatManager');
+    const { ItemStore } = await import('../../src/sim/items/itemStore');
+    const { LaborManager } = await import('../../src/sim/labors/laborManager');
+    const { NeedsMoodManager } = await import('../../src/sim/needs/needsMoodManager');
+
+    const cavernSpecies = constants.CAVERN_SPECIES;
+    expect(cavernSpecies).toBeDefined();
+    expect(cavernSpecies.map((s) => s.label)).toEqual([
+      'Blind Cave-Crawler',
+      'Spore-Bat',
+      'Silkmoth',
+      'Stone-Stalker',
+      'Deepscale Wyrm',
+    ]);
+
+    const world = generateWorld(1337, 'small');
+    const selected: WorldCell[] = world.cells.slice(0, 4);
+    const preview: EmbarkSitePreview = {
+      wx: 4,
+      wy: 4,
+      cursorSize: 2,
+      valid: true,
+      biomes: ['Forest'],
+      avgElevation: 160,
+      relief: 'Rolling',
+      avgTemperature: 55,
+      avgRainfall: 55,
+      savageryLabel: 'Calm',
+      soilDepth: 'Shallow',
+      hasRiver: true,
+      treeCover: 'Dense',
+      shallowMetals: true,
+      deepMetals: true,
+      fluxStone: true,
+      reachableFactions: [0],
+    };
+
+    const grid = new WorldGrid();
+    const res = generateLocalMap(grid, 1337, preview, selected);
+    const rng = new Mulberry32(1337);
+    const wm = new WildlifeManager();
+    wm.spawnCavernEcology(grid, res.cavernAnchors, rng);
+
+    const initialCavern = wm.getAnimals().filter((a) => a.z < 36);
+    expect(initialCavern.length).toBeGreaterThan(0);
+    expect(initialCavern.length).toBeLessThanOrEqual(CAVERN_CREATURE_CAP);
+
+    const layer1Labels = new Set(['Blind Cave-Crawler', 'Spore-Bat', 'Silkmoth']);
+    const layer2Labels = new Set(['Stone-Stalker', 'Deepscale Wyrm']);
+    for (const a of initialCavern) {
+      if (a.z >= 26 && a.z <= 34) {
+        expect(layer1Labels.has(a.label)).toBe(true);
+      } else {
+        expect(a.z).toBeGreaterThanOrEqual(8);
+        expect(a.z).toBeLessThanOrEqual(16);
+        expect(layer2Labels.has(a.label)).toBe(true);
+      }
+    }
+
+    // Clear all cavern creatures and run wildlife ticks to verify deep-only respawns capped at 18
+    const itemStore = new ItemStore();
+    const combatManager = new CombatManager();
+    const laborManager = new LaborManager();
+    const needsMoodManager = new NeedsMoodManager();
+    for (const a of [...wm.getAnimals()]) {
+      wm.killAnimal(a, itemStore, combatManager);
+    }
+    expect(wm.getAnimals().length).toBe(0);
+
+    const layer2Anchors = res.cavernAnchors.filter((a) => a.layer === 2);
+    const seenIds = new Set<number>();
+    const newlySpawned: typeof initialCavern = [];
+    for (let tick = 1; tick <= 4500; tick++) {
+      wm.stepTick(
+        grid,
+        res.surfaceZ,
+        tick,
+        rng,
+        [],
+        itemStore,
+        combatManager,
+        laborManager,
+        needsMoodManager,
+        [],
+        () => {}
+      );
+      expect(wm.getCavernCount()).toBeLessThanOrEqual(CAVERN_CREATURE_CAP);
+      for (const a of wm.getAnimals()) {
+        if (a.z < 36 && !seenIds.has(a.id)) {
+          seenIds.add(a.id);
+          newlySpawned.push({ ...a });
+        }
+      }
+    }
+
+    expect(newlySpawned.length).toBe(CAVERN_CREATURE_CAP);
+    expect(wm.getCavernCount()).toBe(CAVERN_CREATURE_CAP);
+    for (const a of newlySpawned) {
+      expect(a.z).toBeGreaterThanOrEqual(8);
+      expect(a.z).toBeLessThanOrEqual(16);
+      expect(layer2Labels.has(a.label)).toBe(true);
+      const nearLayer2Anchor = layer2Anchors.some(
+        (anc) => anc.z === a.z && Math.abs(anc.x - a.x) <= 2 && Math.abs(anc.y - a.y) <= 2
+      );
+      expect(nearLayer2Anchor).toBe(true);
+    }
+  });
+
+  it('triggers CAVERN_BREACHED auto-pause once per layer, flood-reveals cavern, and merges regionId on dig breach', async () => {
+    const { SimEngine } = await import('../../src/sim/engine');
+    const { readWorldCell } = await import('../../src/shared/protocol');
+    const { findMatchingSites } = await import('../../src/sim/gen/embarkEval');
+
+    const engine = new SimEngine(1337);
+    const genMsgs = engine.handleCommand({
+      type: 'GENERATE_WORLD',
+      seed: 1337,
+      size: 'small',
+      historyYears: 50,
+    });
+    expect(genMsgs[0].type).toBe('WORLD_GENERATED');
+    if (genMsgs[0].type !== 'WORLD_GENERATED') return;
+
+    const view = new DataView(genMsgs[0].gridBuffer);
+    const cells: WorldCell[] = [];
+    for (let i = 0; i < genMsgs[0].width * genMsgs[0].height; i++) {
+      cells.push(readWorldCell(view, i));
+    }
+    const validSite = findMatchingSites(
+      cells,
+      genMsgs[0].width,
+      genMsgs[0].height,
+      2,
+      {}
+    )[0];
+    expect(validSite).toBeDefined();
+
+    const embarkMsgs = engine.handleCommand({
+      type: 'SELECT_EMBARK',
+      wx: validSite.wx,
+      wy: validSite.wy,
+      cursorSize: 2,
+      settlementName: 'Deepwatch',
+    });
+    expect(embarkMsgs[0].type).toBe('READY');
+
+    // Find an unrevealed Layer 1 cavern floor tile adjacent to a WALL tile, with an isolated WALL tile at (x-2, y, z)
+    let breachWall: { x: number; y: number; z: number } | null = null;
+    let cavernFloor: { x: number; y: number; z: number } | null = null;
+    for (let y = 5; y < MAP_HEIGHT - 5 && !breachWall; y++) {
+      for (let x = 5; x < MAP_WIDTH - 5 && !breachWall; x++) {
+        const z = 26;
+        const idx = engine.grid.index(x, y, z);
+        if (
+          engine.grid.shape[idx] === TileShape.FLOOR &&
+          (engine.grid.flags[idx] & TileFlag.REVEALED) === 0
+        ) {
+          const adjIdx = engine.grid.index(x - 1, y, z);
+          const standIdx = engine.grid.index(x - 2, y, z);
+          if (
+            engine.grid.shape[adjIdx] === TileShape.WALL &&
+            engine.grid.shape[standIdx] === TileShape.WALL
+          ) {
+            let isolated = true;
+            for (let oy = -1; oy <= 1 && isolated; oy++) {
+              for (let ox = -1; ox <= 1; ox++) {
+                if (engine.grid.shape[engine.grid.index(x - 2 + ox, y + oy, z)] !== TileShape.WALL) {
+                  isolated = false;
+                  break;
+                }
+              }
+            }
+            if (isolated) {
+              // Carve a small isolated access chamber at (x-2, y, z) so a miner can stand and mine (x-1, y, z)
+              engine.grid.shape[standIdx] = TileShape.FLOOR;
+              engine.grid.flags[standIdx] |= TileFlag.REVEALED;
+              engine.regionGraph.onTileOpened(engine.grid, x - 2, y, z);
+              breachWall = { x: x - 1, y, z };
+              cavernFloor = { x, y, z };
+            }
+          }
+        }
+      }
+    }
+
+    expect(breachWall).not.toBeNull();
+    expect(cavernFloor).not.toBeNull();
+
+    // Place miner at (breachWall.x - 1, breachWall.y, breachWall.z) and enable MINING
+    const { LaborId } = await import('../../src/shared/constants');
+    const settlers = (
+      engine as unknown as {
+        entities: Array<{
+          id: number;
+          x: number;
+          y: number;
+          z: number;
+          xFp: number;
+          yFp: number;
+          activeJobId?: number;
+        }>;
+      }
+    ).entities;
+    settlers[0].x = breachWall!.x - 1;
+    settlers[0].y = breachWall!.y;
+    settlers[0].z = breachWall!.z;
+    settlers[0].xFp = settlers[0].x * 256;
+    settlers[0].yFp = settlers[0].y * 256;
+    settlers[0].activeJobId = undefined;
+    engine.handleCommand({
+      type: 'SET_LABOR_LOCK',
+      unitId: settlers[0].id,
+      laborId: LaborId.MINING,
+      lock: 'on',
+    });
+
+    // Before mining: not connected, cavern floor unrevealed
+    expect(
+      engine.regionGraph.areConnected(
+        engine.grid,
+        settlers[0].x,
+        settlers[0].y,
+        settlers[0].z,
+        cavernFloor!.x,
+        cavernFloor!.y,
+        cavernFloor!.z
+      )
+    ).toBe(false);
+
+    engine.handleCommand({
+      type: 'ISSUE_DESIGNATION',
+      tool: 'dig',
+      subTool: 'mine',
+      rect: {
+        x0: breachWall!.x,
+        y0: breachWall!.y,
+        x1: breachWall!.x,
+        y1: breachWall!.y,
+      },
+      z: breachWall!.z,
+    });
+
+    // Step ticks until mining completes and triggers CAVERN_BREACHED
+    for (let i = 0; i < 200; i++) {
+      engine.stepSingleTick();
+      if (engine.needsMoodManager.getAutoPauseModal()?.hook === 'CAVERN_BREACHED') {
+        break;
+      }
+    }
+
+    const modal = engine.needsMoodManager.getAutoPauseModal();
+    expect(modal?.hook).toBe('CAVERN_BREACHED');
+    expect(modal?.title).toBe('Cavern Breached!');
+    const snap = engine.flushFrameDelta(true).snapshot;
+    expect(snap?.paused).toBe(true);
+    expect(snap?.pauseReason).toBe('Cavern Breached!');
+    expect(snap?.alerts.some((a) => a.text.includes('Cavern Breached!'))).toBe(true);
+
+    // Cavern floor flood-revealed
+    const cfIdx = engine.grid.index(cavernFloor!.x, cavernFloor!.y, cavernFloor!.z);
+    expect((engine.grid.flags[cfIdx] & TileFlag.REVEALED) !== 0).toBe(true);
+
+    // regionId connects the fortress tile to the cavern floor
+    expect(
+      engine.regionGraph.areConnected(
+        engine.grid,
+        settlers[0].x,
+        settlers[0].y,
+        settlers[0].z,
+        cavernFloor!.x,
+        cavernFloor!.y,
+        cavernFloor!.z
+      )
+    ).toBe(true);
+
+    // PFSTATE2 save/load round-trips cavernAnchors and breachedCavernLayers
+    const saveMsgs = engine.handleCommand({ type: 'REQUEST_SAVE', slotId: 'cavern-test' });
+    expect(saveMsgs[0].type).toBe('SAVE_EXPORT');
+    if (saveMsgs[0].type !== 'SAVE_EXPORT') return;
+
+    const restoredEngine = new SimEngine(1337);
+    restoredEngine.handleCommand({
+      type: 'LOAD_SAVE',
+      buffer: saveMsgs[0].compressedBuffer,
+    });
+    expect(restoredEngine.wildlifeManager.getCavernAnchors().length).toBe(
+      engine.wildlifeManager.getCavernAnchors().length
+    );
+    expect(restoredEngine.wildlifeManager.getCavernCount()).toBe(
+      engine.wildlifeManager.getCavernCount()
+    );
+
+    // Re-checking a Layer 1 breach after save/load does not fire CAVERN_BREACHED a second time
+    restoredEngine.needsMoodManager.setAutoPauseModal(null);
+    restoredEngine.handleCommand({ type: 'SET_SPEED', speed: 1, seq: 1 });
+    // Even if an unrevealed tile existed on Layer 1, breachedCavernLayers blocks duplicate pause
+    const breachAlertsBefore = restoredEngine
+      .flushFrameDelta(true)
+      .snapshot?.alerts.filter((a) => a.text.includes('Cavern Breached!')).length ?? 0;
+    // Trigger checkCavernBreachAt on an already-breached layer
+    restoredEngine.checkCavernBreachAt(breachWall!.x, breachWall!.y, breachWall!.z);
+    expect(restoredEngine.needsMoodManager.getAutoPauseModal()).toBeNull();
+    const breachAlertsAfter = restoredEngine
+      .flushFrameDelta(true)
+      .snapshot?.alerts.filter((a) => a.text.includes('Cavern Breached!')).length ?? 0;
+    expect(breachAlertsAfter).toBe(breachAlertsBefore);
+  });
+});
+
+

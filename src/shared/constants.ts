@@ -2391,7 +2391,8 @@ export type AutoPauseHookId =
   | 'CARAVAN_ARRIVED'
   | 'SETTLER_DIED'
   | 'STRUCTURAL_COLLAPSE'
-  | 'STARVATION_CRITICAL';
+  | 'STARVATION_CRITICAL'
+  | 'CAVERN_BREACHED';
 
 // ---------------------------------------------------------------------------
 // M5: Combat, Wildlife, Military, Traps & Trade
@@ -2422,6 +2423,7 @@ export interface SpeciesMeta {
   meatYield: number;
   hideYield: number;
   boneYield: number;
+  cavernLayer?: 1 | 2;
 }
 
 export const WILDLIFE_SPECIES: readonly SpeciesMeta[] = [
@@ -2657,8 +2659,89 @@ export const RAIDER_SPECIES: readonly SpeciesMeta[] = [
   },
 ] as const;
 
+export const CAVERN_SPECIES: readonly SpeciesMeta[] = [
+  // Layer 1: Upper Fungal Cavern (z = 26..34)
+  {
+    id: 'blind_cave_crawler',
+    label: 'Blind Cave-Crawler',
+    category: 'prey',
+    biomes: [],
+    hp: 55,
+    speed: 0.9,
+    baseDamage: 7,
+    damageType: 'crush',
+    aggressive: false,
+    meatYield: 2,
+    hideYield: 1,
+    boneYield: 1,
+    cavernLayer: 1,
+  },
+  {
+    id: 'spore_bat',
+    label: 'Spore-Bat',
+    category: 'pilferer',
+    biomes: [],
+    hp: 35,
+    speed: 1.45,
+    baseDamage: 6,
+    damageType: 'pierce',
+    aggressive: false,
+    meatYield: 1,
+    hideYield: 0,
+    boneYield: 1,
+    cavernLayer: 1,
+  },
+  {
+    id: 'silkmoth',
+    label: 'Silkmoth',
+    category: 'prey',
+    biomes: [],
+    hp: 25,
+    speed: 1.3,
+    baseDamage: 3,
+    damageType: 'pierce',
+    aggressive: false,
+    meatYield: 1,
+    hideYield: 1,
+    boneYield: 0,
+    cavernLayer: 1,
+  },
+  // Layer 2: Deep Echo Cavern (z = 8..16)
+  {
+    id: 'stone_stalker',
+    label: 'Stone-Stalker',
+    category: 'predator',
+    biomes: [],
+    hp: 130,
+    speed: 1.15,
+    baseDamage: 22,
+    damageType: 'slash',
+    aggressive: true,
+    meatYield: 4,
+    hideYield: 2,
+    boneYield: 2,
+    cavernLayer: 2,
+  },
+  {
+    id: 'deepscale_wyrm',
+    label: 'Deepscale Wyrm',
+    category: 'predator',
+    biomes: [],
+    hp: 210,
+    speed: 0.95,
+    baseDamage: 30,
+    damageType: 'crush',
+    aggressive: true,
+    meatYield: 6,
+    hideYield: 3,
+    boneYield: 4,
+    cavernLayer: 2,
+  },
+] as const;
+
 export const ALL_CREATURE_SPECIES: readonly SpeciesMeta[] = [
   ...WILDLIFE_SPECIES,
+  ...CAVERN_SPECIES,
   ...RAIDER_SPECIES,
 ] as const;
 

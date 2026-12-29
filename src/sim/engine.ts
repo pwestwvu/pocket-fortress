@@ -187,12 +187,20 @@ export class SimEngine {
   private dirtyCells = new Map<string, Set<number>>();
   private sentSlices = new Set<number>();
   private prioritizedTiles = new Set<number>();
+  private breachedCavernLayers = new Set<1 | 2>();
 
   private lastTickMs = 0;
   private avgTickMs = 0;
 
   private readonly markDirtyBound = (x: number, y: number, z: number): void => {
     this.markTileDirty(x, y, z);
+  };
+  private readonly onDesignationCompletedBound = (
+    x: number,
+    y: number,
+    z: number
+  ): void => {
+    this.checkCavernBreachAt(x, y, z);
   };
   private readonly onSettlerDeathBound = (
     unitId: number,
@@ -263,6 +271,7 @@ export class SimEngine {
     this.wildlifeManager.clear();
     this.militaryManager.clear();
     this.tradeManager.clear();
+    this.breachedCavernLayers.clear();
     this.laborDirty = true;
 
     this.grid.clear();
@@ -764,6 +773,7 @@ export class SimEngine {
         this.wildlifeManager.clear();
         this.militaryManager.clear();
         this.tradeManager.clear();
+        this.breachedCavernLayers.clear();
         this.laborDirty = true;
 
         const local = generateLocalMap(this.grid, embarkSeed, preview, selected);
@@ -777,6 +787,11 @@ export class SimEngine {
           biomeIds.length > 0 ? biomeIds : [BiomeId.FOREST, BiomeId.GRASSLAND]
         );
         this.regionGraph.rebuildAll(this.grid);
+        this.wildlifeManager.spawnCavernEcology(
+          this.grid,
+          local.cavernAnchors,
+          this.rng
+        );
         this.surfaceZ = local.surfaceZ;
         this.minZ = 0;
         this.maxZ = MAP_DEPTH - 1;
@@ -1223,6 +1238,7 @@ export class SimEngine {
             combat: this.combatManager.serialize(),
             military: this.militaryManager.serialize(),
             trade: this.tradeManager.serialize(),
+            breachedCavernLayers: Array.from(this.breachedCavernLayers),
           },
           this.grid
         );
@@ -1330,6 +1346,14 @@ export class SimEngine {
         this.tradeManager.restore(
           meta.trade as Parameters<TradeManager['restore']>[0]
         );
+        this.breachedCavernLayers.clear();
+        if (Array.isArray(meta.breachedCavernLayers)) {
+          for (const layer of meta.breachedCavernLayers) {
+            if (layer === 1 || layer === 2) {
+              this.breachedCavernLayers.add(layer);
+            }
+          }
+        }
 
         // Ensure regionGraph is valid if save predated M3 regionId population
         if (this.grid.regionId.every((v) => v === 0)) {
@@ -1702,7 +1726,8 @@ export class SimEngine {
             this.alerts,
             this.rng,
             this.tickCount,
-            this.markDirtyBound
+            this.markDirtyBound,
+            this.onDesignationCompletedBound
           );
           this.syncFromWorkerView(s, w);
           return;
@@ -1736,7 +1761,8 @@ export class SimEngine {
             this.alerts,
             this.rng,
             this.tickCount,
-            this.markDirtyBound
+            this.markDirtyBound,
+            this.onDesignationCompletedBound
           );
           this.syncFromWorkerView(s, w);
           return;
@@ -2801,5 +2827,109 @@ export class SimEngine {
       z: this.surfaceZ,
     });
     return spawned;
+  }
+
+  checkCavernBreachAt(x: number, y: number, z: number): boolean {
+    if (z >= 37 || z < 0) return false;
+
+    let breached = false;
+    for (let dz = -1; dz <= 1; dz++) {
+      const nz = z + dz;
+      if (nz < 0 || nz >= 36) continue;
+      for (let dy = -1; dy <= 1; dy++) {
+        const ny = y + dy;
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          if (!this.grid.inBounds(nx, ny, nz)) continue;
+          const nIdx = this.grid.index(nx, ny, nz);
+          if (
+            this.grid.shape[nIdx] !== TileShape.WALL &&
+            (this.grid.flags[nIdx] & TileFlag.REVEALED) === 0
+          ) {
+            this.floodRevealCavern(nx, ny, nz);
+            if (isTileWalkable(this.grid, x, y, z)) {
+              this.regionGraph.onTileOpened(this.grid, x, y, z);
+            }
+            const layer: 1 | 2 = nz >= 20 ? 1 : 2;
+            if (!this.breachedCavernLayers.has(layer)) {
+              this.breachedCavernLayers.add(layer);
+              const layerName =
+                layer === 1 ? 'Upper Fungal Cavern' : 'Deep Echo Cavern';
+              const zRel = nz - this.surfaceZ;
+              this.alerts.unshift({
+                id: `cavern-breach-${layer}-${this.tickCount}`,
+                tick: this.tickCount,
+                severity: 'warn',
+                text: `Cavern Breached! (${layerName} at Z${zRel})`,
+                x: nx,
+                y: ny,
+                z: nz,
+              });
+              this.needsMoodManager.setAutoPauseModal({
+                hook: 'CAVERN_BREACHED',
+                title: 'Cavern Breached!',
+                detail: `Miners have broken into the ${layerName} at (${nx}, ${ny}, Z${zRel}).`,
+                x: nx,
+                y: ny,
+                z: nz,
+              });
+              this.paused = true;
+              this.pauseReason = 'Cavern Breached!';
+              this.metaDirty = true;
+            }
+            breached = true;
+          }
+        }
+      }
+    }
+    return breached;
+  }
+
+  private floodRevealCavern(startX: number, startY: number, startZ: number): void {
+    const sliceTiles = MAP_WIDTH * MAP_HEIGHT;
+    const totalTiles = sliceTiles * MAP_DEPTH;
+    const visited = new Uint8Array(totalTiles);
+    const startIdx = this.grid.index(startX, startY, startZ);
+    const queue: number[] = [startIdx];
+    visited[startIdx] = 1;
+    let head = 0;
+
+    while (head < queue.length) {
+      const curIdx = queue[head++];
+      const cz = Math.floor(curIdx / sliceTiles);
+      const rem = curIdx % sliceTiles;
+      const cy = Math.floor(rem / MAP_WIDTH);
+      const cx = rem % MAP_WIDTH;
+
+      if ((this.grid.flags[curIdx] & TileFlag.REVEALED) === 0) {
+        this.grid.flags[curIdx] |= TileFlag.REVEALED;
+        this.markTileDirty(cx, cy, cz);
+      }
+
+      for (let dz = -1; dz <= 1; dz++) {
+        const nz = cz + dz;
+        if (nz < 0 || nz >= 36) continue;
+        for (let dy = -1; dy <= 1; dy++) {
+          const ny = cy + dy;
+          for (let dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0 && dz === 0) continue;
+            const nx = cx + dx;
+            if (!this.grid.inBounds(nx, ny, nz)) continue;
+            const nIdx = this.grid.index(nx, ny, nz);
+            if ((this.grid.flags[nIdx] & TileFlag.REVEALED) === 0) {
+              this.grid.flags[nIdx] |= TileFlag.REVEALED;
+              this.markTileDirty(nx, ny, nz);
+            }
+            if (
+              visited[nIdx] === 0 &&
+              this.grid.shape[nIdx] !== TileShape.WALL
+            ) {
+              visited[nIdx] = 1;
+              queue.push(nIdx);
+            }
+          }
+        }
+      }
+    }
   }
 }

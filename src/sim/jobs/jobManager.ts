@@ -665,7 +665,8 @@ export class JobManager {
     alerts: UiAlert[],
     rng: Mulberry32,
     tick: number,
-    markDirty?: MarkDirtyFn
+    markDirty?: MarkDirtyFn,
+    onDesignationCompleted?: (x: number, y: number, z: number) => void
   ): void {
     // Check if labor was locked off mid-job
     if (!laborManager.isLaborEnabled(worker.id, job.laborId)) {
@@ -756,7 +757,8 @@ export class JobManager {
         alerts,
         rng,
         tick,
-        markDirty
+        markDirty,
+        onDesignationCompleted
       );
       worker.activeJobId = undefined;
       worker.path = undefined;
@@ -899,7 +901,8 @@ export class JobManager {
     alerts: UiAlert[],
     rng: Mulberry32,
     tick: number,
-    markDirty?: MarkDirtyFn
+    markDirty?: MarkDirtyFn,
+    onDesignationCompleted?: (x: number, y: number, z: number) => void
   ): void {
     const { x, y, z, designationType: desig } = job;
     const idx = grid.index(x, y, z);
@@ -1104,6 +1107,10 @@ export class JobManager {
       }
     }
 
+    if (desig === DesignationType.CHANNEL && z - 1 >= 0) {
+      onDesignationCompleted?.(x, y, z - 1);
+    }
+    onDesignationCompleted?.(x, y, z);
     markDirty?.(x, y, z);
     this.revealAround(grid, x, y, z, markDirty);
     recomputeLightColumn(grid, x, y, MAP_DEPTH - 1, markDirty);

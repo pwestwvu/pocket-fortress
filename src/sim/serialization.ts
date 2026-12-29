@@ -91,6 +91,7 @@ export interface SimSaveMetadata {
   combat?: unknown;
   military?: unknown;
   trade?: unknown;
+  breachedCavernLayers?: number[];
 }
 
 export interface DecodedSimSave {
@@ -131,6 +132,9 @@ export function migrateSaveMetadata(
       typeof meta.settlementName === 'string'
         ? meta.settlementName
         : 'Craghold Outpost',
+    breachedCavernLayers: Array.isArray(meta.breachedCavernLayers)
+      ? meta.breachedCavernLayers
+      : [],
   };
 }
 
