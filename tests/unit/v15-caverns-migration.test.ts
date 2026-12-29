@@ -12,9 +12,13 @@ import {
   MaterialId,
   SLICE_TILES,
   TOTAL_TILES,
+  TileFlag,
   TileShape,
   getMaterialProperties,
 } from '../../src/shared/constants';
+import type { EmbarkSitePreview, WorldCell } from '../../src/shared/types';
+import { generateLocalMap } from '../../src/sim/gen/localMapGen';
+import { generateWorld } from '../../src/sim/gen/worldGen';
 import {
   SIM_SAVE_MAGIC,
   SIM_SAVE_VERSION,
@@ -478,3 +482,121 @@ describe('v1.5 Task 2: PFSTATE1 (40-z) -> PFSTATE2 (72-z) Save Migration', () =>
     expect(decoded.materialId[idx]).toBe(MaterialId.GLOW_CRYSTAL);
   });
 });
+
+describe('v1.5 Task 3: Two Underground Cavern Layers in localMapGen', () => {
+  it('shifts surfaceZ to 50..58, carves Upper Fungal (26..34) and Deep Echo (8..16) caverns hidden, exports cavernAnchors, and completes in < 2500ms', () => {
+    const world = generateWorld(1337, 'small');
+    const selected: WorldCell[] = world.cells.slice(0, 4);
+    const preview: EmbarkSitePreview = {
+      wx: 4,
+      wy: 4,
+      cursorSize: 2,
+      valid: true,
+      biomes: ['Forest'],
+      avgElevation: 160,
+      relief: 'Rolling',
+      avgTemperature: 55,
+      avgRainfall: 55,
+      savageryLabel: 'Calm',
+      soilDepth: 'Shallow',
+      hasRiver: true,
+      treeCover: 'Dense',
+      shallowMetals: true,
+      deepMetals: true,
+      fluxStone: true,
+      reachableFactions: [0],
+    };
+
+    const grid = new WorldGrid();
+    const t0 = performance.now();
+    const res = generateLocalMap(grid, 1337, preview, selected);
+    const elapsedMs = performance.now() - t0;
+
+    expect(elapsedMs).toBeLessThan(2500);
+    expect(res.surfaceZ).toBeGreaterThanOrEqual(50);
+    expect(res.surfaceZ).toBeLessThanOrEqual(58);
+
+    // Upper Fungal Cavern (z = 26..34)
+    let upperAirCount = 0;
+    let gloomMossCount = 0;
+    let fungalTreeCount = 0;
+    let glowCrystalCount = 0;
+    let upperPoolCount = 0;
+    let upperRevealedCount = 0;
+
+    for (let z = 26; z <= 34; z++) {
+      for (let y = 0; y < MAP_HEIGHT; y++) {
+        for (let x = 0; x < MAP_WIDTH; x++) {
+          const idx = grid.index(x, y, z);
+          const shape = grid.shape[idx];
+          const mat = grid.materialId[idx];
+          if ((grid.flags[idx] & TileFlag.REVEALED) !== 0) {
+            upperRevealedCount++;
+          }
+          if (shape === TileShape.OPEN_SPACE) upperAirCount++;
+          if (mat === MaterialId.GLOOM_MOSS) gloomMossCount++;
+          if (mat === MaterialId.LANTERN_CAP || mat === MaterialId.SPORE_STALK) {
+            fungalTreeCount++;
+          }
+          if (mat === MaterialId.GLOW_CRYSTAL) glowCrystalCount++;
+          if (mat === MaterialId.CAVERN_POOL) upperPoolCount++;
+        }
+      }
+    }
+
+    expect(upperRevealedCount).toBe(0);
+    expect(upperAirCount).toBeGreaterThan(500);
+    expect(gloomMossCount).toBeGreaterThan(50);
+    expect(fungalTreeCount).toBeGreaterThan(10);
+    expect(glowCrystalCount).toBeGreaterThan(5);
+    expect(upperPoolCount).toBeGreaterThan(10);
+
+    // Deep Echo Cavern (z = 8..16)
+    let deepAirCount = 0;
+    let obsidianCount = 0;
+    let starveinCount = 0;
+    let deepPoolCount = 0;
+    let deepRevealedCount = 0;
+
+    for (let z = 8; z <= 16; z++) {
+      for (let y = 0; y < MAP_HEIGHT; y++) {
+        for (let x = 0; x < MAP_WIDTH; x++) {
+          const idx = grid.index(x, y, z);
+          const shape = grid.shape[idx];
+          const mat = grid.materialId[idx];
+          if ((grid.flags[idx] & TileFlag.REVEALED) !== 0) {
+            deepRevealedCount++;
+          }
+          if (shape === TileShape.OPEN_SPACE) deepAirCount++;
+          if (mat === MaterialId.OBSIDIAN_GLASS) obsidianCount++;
+          if (mat === MaterialId.STARVEIN_ORE) starveinCount++;
+          if (mat === MaterialId.CAVERN_POOL) deepPoolCount++;
+        }
+      }
+    }
+
+    expect(deepRevealedCount).toBe(0);
+    expect(deepAirCount).toBeGreaterThan(500);
+    expect(obsidianCount).toBeGreaterThan(10);
+    expect(starveinCount).toBeGreaterThan(5);
+    expect(deepPoolCount).toBeGreaterThan(10);
+
+    // Exported cavernAnchors for Task 4 deep spawning
+    expect(Array.isArray(res.cavernAnchors)).toBe(true);
+    const layer1Anchors = res.cavernAnchors.filter((a) => a.layer === 1);
+    const layer2Anchors = res.cavernAnchors.filter((a) => a.layer === 2);
+    expect(layer1Anchors.length).toBeGreaterThan(0);
+    expect(layer2Anchors.length).toBeGreaterThan(0);
+    for (const a of layer1Anchors) {
+      expect(a.z).toBeGreaterThanOrEqual(26);
+      expect(a.z).toBeLessThanOrEqual(34);
+      expect(grid.shape[grid.index(a.x, a.y, a.z)]).toBe(TileShape.FLOOR);
+    }
+    for (const a of layer2Anchors) {
+      expect(a.z).toBeGreaterThanOrEqual(8);
+      expect(a.z).toBeLessThanOrEqual(16);
+      expect(grid.shape[grid.index(a.x, a.y, a.z)]).toBe(TileShape.FLOOR);
+    }
+  });
+});
+

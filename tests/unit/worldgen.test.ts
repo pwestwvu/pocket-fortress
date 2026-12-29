@@ -207,8 +207,8 @@ describe('F14: 96x96x40 Local Map & Geological Strata', () => {
     }
 
     const res = generateLocalMap(engine.grid, 1337, preview, selected);
-    expect(res.surfaceZ).toBeGreaterThanOrEqual(22);
-    expect(res.surfaceZ).toBeLessThanOrEqual(32);
+    expect(res.surfaceZ).toBeGreaterThanOrEqual(50);
+    expect(res.surfaceZ).toBeLessThanOrEqual(58);
     expect(res.veinTileCount).toBeGreaterThan(0);
     expect(res.gemTileCount).toBeGreaterThan(0);
     expect(res.shrubCount).toBeGreaterThan(0);
@@ -233,8 +233,8 @@ describe('F14: 96x96x40 Local Map & Geological Strata', () => {
     const midMats = new Set<number>();
     const deepMats = new Set<number>();
     for (let x = 5; x < 90; x += 3) {
-      upperMats.add(engine.grid.materialId[engine.grid.index(x, 20, 18)]);
-      midMats.add(engine.grid.materialId[engine.grid.index(x, 20, 10)]);
+      upperMats.add(engine.grid.materialId[engine.grid.index(x, 20, 42)]);
+      midMats.add(engine.grid.materialId[engine.grid.index(x, 20, 22)]);
       deepMats.add(engine.grid.materialId[engine.grid.index(x, 20, 4)]);
     }
 

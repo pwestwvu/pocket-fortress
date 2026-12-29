@@ -18,7 +18,7 @@ import {
   TileShape,
 } from '../../shared/constants';
 import { Mulberry32, splitMix32 } from '../../shared/rng';
-import type { EmbarkSitePreview, WorldCell } from '../../shared/types';
+import type { CavernAnchor, EmbarkSitePreview, WorldCell } from '../../shared/types';
 import type { WorldGrid } from '../world/WorldGrid';
 
 export const SHALLOW_ORE_POOL: readonly MaterialIdValue[] = [
@@ -55,6 +55,7 @@ export interface LocalMapResult {
   shrubCount: number;
   veinTileCount: number;
   gemTileCount: number;
+  cavernAnchors: CavernAnchor[];
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -200,14 +201,14 @@ export function generateLocalMap(
   const cx = 48;
   const cy = 48;
   const stagingZ = clamp(
-    24 + Math.round((preview.avgElevation - 150) / 50),
-    23,
-    28
+    52 + Math.round((preview.avgElevation - 150) / 50),
+    51,
+    56
   );
   const reliefAmp =
     preview.relief === 'Flat' ? 2 : preview.relief === 'Rolling' ? 4 : 6;
 
-  // 1. Compute smooth surfaceZ in [22..32]
+  // 1. Compute smooth surfaceZ in [50..58]
   const surfaceZMap = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
   for (let y = 0; y < MAP_HEIGHT; y++) {
     for (let x = 0; x < MAP_WIDTH; x++) {
@@ -220,7 +221,7 @@ export function generateLocalMap(
         const raw = (n1 * 0.72 + n2 * 0.28 - 0.5) * 2 * reliefAmp;
         const blend = clamp((distClearing - 5) / 8, 0, 1);
         const z = Math.round(stagingZ + raw * blend);
-        surfaceZMap[y * MAP_WIDTH + x] = clamp(z, 22, 32);
+        surfaceZMap[y * MAP_WIDTH + x] = clamp(z, 50, 58);
       }
     }
   }
@@ -240,7 +241,7 @@ export function generateLocalMap(
             4
         );
         if (Math.abs(cur - avg) > 1) {
-          surfaceZMap[idx] = clamp(cur + Math.sign(avg - cur), 22, 32);
+          surfaceZMap[idx] = clamp(cur + Math.sign(avg - cur), 50, 58);
         }
       }
     }
@@ -294,14 +295,14 @@ export function generateLocalMap(
           const depthBelowSurface = sz - z;
           if (depthBelowSurface <= soilDepth) {
             grid.materialId[idx] = soilMat;
-          } else if (z >= 15) {
+          } else if (z >= 36) {
             // Upper: 80% Sedimentary, 20% Igneous Extrusive
             if (isExtrusiveZone && rng.next() < 0.75) {
               grid.materialId[idx] = upperExtMat;
             } else {
               grid.materialId[idx] = rng.next() < 0.7 ? upperSedMat : upperSedAlt;
             }
-          } else if (z >= 8) {
+          } else if (z >= 18) {
             // Mid: Metamorphic
             grid.materialId[idx] = rng.next() < 0.7 ? midMetaMat : midMetaAlt;
           } else {
@@ -357,8 +358,12 @@ export function generateLocalMap(
   for (let v = 0; v < veinCount; v++) {
     const isFuel = v < 2;
     const isShallow = !isFuel && v % 2 === 0;
-    const zMin = isFuel ? 16 : isShallow ? 12 : 2;
-    const zMax = isFuel ? Math.max(16, stagingZ - soilDepth - 1) : isShallow ? 20 : 11;
+    const zMin = isFuel ? 38 : isShallow ? 35 : 2;
+    const zMax = isFuel
+      ? Math.max(38, stagingZ - soilDepth - 1)
+      : isShallow
+        ? Math.max(35, stagingZ - soilDepth - 2)
+        : 24;
     if (zMax < zMin) continue;
 
     const vz = rng.nextInt(zMin, zMax);
@@ -371,7 +376,7 @@ export function generateLocalMap(
       mat = rng.pick(FUEL_MATERIALS);
     } else if (isShallow) {
       mat = rng.pick(SHALLOW_ORE_POOL);
-    } else if (vz <= 7) {
+    } else if (vz <= 16) {
       const candidate = rng.pick(ABYSSAL_ORE_POOL);
       if (candidate === MaterialId.STARVEIN_ORE) {
         if (!hasStarvein && (preview.deepMetals || rng.next() < 0.45)) {
@@ -423,7 +428,7 @@ export function generateLocalMap(
   // 6. 3-7-tile circular Gem Clusters (Starlight Diamond in Dark Gabbro)
   let gemTileCount = 0;
   for (let c = 0; c < 6; c++) {
-    const gz = rng.nextInt(2, 16);
+    const gz = rng.nextInt(2, 42);
     const gx = rng.nextInt(6, MAP_WIDTH - 7);
     const gy = rng.nextInt(6, MAP_HEIGHT - 7);
     const targetCount = rng.nextInt(3, 7);
@@ -479,7 +484,7 @@ export function generateLocalMap(
         const sz = surfaceZMap[y * MAP_WIDTH + rx];
 
         if (Math.abs(dx) <= 1) {
-          const riverZ = Math.max(21, sz - 1);
+          const riverZ = Math.max(49, sz - 1);
           const rIdx = grid.index(rx, y, riverZ);
           grid.shape[rIdx] = isFord ? TileShape.RIVER_FORD : TileShape.RIVER_DEEP;
           grid.materialId[rIdx] = isFord ? MaterialId.RIVER_FORD : MaterialId.RIVER_DEEP;
@@ -611,6 +616,244 @@ export function generateLocalMap(
   grid.overlay[cartIdx] = SpriteId.FURNITURE_CRATE;
   grid.flags[cartIdx] |= TileFlag.CONSTRUCTED;
 
+  // 11. Carve Two Underground Cavern Layers (all HIDDEN: flags = 0)
+  const cavernAnchors: CavernAnchor[] = [];
+
+  const carveCavernLayer = (
+    layer: 1 | 2,
+    zFloor: number,
+    zCeilMax: number,
+    seedOffset: number,
+    floorStoneMat: MaterialIdValue,
+    isFungal: boolean
+  ): void => {
+    const ceilMap = new Uint8Array(MAP_WIDTH * MAP_HEIGHT);
+    const floorCandidates: Array<{ x: number; y: number; ceilZ: number }> = [];
+    const wallBorderTiles: Array<{ x: number; y: number; z: number }> = [];
+
+    for (let y = 3; y < MAP_HEIGHT - 3; y++) {
+      for (let x = 3; x < MAP_WIDTH - 3; x++) {
+        const edgeDist = Math.min(x - 3, MAP_WIDTH - 4 - x, y - 3, MAP_HEIGHT - 4 - y);
+        const borderFade = clamp(edgeDist / 6, 0, 1);
+        const c1 = noise2D(x * 0.075 + 11, y * 0.075 + 23, seed + seedOffset);
+        const c2 = noise2D(x * 0.16 + 3, y * 0.16 + 17, seed + seedOffset + 6);
+        const chamberVal = (c1 * 0.72 + c2 * 0.28) * borderFade;
+
+        if (chamberVal <= 0.35) continue;
+
+        const pillarNoise = noise2D(
+          x * 0.24 + 41,
+          y * 0.24 + 59,
+          seed + seedOffset + 12
+        );
+        if (pillarNoise > 0.74) {
+          // Supporting stone pillar spanning floor to ceiling
+          for (let z = zFloor; z <= zCeilMax; z++) {
+            const pIdx = grid.index(x, y, z);
+            grid.shape[pIdx] = TileShape.WALL;
+            grid.flags[pIdx] = 0;
+          }
+          continue;
+        }
+
+        const vaultRatio = clamp((chamberVal - 0.35) / 0.34, 0, 1);
+        const ceilZ = clamp(
+          Math.round(zFloor + 2 + vaultRatio * (zCeilMax - zFloor - 2)),
+          zFloor + 2,
+          zCeilMax
+        );
+        ceilMap[y * MAP_WIDTH + x] = ceilZ;
+
+        const poolNoise = noise2D(
+          x * 0.12 + 71,
+          y * 0.12 + 83,
+          seed + seedOffset + 16
+        );
+        const mossNoise = noise2D(
+          x * 0.19 + 29,
+          y * 0.19 + 47,
+          seed + seedOffset + 22
+        );
+
+        const fIdx = grid.index(x, y, zFloor);
+        if (poolNoise > 0.71 && ceilZ >= zFloor + 4) {
+          grid.shape[fIdx] =
+            poolNoise < 0.75 ? TileShape.RIVER_FORD : TileShape.RIVER_DEEP;
+          grid.materialId[fIdx] = MaterialId.CAVERN_POOL;
+          grid.flags[fIdx] = 0;
+        } else {
+          grid.shape[fIdx] = TileShape.FLOOR;
+          grid.materialId[fIdx] =
+            isFungal && mossNoise > 0.43 ? MaterialId.GLOOM_MOSS : floorStoneMat;
+          grid.flags[fIdx] = 0;
+          floorCandidates.push({ x, y, ceilZ });
+        }
+
+        for (let z = zFloor + 1; z <= ceilZ; z++) {
+          const aIdx = grid.index(x, y, z);
+          grid.shape[aIdx] = TileShape.OPEN_SPACE;
+          grid.materialId[aIdx] = MaterialId.AIR;
+          grid.flags[aIdx] = 0;
+        }
+      }
+    }
+
+    // Collect wall tiles orthogonally bordering open cavern space for mineral/crystal outcrops
+    for (let y = 3; y < MAP_HEIGHT - 3; y++) {
+      for (let x = 3; x < MAP_WIDTH - 3; x++) {
+        if (ceilMap[y * MAP_WIDTH + x] !== 0) continue;
+        let touchesAir = false;
+        for (const [dx, dy] of cardinals) {
+          if (ceilMap[(y + dy) * MAP_WIDTH + (x + dx)] > 0) {
+            touchesAir = true;
+            break;
+          }
+        }
+        if (touchesAir) {
+          for (let z = zFloor; z <= Math.min(zCeilMax - 2, zFloor + 4); z += 2) {
+            const wIdx = grid.index(x, y, z);
+            if (grid.shape[wIdx] === TileShape.WALL && grid.materialId[wIdx] !== MaterialId.BEDROCK) {
+              wallBorderTiles.push({ x, y, z });
+            }
+          }
+        }
+      }
+    }
+
+    if (isFungal) {
+      // Giant fungi: Lantern-Cap and Spore-Stalk
+      let fungiPlaced = 0;
+      const targetFungi = 28;
+      for (let i = 0; i < floorCandidates.length && fungiPlaced < targetFungi; i++) {
+        const pick = floorCandidates[rng.nextInt(0, floorCandidates.length - 1)];
+        if (pick.ceilZ < zFloor + 3) continue;
+        const baseIdx = grid.index(pick.x, pick.y, zFloor);
+        if (grid.shape[baseIdx] !== TileShape.FLOOR) continue;
+
+        let nearbyTrunk = false;
+        for (let oy = -2; oy <= 2 && !nearbyTrunk; oy++) {
+          for (let ox = -2; ox <= 2; ox++) {
+            const nx = pick.x + ox;
+            const ny = pick.y + oy;
+            if (!grid.inBounds(nx, ny, zFloor)) continue;
+            if (grid.shape[grid.index(nx, ny, zFloor)] === TileShape.TREE_TRUNK) {
+              nearbyTrunk = true;
+              break;
+            }
+          }
+        }
+        if (nearbyTrunk) continue;
+
+        const fungusMat =
+          fungiPlaced % 2 === 0 ? MaterialId.LANTERN_CAP : MaterialId.SPORE_STALK;
+        const trunkH = pick.ceilZ >= zFloor + 4 && rng.next() < 0.5 ? 2 : 1;
+        for (let h = 0; h < trunkH; h++) {
+          const tIdx = grid.index(pick.x, pick.y, zFloor + h);
+          grid.shape[tIdx] = TileShape.TREE_TRUNK;
+          grid.materialId[tIdx] = fungusMat;
+          grid.flags[tIdx] = 0;
+        }
+        const capZ = zFloor + trunkH;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const nx = pick.x + ox;
+            const ny = pick.y + oy;
+            if (!grid.inBounds(nx, ny, capZ)) continue;
+            const cIdx = grid.index(nx, ny, capZ);
+            if (grid.shape[cIdx] === TileShape.OPEN_SPACE) {
+              grid.shape[cIdx] = TileShape.TREE_CANOPY;
+              grid.materialId[cIdx] = fungusMat;
+              grid.flags[cIdx] = 0;
+            }
+          }
+        }
+        fungiPlaced++;
+      }
+
+      // Glow-Crystal clusters along Upper Fungal Cavern walls/pillars
+      const crystalClusters = Math.min(14, wallBorderTiles.length);
+      for (let c = 0; c < crystalClusters; c++) {
+        const seedTile = wallBorderTiles[rng.nextInt(0, wallBorderTiles.length - 1)];
+        const clusterOffsets: ReadonlyArray<[number, number, number]> = [
+          [0, 0, 0],
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ];
+        const count = rng.nextInt(2, 4);
+        for (let k = 0; k < count; k++) {
+          const [ox, oy, oz] = clusterOffsets[k];
+          const tx = seedTile.x + ox;
+          const ty = seedTile.y + oy;
+          const tz = seedTile.z + oz;
+          if (!grid.inBounds(tx, ty, tz)) continue;
+          const idx = grid.index(tx, ty, tz);
+          if (grid.shape[idx] === TileShape.WALL && grid.materialId[idx] !== MaterialId.BEDROCK) {
+            grid.materialId[idx] = MaterialId.GLOW_CRYSTAL;
+            grid.flags[idx] = 0;
+          }
+        }
+      }
+    } else {
+      // Deep Echo Cavern: Obsidian-Glass outcrops & Starvein ore veins
+      const obsidianOutcrops = Math.min(16, wallBorderTiles.length);
+      for (let o = 0; o < obsidianOutcrops; o++) {
+        const seedTile = wallBorderTiles[rng.nextInt(0, wallBorderTiles.length - 1)];
+        const count = rng.nextInt(2, 5);
+        let ox = seedTile.x;
+        let oy = seedTile.y;
+        const oz = seedTile.z;
+        for (let k = 0; k < count; k++) {
+          if (!grid.inBounds(ox, oy, oz)) break;
+          const idx = grid.index(ox, oy, oz);
+          if (grid.shape[idx] === TileShape.WALL && grid.materialId[idx] !== MaterialId.BEDROCK) {
+            grid.materialId[idx] = MaterialId.OBSIDIAN_GLASS;
+            grid.flags[idx] = 0;
+          }
+          ox += rng.nextInt(-1, 1);
+          oy += rng.nextInt(-1, 1);
+        }
+      }
+
+      const starveinVeins = Math.min(8, wallBorderTiles.length);
+      for (let s = 0; s < starveinVeins; s++) {
+        const seedTile = wallBorderTiles[rng.nextInt(0, wallBorderTiles.length - 1)];
+        const count = rng.nextInt(3, 6);
+        let sx = seedTile.x;
+        let sy = seedTile.y;
+        const sz = seedTile.z;
+        for (let k = 0; k < count; k++) {
+          if (!grid.inBounds(sx, sy, sz)) break;
+          const idx = grid.index(sx, sy, sz);
+          if (grid.shape[idx] === TileShape.WALL && grid.materialId[idx] !== MaterialId.BEDROCK) {
+            grid.materialId[idx] = MaterialId.STARVEIN_ORE;
+            grid.flags[idx] = 0;
+          }
+          sx += rng.nextInt(-1, 1);
+          sy += rng.nextInt(-1, 1);
+        }
+      }
+    }
+
+    // Export well-spaced floor anchors for deep creature spawning
+    const maxAnchors = 16;
+    const step = Math.max(1, Math.floor(floorCandidates.length / maxAnchors));
+    for (let i = 0; i < floorCandidates.length && cavernAnchors.filter((a) => a.layer === layer).length < maxAnchors; i += step) {
+      const cand = floorCandidates[i];
+      const fIdx = grid.index(cand.x, cand.y, zFloor);
+      const aboveIdx = grid.index(cand.x, cand.y, zFloor + 1);
+      if (
+        grid.shape[fIdx] === TileShape.FLOOR &&
+        grid.shape[aboveIdx] === TileShape.OPEN_SPACE
+      ) {
+        cavernAnchors.push({ x: cand.x, y: cand.y, z: zFloor, layer });
+      }
+    }
+  };
+
+  carveCavernLayer(1, 26, 34, 301, midMetaMat, true);
+  carveCavernLayer(2, 8, 16, 401, deepIntMat, false);
+
   return {
     surfaceZ: stagingZ,
     clearingCenter: { x: cx, y: cy, z: stagingZ },
@@ -619,5 +862,6 @@ export function generateLocalMap(
     shrubCount,
     veinTileCount,
     gemTileCount,
+    cavernAnchors,
   };
 }
