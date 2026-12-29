@@ -9,3 +9,5 @@ coverage/
 .lhci/
 *.log
 .env.local
+.worktrees/
+.superpowers/
