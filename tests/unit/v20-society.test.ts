@@ -377,5 +377,71 @@ describe('v2.0 Task 2: Personalities, Social Graph, Grief/Brawls & Restless Shad
       expect(output?.label).toBe(FURNITURE_META[kind].label);
     }
   });
+
+  it('does not perma-freeze settlers near a Restless Shade and enforces 1-to-1 memorial_slab dedication + tomb dismissal', async () => {
+    const { SimEngine } = await import('../../src/sim/engine');
+    const engine = new SimEngine(5151);
+    engine.initWorld(5151, 'fortress');
+    const z = engine.getSurfaceZ();
+
+    // Verify settlers are not perma-frozen by a haunting shade
+    const sm = new SocialManager();
+    const needs = new NeedsMoodManager();
+    const rng = new Mulberry32(5151);
+    const alerts: UiAlert[] = [];
+    sm.recordDeath(99, 'Vorn', 40, 40, z, 1, needs, alerts);
+    const watcher = [
+      { id: 100, name: 'Lina', x: 41, y: 40, z, hpPct: 100, rest: 0, task: 'Patrolling outpost', pauseTicks: 0 },
+    ];
+    // Trigger haunting at tick 362
+    sm.stepSocialTick(watcher, needs, 362, rng, alerts);
+    expect(watcher[0].pauseTicks).toBe(2);
+    // Simulate engine decrementing pauseTicks over next 5 ticks while standing next to shade
+    for (let t = 363; t <= 368; t++) {
+      if (watcher[0].pauseTicks > 0) watcher[0].pauseTicks -= 1;
+      sm.stepSocialTick(watcher, needs, t, rng, alerts);
+    }
+    expect(watcher[0].pauseTicks).toBe(0);
+
+    // Live SimEngine socializing triggers with Patrolling/Surveying outpost tasks
+    const ents = (engine as unknown as { entities: Array<{ id: number; x: number; y: number; z: number; hpPct: number; task: string }> }).entities;
+    ents[0].x = 45;
+    ents[0].y = 45;
+    ents[0].z = z;
+    ents[1].x = 46;
+    ents[1].y = 45;
+    ents[1].z = z;
+    engine.handleCommand({ type: 'STEP_TICKS', count: 30 });
+    expect(engine.socialManager.getRelationships(ents[0].id).length).toBeGreaterThan(0);
+
+    // 1 slab = 1 shade: kill 2 settlers, install 1 memorial_slab, engrave both -> only 1st dismissed
+    engine.socialManager.recordDeath(ents[2].id, 'DeadA', 48, 48, z, 100, engine.needsMoodManager, []);
+    engine.socialManager.recordDeath(ents[3].id, 'DeadB', 49, 48, z, 100, engine.needsMoodManager, []);
+    const slab1 = engine.roomManager.placeFurnitureBlueprint(engine.grid, 'memorial_slab', 44, 44, z);
+    expect(slab1).not.toBeNull();
+    if (slab1) slab1.installed = true;
+
+    engine.handleCommand({ type: 'ENGRAVE_MEMORIAL', deceasedUnitId: ents[2].id });
+    engine.handleCommand({ type: 'ENGRAVE_MEMORIAL', deceasedUnitId: ents[3].id });
+
+    const shadesAfterOneSlab = engine.socialManager.getShades();
+    expect(shadesAfterOneSlab.find((s) => s.unitId === ents[2].id)?.memorialized).toBe(true);
+    expect(shadesAfterOneSlab.find((s) => s.unitId === ents[3].id)?.memorialized).toBe(false);
+
+    // Placing DeadB inside a tomb zone dismisses their shade as buried
+    ents[3].x = 50;
+    ents[3].y = 50;
+    ents[3].z = z;
+    engine.handleCommand({
+      type: 'CREATE_ZONE',
+      kind: 'tomb',
+      rect: { x0: 49, y0: 49, x1: 51, y1: 51 },
+      z,
+    });
+    engine.handleCommand({ type: 'STEP_TICKS', count: 2 });
+    const shadesAfterTomb = engine.socialManager.getShades();
+    expect(shadesAfterTomb.find((s) => s.unitId === ents[3].id)?.buried).toBe(true);
+  });
 });
+
 

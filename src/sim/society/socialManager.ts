@@ -77,21 +77,39 @@ export interface SocialSerializedState {
   traits: Array<[number, PersonalityTraitId[]]>;
   relationships: RelationshipRecord[];
   shades: ShadeRecord[];
+  dedicatedSlabs?: Array<[number, number]>;
 }
 
 function pairKey(a: number, b: number): string {
   return a < b ? `${a}:${b}` : `${b}:${a}`;
 }
 
+function isOffShiftTask(task: string): boolean {
+  return (
+    task === 'Idle' ||
+    task === 'Patrolling outpost' ||
+    task === 'Surveying outpost' ||
+    task === 'Arrived in Migrant Wave' ||
+    task.startsWith('Tending Z') ||
+    task.includes('Drink') ||
+    task.includes('Eat') ||
+    task.includes('Social')
+  );
+}
+
 export class SocialManager {
   private traitsByUnit = new Map<number, PersonalityTraitId[]>();
   private relationships = new Map<string, RelationshipRecord>();
   private shades = new Map<number, ShadeRecord>();
+  private dedicatedSlabs = new Map<number, number>();
+  private lastFrightTickByUnit = new Map<number, number>();
 
   clear(): void {
     this.traitsByUnit.clear();
     this.relationships.clear();
     this.shades.clear();
+    this.dedicatedSlabs.clear();
+    this.lastFrightTickByUnit.clear();
   }
 
   assignTraits(unitId: number, seed: number): PersonalityTraitId[] {
@@ -335,6 +353,18 @@ export class SocialManager {
     return true;
   }
 
+  isSlabDedicated(furnitureId: number): boolean {
+    return this.dedicatedSlabs.has(furnitureId);
+  }
+
+  dedicateMemorialSlab(furnitureId: number, deceasedUnitId: number): boolean {
+    if (this.dedicatedSlabs.has(furnitureId)) return false;
+    const shade = this.shades.get(deceasedUnitId);
+    if (!shade || shade.memorialized || shade.buried) return false;
+    this.dedicatedSlabs.set(furnitureId, deceasedUnitId);
+    return this.dismissShadeForUnit(deceasedUnitId, 'memorialized');
+  }
+
   getShades(): ShadeSummary[] {
     return Array.from(this.shades.values()).map((s) => ({
       unitId: s.unitId,
@@ -399,7 +429,7 @@ export class SocialManager {
           shade.y += Math.sign(nearest.y - shade.y);
         }
 
-        // Frighten nearby settlers: raise stress & interrupt sleep/work
+        // Frighten nearby settlers: raise stress & briefly startle on a 30-tick cooldown
         for (const s of living) {
           if (s.z !== shade.z) continue;
           const dist = Math.max(Math.abs(s.x - shade.x), Math.abs(s.y - shade.y));
@@ -407,9 +437,13 @@ export class SocialManager {
             if (tick % 10 === 0 || !needsMoodManager.getState(s.id).recentThoughts.some((t) => t.id === `shade_terror_${shade.unitId}`)) {
               needsMoodManager.addShadeTerrorThought(s.id, shade.unitId, shade.name);
             }
-            s.pauseTicks = Math.max(s.pauseTicks ?? 0, 10);
-            if (s.task.toLowerCase().includes('sleep') || s.task === 'Idle') {
-              s.task = 'Frightened by Shade';
+            const lastFright = this.lastFrightTickByUnit.get(s.id) ?? -999;
+            if (tick - lastFright >= 30) {
+              this.lastFrightTickByUnit.set(s.id, tick);
+              s.pauseTicks = Math.max(s.pauseTicks ?? 0, 2);
+              if (s.task.toLowerCase().includes('sleep') || s.task === 'Idle') {
+                s.task = 'Frightened by Shade';
+              }
             }
           }
         }
@@ -422,12 +456,7 @@ export class SocialManager {
     const maxPairs = Math.min(living.length, 32);
     for (let i = 0; i < maxPairs; i++) {
       const a = living[i];
-      const aOffShift =
-        a.inSocialZone ||
-        a.task === 'Idle' ||
-        a.task.includes('Drink') ||
-        a.task.includes('Eat') ||
-        a.task.includes('Social');
+      const aOffShift = a.inSocialZone || isOffShiftTask(a.task);
       if (!aOffShift) continue;
 
       for (let j = i + 1; j < maxPairs; j++) {
@@ -436,12 +465,7 @@ export class SocialManager {
         const dist = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
         if (dist > 4) continue;
 
-        const bOffShift =
-          b.inSocialZone ||
-          b.task === 'Idle' ||
-          b.task.includes('Drink') ||
-          b.task.includes('Eat') ||
-          b.task.includes('Social');
+        const bOffShift = b.inSocialZone || isOffShiftTask(b.task);
         if (!bOffShift) continue;
 
         const key = pairKey(a.id, b.id);
@@ -562,6 +586,7 @@ export class SocialManager {
       traits: Array.from(this.traitsByUnit.entries()).map(([id, traits]) => [id, [...traits]]),
       relationships: Array.from(this.relationships.values()).map((r) => ({ ...r })),
       shades: Array.from(this.shades.values()).map((s) => ({ ...s })),
+      dedicatedSlabs: Array.from(this.dedicatedSlabs.entries()),
     };
   }
 
@@ -583,6 +608,13 @@ export class SocialManager {
     if (Array.isArray(data.shades)) {
       for (const s of data.shades) {
         this.shades.set(s.unitId, { ...s });
+      }
+    }
+    if (Array.isArray(data.dedicatedSlabs)) {
+      for (const [furnitureId, unitId] of data.dedicatedSlabs) {
+        if (typeof furnitureId === 'number' && typeof unitId === 'number') {
+          this.dedicatedSlabs.set(furnitureId, unitId);
+        }
       }
     }
   }

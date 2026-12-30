@@ -149,6 +149,7 @@ export class SimEngine {
   readonly socialManager = new SocialManager();
 
   private rng = new Mulberry32(1337);
+  private socialRng = new Mulberry32(0x51a7c0de);
   private seed = 1337;
   private tickCount = 0;
   private speed: SimSpeed = 1;
@@ -245,6 +246,7 @@ export class SimEngine {
   initWorld(seed: number, scenario: 'm0_diorama' | 'fortress'): WorkerOutMessage[] {
     this.seed = seed | 0;
     this.rng = new Mulberry32(this.seed);
+    this.socialRng = new Mulberry32((this.seed ^ 0x51a7c0de) >>> 0);
     this.tickCount = 0;
     this.speed = 1;
     this.paused = false;
@@ -752,6 +754,7 @@ export class SimEngine {
 
         this.seed = embarkSeed;
         this.rng = new Mulberry32(this.seed);
+        this.socialRng = new Mulberry32((this.seed ^ 0x51a7c0de) >>> 0);
         this.tickCount = 0;
         this.speed = 1;
         this.paused = false;
@@ -1212,11 +1215,16 @@ export class SimEngine {
       }
 
       case 'ENGRAVE_MEMORIAL': {
-        const hasSlab = this.roomManager
+        const undedicatedSlab = this.roomManager
           .getFurniture()
-          .some((f) => f.installed && f.kind === 'memorial_slab');
-        if (hasSlab) {
-          this.socialManager.dismissShadeForUnit(cmd.deceasedUnitId, 'memorialized');
+          .find(
+            (f) =>
+              f.installed &&
+              f.kind === 'memorial_slab' &&
+              !this.socialManager.isSlabDedicated(f.id)
+          );
+        if (undedicatedSlab) {
+          this.socialManager.dedicateMemorialSlab(undedicatedSlab.id, cmd.deceasedUnitId);
         }
         return [this.flushFrameDelta(true)];
       }
@@ -1273,6 +1281,7 @@ export class SimEngine {
         const { meta } = decoded;
         this.seed = meta.seed;
         this.rng = new Mulberry32((meta.seed + meta.tickCount) | 0);
+        this.socialRng = new Mulberry32(((meta.seed ^ 0x51a7c0de) + meta.tickCount) >>> 0);
         this.tickCount = meta.tickCount;
         this.speed = meta.speed;
         this.paused = meta.paused;
@@ -1596,11 +1605,47 @@ export class SimEngine {
       (count) => this.spawnMigrantWave(count)
     );
 
+    for (const shade of this.socialManager.getShades()) {
+      if (shade.buried || shade.memorialized) continue;
+      const deadEntity = this.entities.find((e) => e.id === shade.unitId);
+      if (deadEntity) {
+        const tombZone = this.roomManager.getZoneAt(deadEntity.x, deadEntity.y, deadEntity.z);
+        if (tombZone?.kind === 'tomb') {
+          this.socialManager.dismissShadeForUnit(shade.unitId, 'buried');
+        }
+      }
+    }
+
+    const socialViews = this.entities.map((s) => {
+      const zone = s.hpPct > 0 ? this.roomManager.getZoneAt(s.x, s.y, s.z) : undefined;
+      const isSocialZone =
+        zone !== undefined &&
+        (zone.kind === 'tavern' ||
+          zone.kind === 'meeting_hall' ||
+          zone.kind === 'dining_hall' ||
+          zone.kind === 'temple' ||
+          zone.kind === 'guildhall');
+      return {
+        id: s.id,
+        name: s.name,
+        x: s.x,
+        y: s.y,
+        z: s.z,
+        hpPct: s.hpPct,
+        rest: s.rest,
+        task: s.task,
+        pauseTicks: s.pauseTicks,
+        inSocialZone: isSocialZone,
+        zoneKind: zone?.kind,
+        _entity: s,
+      };
+    });
+
     this.socialManager.stepSocialTick(
-      this.entities,
+      socialViews,
       this.needsMoodManager,
       this.tickCount,
-      this.rng,
+      this.socialRng,
       this.alerts,
       {
         onShadeHaunting: (shade) => {
@@ -1617,6 +1662,13 @@ export class SimEngine {
         },
       }
     );
+
+    for (const v of socialViews) {
+      if (v.pauseTicks !== undefined) {
+        v._entity.pauseTicks = v.pauseTicks;
+      }
+      v._entity.task = v.task;
+    }
 
     let digCount = 0;
     for (const j of this.jobManager.getJobs()) {
