@@ -66,6 +66,7 @@ export interface ItemRecord {
   reservedByJobId?: number;
   forbidden: boolean;
   spoilTicks?: number;
+  deceasedUnitId?: number;
 }
 
 export interface SpawnItemParams {
@@ -82,6 +83,7 @@ export interface SpawnItemParams {
   containerKind?: ContainerKindValue;
   forbidden?: boolean;
   spoilTicks?: number;
+  deceasedUnitId?: number;
 }
 
 export function defaultCategoryForKind(kind: ItemKindValue): StockpileCategoryValue {
@@ -212,6 +214,7 @@ export class ItemStore {
       containerKind: params.containerKind,
       forbidden: params.forbidden ?? false,
       spoilTicks: params.spoilTicks,
+      deceasedUnitId: params.deceasedUnitId,
     };
     this.items.set(rec.id, rec);
     this.indexAdd(rec);

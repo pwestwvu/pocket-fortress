@@ -13,6 +13,7 @@ import {
   ORE_MATERIALS,
   OVERLAY_DESIGNATION_BASE,
   SHRUB_MATERIALS,
+  SLICE_TILES,
   SOIL_MATERIALS,
   SpriteId,
   StockpileCategory,
@@ -26,6 +27,7 @@ import type { ItemStore } from '../items/itemStore';
 import type { LaborManager } from '../labors/laborManager';
 import { findPath3D } from '../path/astar3d';
 import type { Coord3D, RegionGraph } from '../path/regionGraph';
+import type { RoomManager } from '../rooms/roomManager';
 import type { StockpileManager } from '../stockpiles/stockpileManager';
 import type { WorldGrid } from '../world/WorldGrid';
 import {
@@ -402,9 +404,13 @@ export class JobManager {
     grid: WorldGrid,
     itemStore: ItemStore,
     stockpileManager: StockpileManager,
-    tick: number
+    tick: number,
+    roomManager?: RoomManager
   ): void {
-    if (stockpileManager.getZones().length === 0) return;
+    const tombZones = roomManager
+      ? roomManager.getZones().filter((z) => z.kind === 'tomb')
+      : [];
+    if (stockpileManager.getZones().length === 0 && tombZones.length === 0) return;
 
     const existingHaulItemIds = new Set<number>();
     for (const job of this.jobs.values()) {
@@ -416,6 +422,59 @@ export class JobManager {
     for (const item of itemStore.getAllItems()) {
       if (item.forbidden || item.reservedByJobId !== undefined) continue;
       if (existingHaulItemIds.has(item.id)) continue;
+
+      if (
+        item.kind === ItemKind.CORPSE &&
+        item.deceasedUnitId !== undefined &&
+        tombZones.length > 0
+      ) {
+        if (roomManager?.getZoneAt(item.x, item.y, item.z)?.kind === 'tomb') {
+          continue;
+        }
+        let tombDest: { x: number; y: number; z: number; tileIdx: number } | null = null;
+        for (const tz of tombZones) {
+          for (const tIdx of tz.tiles) {
+            const rem = tIdx % SLICE_TILES;
+            const ty = Math.floor(rem / MAP_WIDTH);
+            const tx = rem % MAP_WIDTH;
+            if (isWalkable(grid, tx, ty, tz.z)) {
+              tombDest = { x: tx, y: ty, z: tz.z, tileIdx: tIdx };
+              break;
+            }
+          }
+          if (tombDest) break;
+        }
+        if (tombDest) {
+          const job: SimJob = {
+            id: this.nextJobId++,
+            kind: 'haul',
+            designationType: DesignationType.NONE,
+            laborId: LaborId.BURIAL_REFUSE,
+            label: `Bury ${item.label}`,
+            stage: 'queued',
+            priority: 4,
+            x: item.x,
+            y: item.y,
+            z: item.z,
+            standX: item.x,
+            standY: item.y,
+            standZ: item.z,
+            itemId: item.id,
+            destX: tombDest.x,
+            destY: tombDest.y,
+            destZ: tombDest.z,
+            destTileIdx: tombDest.tileIdx,
+            retryAfterTick: 0,
+            workProgress: 0,
+            workRequired: 1,
+            createdAtTick: tick,
+          };
+          this.jobs.set(job.id, job);
+          existingHaulItemIds.add(item.id);
+          continue;
+        }
+      }
+
       if (stockpileManager.isItemStoredInMatchingZone(itemStore, item)) continue;
 
       const dest = stockpileManager.findDestinationForItem(grid, itemStore, item);

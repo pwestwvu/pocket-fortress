@@ -143,6 +143,10 @@ export class TradeManager {
     return this.activeCaravan;
   }
 
+  getActiveCaravanFactionId(): FactionIdValue | undefined {
+    return this.activeCaravan?.factionId;
+  }
+
   isFactionHostile(factionId: FactionIdValue): boolean {
     return this.factionHostile.has(factionId);
   }

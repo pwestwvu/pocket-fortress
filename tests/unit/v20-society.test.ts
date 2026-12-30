@@ -1526,6 +1526,157 @@ describe('v2.0 Task 5: SimEngine Society Integration, PFSTATE2 Persistence & v1.
   });
 });
 
+describe('v2.0 Final Review Fixes', () => {
+  it('assigns distinct unitIds when spawning a visitor followed by spawnMigrantWave(1)', () => {
+    const engine = new SimEngine(901);
+    engine.initWorld(901, 'm0_diorama');
+    const z = engine.getSurfaceZ();
+
+    engine.handleCommand({
+      type: 'CREATE_ZONE',
+      kind: 'tavern',
+      rect: { x0: 46, y0: 46, x1: 50, y1: 50 },
+      z,
+    });
+    const snap = engine.flushFrameDelta(true).snapshot!;
+    const tavern = snap.zones!.find((zn) => zn.kind === 'tavern')!;
+    engine.handleCommand({ type: 'SET_ZONE_VISITOR_OPEN', zoneId: tavern.id, open: true });
+    engine.handleCommand({ type: 'STEP_TICKS', count: 250 });
+
+    const visitors = engine.visitorManager.getVisitors();
+    expect(visitors.length).toBeGreaterThanOrEqual(1);
+    const visitorIds = new Set(visitors.map((v) => v.unitId));
+
+    const migrants = engine.spawnMigrantWave(1);
+    expect(migrants.length).toBe(1);
+    expect(visitorIds.has(migrants[0].id)).toBe(false);
+  });
+
+  it('spawns a haulable corpse on settler death and dismisses shade when corpse is placed in a tomb zone', () => {
+    const engine = new SimEngine(902);
+    engine.initWorld(902, 'm0_diorama');
+    const z = engine.getSurfaceZ();
+
+    const ents = (
+      engine as unknown as {
+        entities: Array<{ id: number; name: string; x: number; y: number; z: number; hpPct: number }>;
+        handleSettlerDeath: (unitId: number, x: number, y: number, z: number) => void;
+      }
+    );
+    const victim = ents.entities[0];
+    victim.x = 40;
+    victim.y = 40;
+    victim.z = z;
+    ents.handleSettlerDeath(victim.id, 40, 40, z);
+
+    const corpse = engine.itemStore
+      .getAllItems()
+      .find((it) => it.deceasedUnitId === victim.id);
+    expect(corpse).toBeDefined();
+
+    // Create a tomb zone away from the death spot and verify hauling job + shade dismissal
+    engine.handleCommand({
+      type: 'CREATE_ZONE',
+      kind: 'tomb',
+      rect: { x0: 46, y0: 46, x1: 48, y1: 48 },
+      z,
+    });
+    engine.jobManager.generateHaulingJobs(
+      engine.grid,
+      engine.itemStore,
+      engine.stockpileManager,
+      engine.getTick(),
+      engine.roomManager
+    );
+    const haulJob = engine.jobManager
+      .getJobs()
+      .find((j) => j.kind === 'haul' && j.itemId === corpse!.id);
+    expect(haulJob).toBeDefined();
+
+    // Move corpse into the tomb zone and step ticks
+    engine.itemStore.moveItem(corpse!.id, 47, 47, z);
+    engine.handleCommand({ type: 'STEP_TICKS', count: 2 });
+
+    const shade = engine.socialManager.getShades().find((s) => s.unitId === victim.id);
+    expect(shade?.buried).toBe(true);
+  });
+
+  it('matches TradeModal quote diplomacy modifier to active caravan faction and warns on ENGRAVE_MEMORIAL without free slab', () => {
+    const engine = new SimEngine(903);
+    engine.initWorld(903, 'm0_diorama');
+    const z = engine.getSurfaceZ();
+
+    // Ensure 3 logs exist for Trade Post construction (ItemKind.LOG = 1)
+    for (let i = 0; i < 3; i++) {
+      engine.itemStore.spawnItem({
+        kind: 1,
+        materialId: 3,
+        label: 'Timber Log',
+        x: 50 + i,
+        y: 46,
+        z,
+        stackCount: 1,
+      });
+    }
+
+    // Boost Sunreach Freeholds diplomacy specifically
+    engine.politicsManager.adjustDiplomacy(0.15, FactionId.SUNREACH_FREEHOLDS);
+    const tp = engine.tradeManager.placeTradePost(
+      engine.grid,
+      engine.itemStore,
+      50,
+      46,
+      z,
+      () => {},
+      [],
+      engine.getTick()
+    );
+    expect(tp).not.toBeNull();
+    const caravan = engine.tradeManager.triggerCaravan(
+      FactionId.SUNREACH_FREEHOLDS,
+      engine.grid,
+      engine.getTick(),
+      new Mulberry32(903),
+      []
+    );
+    expect(caravan).not.toBeNull();
+
+    const boulder = engine.itemStore.spawnItem({
+      kind: 3, // ItemKind.BOULDER
+      materialId: 1,
+      label: 'Granite Boulder',
+      x: 48,
+      y: 48,
+      z,
+      stackCount: 5,
+    });
+    engine.handleCommand({
+      type: 'TRADE_ACTION',
+      action: 'stage_goods',
+      offerItemIds: [boulder.id],
+    });
+    engine.handleCommand({
+      type: 'TRADE_ACTION',
+      action: 'toggle_request',
+      requestItemIds: [caravan!.goods[0].id],
+    });
+    const snap = engine.flushFrameDelta(true).snapshot!;
+    expect(snap.trade?.activeCaravan?.requestedMk).toBeLessThan(
+      engine.tradeManager.toSummary(engine.grid, engine.itemStore, true, 0).activeCaravan!.requestedMk
+    );
+
+    // ENGRAVE_MEMORIAL without any installed slab emits a warn alert and reports availableMemorialSlabs = 0
+    expect(snap.society?.availableMemorialSlabs).toBe(0);
+    engine.handleCommand({ type: 'ENGRAVE_MEMORIAL', deceasedUnitId: 999 });
+    const snapAfter = engine.flushFrameDelta(true).snapshot!;
+    expect(
+      snapAfter.alerts.some(
+        (a) => a.severity === 'warn' && a.text.includes('Memorial Slab')
+      )
+    ).toBe(true);
+  });
+});
+
 
 
 

@@ -424,6 +424,7 @@ export interface SocietySnapshot {
   diplomacyModifier: number;
   mayorElectionEligible: boolean;
   hasGuardroomCell: boolean;
+  availableMemorialSlabs?: number;
 }
 
 export interface InspectedEntityInfo {

@@ -1385,6 +1385,13 @@ export class SimEngine {
                 );
         if (slab) {
           this.socialManager.dedicateMemorialSlab(slab.id, cmd.deceasedUnitId);
+        } else {
+          this.alerts.unshift({
+            id: `memorial-none-${this.tickCount}-${cmd.deceasedUnitId}`,
+            tick: this.tickCount,
+            severity: 'warn',
+            text: 'Cannot engrave memorial: build and install an undedicated Memorial Slab first.',
+          });
         }
         return [this.flushFrameDelta(true)];
       }
@@ -1677,7 +1684,8 @@ export class SimEngine {
         this.grid,
         this.itemStore,
         this.stockpileManager,
-        this.tickCount
+        this.tickCount,
+        this.roomManager
       );
     }
 
@@ -1839,11 +1847,19 @@ export class SimEngine {
     for (const shade of this.socialManager.getShades()) {
       if (shade.buried || shade.memorialized) continue;
       const deadEntity = this.entities.find((e) => e.id === shade.unitId);
-      if (deadEntity) {
-        const tombZone = this.roomManager.getZoneAt(deadEntity.x, deadEntity.y, deadEntity.z);
-        if (tombZone?.kind === 'tomb') {
-          this.socialManager.dismissShadeForUnit(shade.unitId, 'buried');
-        }
+      const deadInTomb =
+        deadEntity !== undefined &&
+        this.roomManager.getZoneAt(deadEntity.x, deadEntity.y, deadEntity.z)?.kind === 'tomb';
+      const corpseInTomb =
+        !deadInTomb &&
+        this.itemStore.getAllItems().some(
+          (it) =>
+            it.kind === ItemKind.CORPSE &&
+            it.deceasedUnitId === shade.unitId &&
+            this.roomManager.getZoneAt(it.x, it.y, it.z)?.kind === 'tomb'
+        );
+      if (deadInTomb || corpseInTomb) {
+        this.socialManager.dismissShadeForUnit(shade.unitId, 'buried');
       }
     }
 
@@ -2046,6 +2062,16 @@ export class SimEngine {
       s.task = 'Deceased';
       s.badge = 0;
       this.releaseSettlerResources(s, s.x, s.y, s.z);
+      this.itemStore.spawnItem({
+        kind: ItemKind.CORPSE,
+        materialId: 1,
+        label: `${s.name} Corpse`,
+        x: s.x,
+        y: s.y,
+        z: s.z,
+        stackCount: 1,
+        deceasedUnitId: s.id,
+      });
       this.socialManager.recordDeath(
         s.id,
         s.name,
@@ -3060,6 +3086,9 @@ export class SimEngine {
             )
       : false;
     const dipMod = includeSnapshot ? this.politicsManager.getDiplomacyModifier() : 0;
+    const tradeDipMod = includeSnapshot
+      ? this.politicsManager.getDiplomacyModifier(this.tradeManager.getActiveCaravanFactionId())
+      : 0;
 
     const snapshot: UiSnapshot | undefined = includeSnapshot
       ? {
@@ -3102,7 +3131,7 @@ export class SimEngine {
           squads: this.militaryManager.getSquads(),
           safeZoneAlert: this.militaryManager.isSafeZoneAlert(),
           combatLog: this.combatManager.getCombatLog(),
-          trade: this.tradeManager.toSummary(this.grid, this.itemStore, hasAppraiser, dipMod),
+          trade: this.tradeManager.toSummary(this.grid, this.itemStore, hasAppraiser, tradeDipMod),
           wildlifeCount: animals.length,
           raiderCount: raiders.length,
           society: {
@@ -3121,6 +3150,14 @@ export class SimEngine {
                 this.visitorManager.getResidents().length >=
               OFFICE_META.mayor.minPopulation,
             hasGuardroomCell: this.politicsManager.hasGuardroomCell(this.roomManager),
+            availableMemorialSlabs: this.roomManager
+              .getFurniture()
+              .filter(
+                (f) =>
+                  f.installed &&
+                  f.kind === 'memorial_slab' &&
+                  !this.socialManager.isSlabDedicated(f.id)
+              ).length,
           },
         }
       : undefined;
@@ -3177,6 +3214,16 @@ export class SimEngine {
     s.badge = 0;
 
     this.releaseSettlerResources(s, x, y, z);
+    this.itemStore.spawnItem({
+      kind: ItemKind.CORPSE,
+      materialId: 1,
+      label: `${s.name} Corpse`,
+      x,
+      y,
+      z,
+      stackCount: 1,
+      deceasedUnitId: s.id,
+    });
     this.socialManager.recordDeath(
       s.id,
       s.name,
@@ -3226,7 +3273,7 @@ export class SimEngine {
       'Vesper', 'Roric', 'Nora', 'Thane', 'Astrid',
     ];
 
-    let maxId = this.entities.reduce((m, e) => Math.max(m, e.id), 0);
+    let maxId = this.getNextSocietyUnitId() - 1;
     const spawned: SettlerEntity[] = [];
 
     for (let i = 0; i < allowed; i++) {

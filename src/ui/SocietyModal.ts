@@ -422,12 +422,19 @@ export class SocietyModal {
 
         if (!sh.buried && !sh.memorialized) {
           const engraveBtn = document.createElement('button');
+          const availableSlabs = society.availableMemorialSlabs ?? 0;
           engraveBtn.className = 'btn-accent society-action-btn';
-          engraveBtn.textContent = 'Engrave Memorial';
           engraveBtn.setAttribute('data-testid', `engrave-memorial-${sh.unitId}`);
-          engraveBtn.addEventListener('click', () =>
-            this.callbacks.onEngraveMemorial(sh.unitId)
-          );
+          if (availableSlabs <= 0) {
+            engraveBtn.disabled = true;
+            engraveBtn.textContent = 'Build & install Memorial Slab';
+            engraveBtn.title = 'Craft and install a Memorial Slab before engraving.';
+          } else {
+            engraveBtn.textContent = 'Engrave Memorial';
+            engraveBtn.addEventListener('click', () =>
+              this.callbacks.onEngraveMemorial(sh.unitId)
+            );
+          }
           row.appendChild(engraveBtn);
         }
 
