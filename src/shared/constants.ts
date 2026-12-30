@@ -1156,7 +1156,10 @@ export type FurnitureKind =
   | 'armor_pedestal'
   | 'weapon_rack'
   | 'statue'
-  | 'anvil';
+  | 'anvil'
+  | 'altar'
+  | 'memorial_slab'
+  | 'cell_cage';
 
 export const FURNITURE_KINDS: readonly FurnitureKind[] = [
   'bunk',
@@ -1171,6 +1174,9 @@ export const FURNITURE_KINDS: readonly FurnitureKind[] = [
   'weapon_rack',
   'statue',
   'anvil',
+  'altar',
+  'memorial_slab',
+  'cell_cage',
 ] as const;
 
 export interface FurnitureMeta {
@@ -1269,6 +1275,27 @@ export const FURNITURE_META: Record<FurnitureKind, FurnitureMeta> = {
     index: 11,
     label: "Smith's Anvil",
     baseValue: 100,
+    blocksMovement: true,
+  },
+  altar: {
+    id: 'altar',
+    index: 12,
+    label: 'Devotional Altar',
+    baseValue: 35,
+    blocksMovement: true,
+  },
+  memorial_slab: {
+    id: 'memorial_slab',
+    index: 13,
+    label: 'Memorial Slab',
+    baseValue: 40,
+    blocksMovement: true,
+  },
+  cell_cage: {
+    id: 'cell_cage',
+    index: 14,
+    label: 'Stockade Cage',
+    baseValue: 30,
     blocksMovement: true,
   },
 };
@@ -2072,7 +2099,12 @@ export type ZoneKind =
   | 'tomb'
   | 'gather_zone'
   | 'safe_zone'
-  | 'farm_plot';
+  | 'farm_plot'
+  | 'tavern'
+  | 'temple'
+  | 'guildhall'
+  | 'office'
+  | 'guardroom';
 
 export const ZONE_KINDS: readonly ZoneKind[] = [
   'bedroom',
@@ -2085,6 +2117,11 @@ export const ZONE_KINDS: readonly ZoneKind[] = [
   'gather_zone',
   'safe_zone',
   'farm_plot',
+  'tavern',
+  'temple',
+  'guildhall',
+  'office',
+  'guardroom',
 ] as const;
 
 export const ZONE_LABELS: Record<ZoneKind, string> = {
@@ -2098,6 +2135,11 @@ export const ZONE_LABELS: Record<ZoneKind, string> = {
   gather_zone: 'Gather Zone',
   safe_zone: 'Safe Zone',
   farm_plot: 'Farm Plot',
+  tavern: 'Tavern',
+  temple: 'Temple',
+  guildhall: 'Guildhall',
+  office: 'Office',
+  guardroom: 'Guardroom',
 };
 
 export type RoomGradeName =
@@ -2410,7 +2452,11 @@ export type AutoPauseHookId =
   | 'SETTLER_DIED'
   | 'STRUCTURAL_COLLAPSE'
   | 'STARVATION_CRITICAL'
-  | 'CAVERN_BREACHED';
+  | 'CAVERN_BREACHED'
+  | 'MAYOR_ELECTED'
+  | 'PETITION_ARRIVED'
+  | 'CRIME_REPORTED'
+  | 'SHADE_HAUNTING';
 
 // ---------------------------------------------------------------------------
 // M5: Combat, Wildlife, Military, Traps & Trade
@@ -3817,5 +3863,355 @@ export function getMaterialProperties(id: number): MaterialProperty {
     MATERIAL_PROPERTIES[MaterialId.SILT_SHALE]
   );
 }
+
+// ---------------------------------------------------------------------------
+// v2.0: Living Society, Personalities, Offices, Politics & Justice
+// ---------------------------------------------------------------------------
+
+export const PERSONALITY_TRAIT_IDS = [
+  'stoic',
+  'gregarious',
+  'hot_tempered',
+  'pious',
+  'ambitious',
+  'artistic',
+  'frugal',
+  'brooding',
+  'jovial',
+  'vigilant',
+  'curious',
+  'steadfast',
+] as const;
+export type PersonalityTraitId = (typeof PERSONALITY_TRAIT_IDS)[number];
+
+export interface PersonalityTraitMeta {
+  id: PersonalityTraitId;
+  label: string;
+  description: string;
+  stressMult: number;
+  socialAffinity: number;
+  brawlWeight: number;
+  pietyWeight: number;
+  artistryWeight: number;
+  ambitionWeight: number;
+}
+
+export const PERSONALITY_TRAITS: Record<PersonalityTraitId, PersonalityTraitMeta> = {
+  stoic: {
+    id: 'stoic',
+    label: 'Stoic',
+    description: 'Endures hardship quietly and resists daily stress spikes.',
+    stressMult: 0.82,
+    socialAffinity: 0.8,
+    brawlWeight: 0.4,
+    pietyWeight: 1.0,
+    artistryWeight: 0.9,
+    ambitionWeight: 0.8,
+  },
+  gregarious: {
+    id: 'gregarious',
+    label: 'Gregarious',
+    description: 'Seeks company in halls and taverns and forms friendships swiftly.',
+    stressMult: 0.95,
+    socialAffinity: 1.45,
+    brawlWeight: 0.8,
+    pietyWeight: 1.0,
+    artistryWeight: 1.0,
+    ambitionWeight: 1.1,
+  },
+  hot_tempered: {
+    id: 'hot_tempered',
+    label: 'Hot-Tempered',
+    description: 'Quick to flare up during tense shifts or crowded tavern nights.',
+    stressMult: 1.18,
+    socialAffinity: 0.9,
+    brawlWeight: 1.8,
+    pietyWeight: 0.8,
+    artistryWeight: 1.0,
+    ambitionWeight: 1.2,
+  },
+  pious: {
+    id: 'pious',
+    label: 'Pious',
+    description: 'Draws serenity from shrines and feels uneasy without an altar.',
+    stressMult: 0.95,
+    socialAffinity: 1.05,
+    brawlWeight: 0.6,
+    pietyWeight: 1.75,
+    artistryWeight: 1.1,
+    ambitionWeight: 0.9,
+  },
+  ambitious: {
+    id: 'ambitious',
+    label: 'Ambitious',
+    description: 'Aspires to civic office, fine quarters, and lasting renown.',
+    stressMult: 1.08,
+    socialAffinity: 1.15,
+    brawlWeight: 1.1,
+    pietyWeight: 0.9,
+    artistryWeight: 1.0,
+    ambitionWeight: 1.75,
+  },
+  artistic: {
+    id: 'artistic',
+    label: 'Artistic',
+    description: 'Treasures fine stonework, relics, and lively performances.',
+    stressMult: 1.05,
+    socialAffinity: 1.1,
+    brawlWeight: 0.7,
+    pietyWeight: 1.1,
+    artistryWeight: 1.75,
+    ambitionWeight: 1.0,
+  },
+  frugal: {
+    id: 'frugal',
+    label: 'Frugal',
+    description: 'Content in modest quarters and untroubled by plain rations.',
+    stressMult: 0.88,
+    socialAffinity: 0.95,
+    brawlWeight: 0.6,
+    pietyWeight: 1.0,
+    artistryWeight: 0.85,
+    ambitionWeight: 0.7,
+  },
+  brooding: {
+    id: 'brooding',
+    label: 'Brooding',
+    description: 'Dwells on slights and losses longer than most peers.',
+    stressMult: 1.2,
+    socialAffinity: 0.7,
+    brawlWeight: 1.2,
+    pietyWeight: 1.1,
+    artistryWeight: 1.2,
+    ambitionWeight: 0.9,
+  },
+  jovial: {
+    id: 'jovial',
+    label: 'Jovial',
+    description: 'Raises tavern spirits and softens bitter rivalries nearby.',
+    stressMult: 0.86,
+    socialAffinity: 1.35,
+    brawlWeight: 0.5,
+    pietyWeight: 0.95,
+    artistryWeight: 1.15,
+    ambitionWeight: 0.9,
+  },
+  vigilant: {
+    id: 'vigilant',
+    label: 'Vigilant',
+    description: 'Respects fair law and grows restless when crimes go unaddressed.',
+    stressMult: 0.96,
+    socialAffinity: 0.9,
+    brawlWeight: 0.9,
+    pietyWeight: 1.0,
+    artistryWeight: 0.9,
+    ambitionWeight: 1.25,
+  },
+  curious: {
+    id: 'curious',
+    label: 'Curious',
+    description: 'Drawn to guildhall study, travelers, and strange tales.',
+    stressMult: 1.0,
+    socialAffinity: 1.2,
+    brawlWeight: 0.8,
+    pietyWeight: 1.0,
+    artistryWeight: 1.3,
+    ambitionWeight: 1.1,
+  },
+  steadfast: {
+    id: 'steadfast',
+    label: 'Steadfast',
+    description: 'Stands by close companions and keeps steady nerves in crises.',
+    stressMult: 0.85,
+    socialAffinity: 1.2,
+    brawlWeight: 0.55,
+    pietyWeight: 1.1,
+    artistryWeight: 1.0,
+    ambitionWeight: 1.0,
+  },
+};
+
+export type RelationshipKind =
+  | 'acquaintance'
+  | 'friend'
+  | 'close_friend'
+  | 'spouse'
+  | 'rival'
+  | 'grudge';
+
+export type VisitorRole =
+  | 'traveler'
+  | 'bard'
+  | 'pilgrim'
+  | 'scholar'
+  | 'mercenary';
+
+export const OFFICE_IDS = [
+  'expedition_leader',
+  'mayor',
+  'broker',
+  'bookkeeper',
+  'captain_of_guard',
+  'noble_envoy',
+] as const;
+export type OfficeId = (typeof OFFICE_IDS)[number];
+
+export interface OfficeRoomDemand {
+  zoneKind: ZoneKind;
+  minGrade: RoomGradeName;
+}
+
+export interface OfficeMeta {
+  id: OfficeId;
+  label: string;
+  minPopulation: number;
+  minWealthMk: number;
+  elected: boolean;
+  requiredRooms: readonly OfficeRoomDemand[];
+  description: string;
+}
+
+export const OFFICE_META: Record<OfficeId, OfficeMeta> = {
+  expedition_leader: {
+    id: 'expedition_leader',
+    label: 'Expedition Leader',
+    minPopulation: 1,
+    minWealthMk: 0,
+    elected: false,
+    requiredRooms: [],
+    description: 'Leads the founding expedition until the settlement elects a Mayor.',
+  },
+  mayor: {
+    id: 'mayor',
+    label: 'Elected Mayor',
+    minPopulation: 20,
+    minWealthMk: 0,
+    elected: true,
+    requiredRooms: [
+      { zoneKind: 'office', minGrade: 'Tidy' },
+      { zoneKind: 'bedroom', minGrade: 'Tidy' },
+      { zoneKind: 'dining_hall', minGrade: 'Modest' },
+    ],
+    description: 'Elected civic head at 20+ residents; issues seasonal mandates and hears petitions.',
+  },
+  broker: {
+    id: 'broker',
+    label: 'Trade Broker',
+    minPopulation: 7,
+    minWealthMk: 0,
+    elected: false,
+    requiredRooms: [],
+    description: 'Appraises caravan goods accurately and guides barter negotiations.',
+  },
+  bookkeeper: {
+    id: 'bookkeeper',
+    label: 'Bookkeeper',
+    minPopulation: 7,
+    minWealthMk: 0,
+    elected: false,
+    requiredRooms: [{ zoneKind: 'office', minGrade: 'Plain' }],
+    description: 'Maintains exact stockpile ledgers from a dedicated office.',
+  },
+  captain_of_guard: {
+    id: 'captain_of_guard',
+    label: 'Captain of the Guard',
+    minPopulation: 10,
+    minWealthMk: 0,
+    elected: false,
+    requiredRooms: [{ zoneKind: 'guardroom', minGrade: 'Plain' }],
+    description: 'Enforces player-chosen sentences and escorts convicts to the stockade.',
+  },
+  noble_envoy: {
+    id: 'noble_envoy',
+    label: 'Noble Envoy',
+    minPopulation: 25,
+    minWealthMk: 5000,
+    elected: false,
+    requiredRooms: [
+      { zoneKind: 'office', minGrade: 'Fine' },
+      { zoneKind: 'bedroom', minGrade: 'Fine' },
+      { zoneKind: 'dining_hall', minGrade: 'Tidy' },
+    ],
+    description: 'High-ranking dignitary representing the homeland; expects stately quarters and mandates.',
+  },
+};
+
+export const CRIME_KINDS = [
+  'tavern_brawl',
+  'tantrum_vandalism',
+  'mandate_breach',
+  'petty_theft',
+] as const;
+export type CrimeKind = (typeof CRIME_KINDS)[number];
+
+export const CRIME_LABELS: Record<CrimeKind, string> = {
+  tavern_brawl: 'Tavern Brawl',
+  tantrum_vandalism: 'Workshop Vandalism',
+  mandate_breach: 'Violated Mandate',
+  petty_theft: 'Petty Pilfering',
+};
+
+export const SENTENCE_KINDS = ['reprimand', 'fine', 'stockade'] as const;
+export type SentenceKind = (typeof SENTENCE_KINDS)[number];
+
+export interface SentenceMeta {
+  id: SentenceKind;
+  label: string;
+  unrestDelta: number;
+  convictStressDelta: number;
+  requiresGuardroom: boolean;
+  description: string;
+}
+
+export const SENTENCE_META: Record<SentenceKind, SentenceMeta> = {
+  reprimand: {
+    id: 'reprimand',
+    label: 'Reprimand',
+    unrestDelta: -4,
+    convictStressDelta: 8,
+    requiresGuardroom: false,
+    description: 'Public warning recorded by the Captain; light stress, minimal backlash.',
+  },
+  fine: {
+    id: 'fine',
+    label: 'Fine',
+    unrestDelta: -8,
+    convictStressDelta: 16,
+    requiresGuardroom: false,
+    description: 'Confiscates Marks equivalent; satisfies law-abiding citizens.',
+  },
+  stockade: {
+    id: 'stockade',
+    label: 'Stockade',
+    unrestDelta: -14,
+    convictStressDelta: 28,
+    requiresGuardroom: true,
+    description: 'Captain escorts the offender to a Guardroom cell cage for a short term.',
+  },
+};
+
+export const PETITION_KINDS = [
+  'build_temple',
+  'raise_guildhall',
+  'open_tavern',
+  'visitor_residency',
+] as const;
+export type PetitionKind = (typeof PETITION_KINDS)[number];
+
+export const PETITION_LABELS: Record<PetitionKind, string> = {
+  build_temple: 'Establish a Temple',
+  raise_guildhall: 'Charter a Guildhall',
+  open_tavern: 'Open a Tavern',
+  visitor_residency: 'Petition for Residency',
+};
+
+export const MANDATE_KINDS = ['craft_item', 'export_ban'] as const;
+export type MandateKind = (typeof MANDATE_KINDS)[number];
+
+export const MANDATE_LABELS: Record<MandateKind, string> = {
+  craft_item: 'Production Quota',
+  export_ban: 'Export Restriction',
+};
+
 
 

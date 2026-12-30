@@ -2,7 +2,9 @@ import {
   type BiomeIdValue,
   type CropId,
   type LaborIdValue,
+  type OfficeId,
   type SeasonName,
+  type SentenceKind,
   type ZoneKind,
   ENTITY_RECORD_BYTES,
   WORLD_CELL_BYTES,
@@ -118,6 +120,11 @@ export type SimCommand =
       offerItemIds?: number[];
       requestItemIds?: number[];
     }
+  | { type: 'RESOLVE_PETITION'; petitionId: number; decision: 'approve' | 'defer' | 'reject' }
+  | { type: 'ISSUE_SENTENCE'; caseId: number; sentence: SentenceKind }
+  | { type: 'ASSIGN_OFFICE'; officeId: OfficeId; unitId: number | null }
+  | { type: 'SET_ZONE_VISITOR_OPEN'; zoneId: number; open: boolean }
+  | { type: 'ENGRAVE_MEMORIAL'; deceasedUnitId: number; furnitureId?: number; x?: number; y?: number; z?: number }
   | { type: 'INSPECT_AT'; x: number; y: number; z: number }
   | { type: 'CLEAR_INSPECT' }
   | { type: 'CONTEXT_ACTION'; actionId: string; x: number; y: number; z: number; entityId?: number }

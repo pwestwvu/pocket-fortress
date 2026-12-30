@@ -4,28 +4,36 @@ import type {
   BodyZoneId,
   BreakdownState,
   ContainerKindValue,
+  CrimeKind,
   CropId,
   FactionIdValue,
   ItemKindValue,
   ItemQualityValue,
   LaborIdValue,
+  MandateKind,
   MaterialIdValue,
   MerchantMood,
   MetalTierPreference,
+  OfficeId,
+  PersonalityTraitId,
+  PetitionKind,
+  RelationshipKind,
   RoomGradeName,
   SeasonName,
+  SentenceKind,
   SkillIdValue,
   SquadSchedule,
   StockpileCategoryValue,
   StrangeMoodKind,
   Temperament,
   UniformPresetId,
+  VisitorRole,
   WorkshopKind,
   WoundKind,
   ZoneKind,
 } from './constants';
 
-export type { MaterialIdValue };
+export type { MaterialIdValue, PersonalityTraitId };
 
 export type MaterialCategory =
   | 'air'
@@ -198,6 +206,8 @@ export interface RoomZoneSummary {
   grade: RoomGradeName;
   ownerUnitId?: number;
   ownerName?: string;
+  openToVisitors?: boolean;
+  missingFurniture?: string[];
 }
 
 export interface FarmPlotSummary {
@@ -317,6 +327,105 @@ export interface TradeStateSummary {
   } | null;
 }
 
+export interface RelationshipSummary {
+  targetUnitId: number;
+  targetName: string;
+  kind: RelationshipKind;
+  affinity: number;
+}
+
+export interface VisitorSummary {
+  unitId: number;
+  name: string;
+  factionId: FactionIdValue;
+  factionName: string;
+  role: VisitorRole;
+  status: 'visiting' | 'resident';
+  targetZoneId?: number;
+  arrivalTick: number;
+  petitionPending?: boolean;
+}
+
+export interface OfficeHolder {
+  officeId: OfficeId;
+  label: string;
+  unitId: number | null;
+  unitName: string | null;
+  appointedTick: number;
+  elected: boolean;
+  demandsMet: boolean;
+  unmetDemands: string[];
+}
+
+export interface MandateSummary {
+  id: number;
+  kind: MandateKind;
+  issuerOffice: OfficeId;
+  issuerName: string;
+  label: string;
+  targetKind: string;
+  requiredCount: number;
+  progressCount: number;
+  deadlineTick: number;
+  status: 'active' | 'fulfilled' | 'broken';
+}
+
+export interface PetitionSummary {
+  id: number;
+  kind: PetitionKind;
+  proposerName: string;
+  proposerUnitId?: number;
+  factionId?: FactionIdValue;
+  title: string;
+  detail: string;
+  arrivalTick: number;
+  status: 'pending' | 'approved' | 'deferred' | 'rejected';
+}
+
+export interface CrimeCaseSummary {
+  id: number;
+  kind: CrimeKind;
+  label: string;
+  accusedUnitId: number;
+  accusedName: string;
+  victimName?: string;
+  reportedTick: number;
+  status: 'pending_sentence' | 'enforcing' | 'resolved' | 'cancelled';
+  sentence?: SentenceKind;
+  enforcerUnitId?: number;
+}
+
+export interface ShadeSummary {
+  unitId: number;
+  name: string;
+  diedTick: number;
+  haunting: boolean;
+  memorialized: boolean;
+  buried: boolean;
+}
+
+export interface SocietySnapshot {
+  offices: OfficeHolder[];
+  mandates: MandateSummary[];
+  petitions: PetitionSummary[];
+  crimes: CrimeCaseSummary[];
+  visitors: VisitorSummary[];
+  shades: ShadeSummary[];
+  notableBonds: Array<{
+    unitAId: number;
+    unitAName: string;
+    unitBId: number;
+    unitBName: string;
+    kind: RelationshipKind;
+    affinity: number;
+  }>;
+  chronicle: string[];
+  unrest: number;
+  diplomacyModifier: number;
+  mayorElectionEligible: boolean;
+  hasGuardroomCell: boolean;
+}
+
 export interface InspectedEntityInfo {
   kind: 'entity';
   id: number;
@@ -348,6 +457,10 @@ export interface InspectedEntityInfo {
   } | null;
   recentThoughts?: Array<{ label: string; delta: number }>;
   topSkills?: Array<{ name: string; rank: number; xp: number }>;
+  traits?: PersonalityTraitId[];
+  relationships?: RelationshipSummary[];
+  officeLabel?: string | null;
+  residencyStatus?: 'settler' | 'visiting' | 'resident' | 'shade';
 }
 
 export type InspectedTarget = InspectedTileInfo | InspectedEntityInfo;
@@ -407,6 +520,7 @@ export interface UiSnapshot {
   trade?: TradeStateSummary;
   wildlifeCount?: number;
   raiderCount?: number;
+  society?: SocietySnapshot;
 }
 
 export interface WorldCell {
