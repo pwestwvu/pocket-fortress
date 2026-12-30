@@ -99,6 +99,7 @@ import {
   type StockpileZone,
   overlayIdForStockpileMask,
 } from './stockpiles/stockpileManager';
+import { SocialManager } from './society/socialManager';
 import { TradeManager } from './trade/tradeManager';
 import { WildlifeManager } from './wildlife/wildlifeManager';
 import { getTopSkillsForEntity } from './workshops/skillQuality';
@@ -145,6 +146,7 @@ export class SimEngine {
   readonly wildlifeManager = new WildlifeManager();
   readonly militaryManager = new MilitaryManager();
   readonly tradeManager = new TradeManager();
+  readonly socialManager = new SocialManager();
 
   private rng = new Mulberry32(1337);
   private seed = 1337;
@@ -271,6 +273,7 @@ export class SimEngine {
     this.wildlifeManager.clear();
     this.militaryManager.clear();
     this.tradeManager.clear();
+    this.socialManager.clear();
     this.breachedCavernLayers.clear();
     this.laborDirty = true;
 
@@ -605,6 +608,8 @@ export class SimEngine {
       const id = idx + 1;
       const skills = skillOverrides?.[idx] ?? this.defaultSkillsForRole(entry.role);
       this.laborManager.registerSettler(id, entry.name, entry.role, skills, idx % 3);
+      const traits = this.socialManager.assignTraits(id, this.seed);
+      this.needsMoodManager.setTraits(id, traits);
       return {
         id,
         name: entry.name,
@@ -773,6 +778,7 @@ export class SimEngine {
         this.wildlifeManager.clear();
         this.militaryManager.clear();
         this.tradeManager.clear();
+        this.socialManager.clear();
         this.breachedCavernLayers.clear();
         this.laborDirty = true;
 
@@ -1205,6 +1211,16 @@ export class SimEngine {
         return [this.flushFrameDelta(true)];
       }
 
+      case 'ENGRAVE_MEMORIAL': {
+        const hasSlab = this.roomManager
+          .getFurniture()
+          .some((f) => f.installed && f.kind === 'memorial_slab');
+        if (hasSlab) {
+          this.socialManager.dismissShadeForUnit(cmd.deceasedUnitId, 'memorialized');
+        }
+        return [this.flushFrameDelta(true)];
+      }
+
       case 'REQUEST_SAVE': {
         const bytes = encodeSimSave(
           {
@@ -1238,6 +1254,7 @@ export class SimEngine {
             combat: this.combatManager.serialize(),
             military: this.militaryManager.serialize(),
             trade: this.tradeManager.serialize(),
+            social: this.socialManager.serialize(),
             breachedCavernLayers: Array.from(this.breachedCavernLayers),
           },
           this.grid
@@ -1346,6 +1363,17 @@ export class SimEngine {
         this.tradeManager.restore(
           meta.trade as Parameters<TradeManager['restore']>[0]
         );
+        if (meta.social) {
+          this.socialManager.restore(
+            meta.social as Parameters<SocialManager['restore']>[0]
+          );
+        } else {
+          this.socialManager.clear();
+          for (const e of this.entities) {
+            const traits = this.socialManager.assignTraits(e.id, this.seed);
+            this.needsMoodManager.setTraits(e.id, traits);
+          }
+        }
         this.breachedCavernLayers.clear();
         if (Array.isArray(meta.breachedCavernLayers)) {
           for (const layer of meta.breachedCavernLayers) {
@@ -1568,6 +1596,28 @@ export class SimEngine {
       (count) => this.spawnMigrantWave(count)
     );
 
+    this.socialManager.stepSocialTick(
+      this.entities,
+      this.needsMoodManager,
+      this.tickCount,
+      this.rng,
+      this.alerts,
+      {
+        onShadeHaunting: (shade) => {
+          this.needsMoodManager.setAutoPauseModal({
+            hook: 'SHADE_HAUNTING',
+            title: 'Restless Shade Haunting',
+            detail: `${shade.name}'s Restless Shade haunts the fortress! Bury them in a Tomb or engrave a Memorial Slab.`,
+            x: shade.x,
+            y: shade.y,
+            z: shade.z,
+          });
+          this.paused = true;
+          this.pauseReason = 'Restless Shade Haunting';
+        },
+      }
+    );
+
     let digCount = 0;
     for (const j of this.jobManager.getJobs()) {
       if (j.kind === 'designation') digCount += 1;
@@ -1664,6 +1714,16 @@ export class SimEngine {
       s.task = 'Deceased';
       s.badge = 0;
       this.releaseSettlerResources(s, s.x, s.y, s.z);
+      this.socialManager.recordDeath(
+        s.id,
+        s.name,
+        s.x,
+        s.y,
+        s.z,
+        this.tickCount,
+        this.needsMoodManager,
+        this.alerts
+      );
       return;
     }
 
@@ -2266,6 +2326,8 @@ export class SimEngine {
             delta: t.delta,
           })),
           topSkills: getTopSkillsForEntity(e.skills, mental.skillXp, 4),
+          traits: this.socialManager.getTraits(e.id),
+          relationships: this.socialManager.getRelationships(e.id),
           entityKind: 'settler',
           bloodPct: this.combatManager.getBloodPct(e.id),
           wounds: this.combatManager.getWoundSummaries(e.id),
@@ -2734,6 +2796,16 @@ export class SimEngine {
     s.badge = 0;
 
     this.releaseSettlerResources(s, x, y, z);
+    this.socialManager.recordDeath(
+      s.id,
+      s.name,
+      x,
+      y,
+      z,
+      this.tickCount,
+      this.needsMoodManager,
+      this.alerts
+    );
 
     this.alerts.unshift({
       id: `death-${this.tickCount}-${unitId}`,
@@ -2787,6 +2859,8 @@ export class SimEngine {
       if (rm.role === 'Crossbowman') skills[SkillId.CROSSBOW_COMBAT] = 2;
 
       this.laborManager.registerSettler(maxId, name, rm.role, skills, maxId % 3);
+      const traits = this.socialManager.assignTraits(maxId, this.seed);
+      this.needsMoodManager.setTraits(maxId, traits);
       const settler: SettlerEntity = {
         id: maxId,
         name,

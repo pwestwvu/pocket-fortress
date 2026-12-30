@@ -91,6 +91,7 @@ export interface SimSaveMetadata {
   combat?: unknown;
   military?: unknown;
   trade?: unknown;
+  social?: unknown;
   breachedCavernLayers?: number[];
 }
 

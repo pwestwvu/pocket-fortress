@@ -1677,6 +1677,24 @@ export const WORKSHOP_RECIPES: readonly WorkshopRecipe[] = [
     baseTicks: 45,
     skillId: SkillId.MASONRY,
   },
+  {
+    id: 'stonecutter_altar',
+    workshopKind: 'stonecutter',
+    label: 'Devotional Altar',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Devotional Altar', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'altar' }],
+    baseTicks: 35,
+    skillId: SkillId.MASONRY,
+  },
+  {
+    id: 'stonecutter_memorial_slab',
+    workshopKind: 'stonecutter',
+    label: 'Memorial Slab',
+    inputs: [{ label: 'Boulder', itemKind: ItemKind.BOULDER, count: 1 }],
+    outputs: [{ label: 'Memorial Slab', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'memorial_slab' }],
+    baseTicks: 40,
+    skillId: SkillId.MASONRY,
+  },
 
   // Artisan's Bench (Crafting & Tailoring)
   {
@@ -2085,6 +2103,18 @@ export const WORKSHOP_RECIPES: readonly WorkshopRecipe[] = [
     ],
     outputs: [{ label: "Smith's Anvil", itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'anvil' }],
     baseTicks: 50,
+    skillId: SkillId.SMITHING,
+  },
+  {
+    id: 'smithy_cell_cage',
+    workshopKind: 'smithy',
+    label: 'Forge Stockade Cage',
+    inputs: [
+      { label: 'Metal Ingot', count: 1, materialTag: 'metal_ingot' },
+      { label: 'Fuel', itemKind: ItemKind.FUEL, count: 1 },
+    ],
+    outputs: [{ label: 'Stockade Cage', itemKind: ItemKind.FURNITURE, category: StockpileCategory.FURNITURE, count: 1, furnitureKind: 'cell_cage' }],
+    baseTicks: 35,
     skillId: SkillId.SMITHING,
   },
 ];

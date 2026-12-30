@@ -221,3 +221,161 @@ describe('v2.0 Task 1: Shared Society Contracts, Zones, Furniture & Commands', (
     expect(partialSnap.society?.unrest).toBe(0);
   });
 });
+
+import {
+  TICKS_PER_DAY,
+  WORKSHOP_RECIPES,
+} from '../../src/shared/constants';
+import { Mulberry32 } from '../../src/shared/rng';
+import type { UiAlert } from '../../src/shared/types';
+import { NeedsMoodManager } from '../../src/sim/needs/needsMoodManager';
+import { SocialManager } from '../../src/sim/society/socialManager';
+
+describe('v2.0 Task 2: Personalities, Social Graph, Grief/Brawls & Restless Shades', () => {
+  it('deterministically assigns 3 distinct traits stacked with Temperament without altering base stress', () => {
+    const sm1 = new SocialManager();
+    const sm2 = new SocialManager();
+
+    const traitsA = sm1.assignTraits(1, 4242);
+    const traitsB = sm2.assignTraits(1, 4242);
+    expect(traitsA).toEqual(traitsB);
+    expect(traitsA).toHaveLength(3);
+    expect(new Set(traitsA).size).toBe(3);
+    for (const t of traitsA) {
+      expect(PERSONALITY_TRAITS[t]).toBeDefined();
+    }
+
+    // Different units get varied traits
+    const traitsUnit2 = sm1.assignTraits(2, 4242);
+    expect(traitsUnit2).toHaveLength(3);
+    expect(new Set(traitsUnit2).size).toBe(3);
+
+    // NeedsMoodManager preserves base Temperament stress scaling (1.0x for unit 1, 1.4x for unit 2, 0.7x for unit 3)
+    const needs = new NeedsMoodManager();
+    needs.setTraits(1, traitsA);
+    needs.addThought(1, 't_base', 'Base mishap', 10000);
+    expect(needs.getState(1).stress).toBe(10000);
+
+    // Trait-weighted thoughts stack trait stressMult on top of Temperament
+    const needsWeighted = new NeedsMoodManager();
+    needsWeighted.setTraits(1, ['hot_tempered', 'brooding', 'ambitious']);
+    needsWeighted.addThought(1, 't_social', 'Tense argument', 1000, { scaleByTraits: true });
+    // hot_tempered (1.18) * brooding (1.2) * ambitious (1.08) > 1.0, balanced temperament (1.0)
+    expect(needsWeighted.getState(1).stress).toBeGreaterThan(1000);
+  });
+
+  it('builds friendships, marriages, and rivalries; death triggers grief; stressed rivals trigger tavern brawls', () => {
+    const sm = new SocialManager();
+    const needs = new NeedsMoodManager();
+    const rng = new Mulberry32(9001);
+    const alerts: UiAlert[] = [];
+
+    sm.setTraitsForTest(1, ['gregarious', 'jovial', 'steadfast']);
+    sm.setTraitsForTest(2, ['gregarious', 'jovial', 'pious']);
+    sm.setTraitsForTest(3, ['hot_tempered', 'brooding', 'ambitious']);
+    sm.setTraitsForTest(4, ['hot_tempered', 'brooding', 'vigilant']);
+
+    // Build friendship -> marriage between 1 & 2 via socializing ticks in a tavern
+    const couple = [
+      { id: 1, name: 'Alden', x: 10, y: 10, z: 40, hpPct: 100, rest: 0, task: 'Idle', inSocialZone: true },
+      { id: 2, name: 'Bryn', x: 11, y: 10, z: 40, hpPct: 100, rest: 0, task: 'Idle', inSocialZone: true },
+    ];
+    for (let tick = 1; tick <= 600; tick++) {
+      sm.stepSocialTick(couple, needs, tick, rng, alerts);
+    }
+    const bond12 = sm.getRelationship(1, 2);
+    expect(bond12).toBeDefined();
+    expect(['friend', 'close_friend', 'spouse']).toContain(bond12?.kind);
+
+    // Explicitly push to spouse if not already, then test death grief
+    sm.adjustAffinity(1, 'Alden', 2, 'Bryn', 100, 601);
+    expect(sm.getRelationship(1, 2)?.kind).toBe('spouse');
+
+    sm.recordDeath(2, 'Bryn', 11, 10, 40, 602, needs, alerts);
+    const survivorState = needs.getState(1);
+    expect(survivorState.recentThoughts.some((t) => t.id.startsWith('grief_'))).toBe(true);
+    expect(survivorState.stress).toBeGreaterThan(2000);
+
+    // Stressed rivals in tavern risk a tavern brawl
+    sm.adjustAffinity(3, 'Doran', 4, 'Kael', -70, 610);
+    expect(sm.getRelationship(3, 4)?.kind).toBe('grudge');
+    needs.addThought(3, 't_stress', 'Overworked', 20000);
+    needs.addThought(4, 't_stress', 'Overworked', 20000);
+
+    const brawls: Array<{ accusedUnitId: number; victimUnitId: number }> = [];
+    const rivals = [
+      { id: 3, name: 'Doran', x: 20, y: 20, z: 40, hpPct: 100, rest: 0, task: 'Idle', inSocialZone: true, zoneKind: 'tavern' as const },
+      { id: 4, name: 'Kael', x: 21, y: 20, z: 40, hpPct: 100, rest: 0, task: 'Idle', inSocialZone: true, zoneKind: 'tavern' as const },
+    ];
+    for (let tick = 611; tick <= 900; tick++) {
+      sm.stepSocialTick(rivals, needs, tick, rng, alerts, {
+        onBrawl: (ev) => brawls.push({ accusedUnitId: ev.accusedUnitId, victimUnitId: ev.victimUnitId }),
+      });
+    }
+    expect(brawls.length).toBeGreaterThan(0);
+  });
+
+  it('spawns a non-combat Restless Shade after > 3 days unburied/unmemorialized and dismisses on burial or memorial_slab', () => {
+    const sm = new SocialManager();
+    const needs = new NeedsMoodManager();
+    const rng = new Mulberry32(777);
+    const alerts: UiAlert[] = [];
+
+    sm.assignTraits(10, 777);
+    sm.recordDeath(10, 'Orin', 30, 30, 40, 100, needs, alerts);
+
+    const nearby = [
+      { id: 11, name: 'Sera', x: 31, y: 30, z: 40, hpPct: 100, rest: 100, task: 'Working', pauseTicks: 0 },
+    ];
+
+    // At 3 days (100 + 360 = 460), shade should NOT yet be haunting
+    sm.stepSocialTick(nearby, needs, 100 + 3 * TICKS_PER_DAY, rng, alerts);
+    expect(sm.getShades().find((s) => s.unitId === 10)?.haunting).toBe(false);
+
+    // Past 3 days (> 360 ticks), Restless Shade spawns and frightens nearby settlers
+    let shadeHauntHookFired = false;
+    sm.stepSocialTick(nearby, needs, 100 + 3 * TICKS_PER_DAY + 1, rng, alerts, {
+      onShadeHaunting: () => {
+        shadeHauntHookFired = true;
+      },
+    });
+    expect(shadeHauntHookFired).toBe(true);
+    expect(sm.getShades().find((s) => s.unitId === 10)?.haunting).toBe(true);
+    expect(needs.getState(11).recentThoughts.some((t) => t.id === 'shade_terror_10')).toBe(true);
+    expect(needs.getState(11).stress).toBeGreaterThan(0);
+    expect(nearby[0].pauseTicks).toBeGreaterThan(0);
+
+    // Dismissing via memorial_slab stops the haunting
+    const dismissed = sm.dismissShadeForUnit(10, 'memorialized');
+    expect(dismissed).toBe(true);
+    expect(sm.getShades().find((s) => s.unitId === 10)?.haunting).toBe(false);
+    expect(sm.getShades().find((s) => s.unitId === 10)?.memorialized).toBe(true);
+
+    // Second death dismissed by tomb burial
+    sm.recordDeath(12, 'Tarin', 35, 35, 40, 500, needs, alerts);
+    sm.stepSocialTick(nearby, needs, 500 + 3 * TICKS_PER_DAY + 5, rng, alerts);
+    expect(sm.getShades().find((s) => s.unitId === 12)?.haunting).toBe(true);
+    sm.dismissShadeForUnit(12, 'buried');
+    expect(sm.getShades().find((s) => s.unitId === 12)?.haunting).toBe(false);
+    expect(sm.getShades().find((s) => s.unitId === 12)?.buried).toBe(true);
+
+    // Serialize / restore round-trip
+    const saved = sm.serialize();
+    const restored = new SocialManager();
+    restored.restore(saved);
+    expect(restored.getTraits(10)).toEqual(sm.getTraits(10));
+    expect(restored.getShades()).toEqual(sm.getShades());
+  });
+
+  it('defines workshop crafting recipes for altar, memorial_slab, and cell_cage', () => {
+    for (const kind of ['altar', 'memorial_slab', 'cell_cage'] as const) {
+      const recipe = WORKSHOP_RECIPES.find((r) =>
+        r.outputs.some((o) => o.furnitureKind === kind)
+      );
+      expect(recipe).toBeDefined();
+      const output = recipe?.outputs.find((o) => o.furnitureKind === kind);
+      expect(output?.label).toBe(FURNITURE_META[kind].label);
+    }
+  });
+});
+

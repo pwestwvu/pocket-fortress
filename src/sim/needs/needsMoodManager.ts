@@ -7,6 +7,8 @@ import {
   ItemKind,
   ItemQuality,
   MaterialId,
+  PERSONALITY_TRAITS,
+  type PersonalityTraitId,
   SLEEP_THRESHOLDS,
   STRANGE_MOOD_LABELS,
   SkillId,
@@ -57,10 +59,18 @@ export interface StrangeMoodState {
   workTicks: number;
 }
 
+export type TraitThoughtCategory = 'stress' | 'social' | 'piety' | 'artistry' | 'ambition';
+
+export interface AddThoughtOptions {
+  scaleByTraits?: boolean;
+  category?: TraitThoughtCategory;
+}
+
 export interface SettlerMentalState {
   unitId: number;
   stress: number;
   temperament: Temperament;
+  traits?: PersonalityTraitId[];
   breakdown: BreakdownState;
   breakdownTicks: number;
   sustainedCriticalTicks: number;
@@ -103,6 +113,7 @@ export class NeedsMoodManager {
         unitId,
         stress: 0,
         temperament: temps[unitId % 3],
+        traits: [],
         breakdown: 'none',
         breakdownTicks: 0,
         sustainedCriticalTicks: 0,
@@ -118,6 +129,43 @@ export class NeedsMoodManager {
     return st;
   }
 
+  setTraits(unitId: number, traits: PersonalityTraitId[]): void {
+    const st = this.getState(unitId);
+    st.traits = [...traits];
+  }
+
+  getTraits(unitId: number): PersonalityTraitId[] {
+    return [...(this.getState(unitId).traits ?? [])];
+  }
+
+  getTraitMultiplier(unitId: number, category: TraitThoughtCategory = 'stress'): number {
+    const traits = this.getState(unitId).traits;
+    if (!traits || traits.length === 0) return 1.0;
+    let mult = 1.0;
+    for (const id of traits) {
+      const meta = PERSONALITY_TRAITS[id];
+      if (!meta) continue;
+      switch (category) {
+        case 'stress':
+          mult *= meta.stressMult;
+          break;
+        case 'social':
+          mult *= meta.socialAffinity;
+          break;
+        case 'piety':
+          mult *= meta.pietyWeight;
+          break;
+        case 'artistry':
+          mult *= meta.artistryWeight;
+          break;
+        case 'ambition':
+          mult *= meta.ambitionWeight;
+          break;
+      }
+    }
+    return mult;
+  }
+
   getRelics(): RelicSummary[] {
     return this.relics.map((r) => ({ ...r }));
   }
@@ -130,17 +178,27 @@ export class NeedsMoodManager {
     this.autoPauseModal = modal;
   }
 
-  addThought(unitId: number, id: string, label: string, delta: number): void {
+  addThought(
+    unitId: number,
+    id: string,
+    label: string,
+    delta: number,
+    options?: AddThoughtOptions
+  ): void {
     const st = this.getState(unitId);
+    const effectiveDelta =
+      options?.scaleByTraits || options?.category
+        ? Math.round(delta * this.getTraitMultiplier(unitId, options.category ?? 'stress'))
+        : delta;
     const existing = st.recentThoughts.find((t) => t.id === id);
     if (existing) {
       existing.remainingTicks = THOUGHT_DURATION;
-      existing.delta = delta;
+      existing.delta = effectiveDelta;
     } else {
       st.recentThoughts.unshift({
         id,
         label,
-        delta,
+        delta: effectiveDelta,
         remainingTicks: THOUGHT_DURATION,
         maxTicks: THOUGHT_DURATION,
       });
@@ -149,6 +207,16 @@ export class NeedsMoodManager {
       }
     }
     this.recomputeStress(st);
+  }
+
+  addShadeTerrorThought(unitId: number, shadeUnitId: number, shadeName: string): void {
+    this.addThought(
+      unitId,
+      `shade_terror_${shadeUnitId}`,
+      `Frightened by ${shadeName}'s Restless Shade`,
+      1800,
+      { scaleByTraits: true, category: 'stress' }
+    );
   }
 
   recomputeStress(st: SettlerMentalState): void {
@@ -661,6 +729,7 @@ export class NeedsMoodManager {
     return {
       states: Array.from(this.states.values()).map((s) => ({
         ...s,
+        traits: s.traits ? [...s.traits] : [],
         recentThoughts: s.recentThoughts.map((t) => ({ ...t })),
         strangeMood: s.strangeMood
           ? {
@@ -695,6 +764,7 @@ export class NeedsMoodManager {
       for (const s of data.states) {
         this.states.set(s.unitId, {
           ...s,
+          traits: Array.isArray(s.traits) ? [...s.traits] : [],
           recentThoughts: s.recentThoughts.map((t) => ({ ...t })),
           strangeMood: s.strangeMood
             ? {
