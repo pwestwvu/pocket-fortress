@@ -1141,7 +1141,9 @@ export class SimEngine {
       case 'ASSIGN_ROOM_OWNER': {
         const owner =
           cmd.unitId !== null
-            ? this.entities.find((e) => e.id === cmd.unitId)?.name
+            ? this.entities.find((e) => e.id === cmd.unitId)?.name ??
+              this.visitorManager.getVisitor(cmd.unitId)?.name ??
+              this.laborManager.getRecord(cmd.unitId)?.name
             : undefined;
         this.roomManager.assignOwner(cmd.zoneId, cmd.unitId, owner);
         return [this.flushFrameDelta(true)];
@@ -1256,11 +1258,19 @@ export class SimEngine {
       }
 
       case 'TRADE_ACTION': {
-        const caravanFaction = this.tradeManager.toSummary(
+        const preTradeSummary = this.tradeManager.toSummary(
           this.grid,
           this.itemStore,
           false
-        ).activeCaravan?.factionId;
+        ).activeCaravan;
+        const caravanFaction = preTradeSummary?.factionId;
+        const stagedBefore: Array<{ id: number; kind: number }> = [];
+        if ((cmd.action === 'propose' || cmd.action === 'gift') && preTradeSummary) {
+          for (const id of preTradeSummary.stagedOfferIds) {
+            const it = this.itemStore.getItem(id);
+            if (it) stagedBefore.push({ id: it.id, kind: it.kind });
+          }
+        }
         const dipMod = this.politicsManager.getDiplomacyModifier(caravanFaction);
         this.tradeManager.handleAction(
           cmd.action,
@@ -1272,6 +1282,28 @@ export class SimEngine {
           (deltaMk) => this.workshopManager.addCreatedWealthMk(deltaMk),
           dipMod
         );
+        if (stagedBefore.length > 0) {
+          let exportedWeapon = false;
+          for (const st of stagedBefore) {
+            if (!this.itemStore.getItem(st.id) && st.kind === ItemKind.WEAPON) {
+              exportedWeapon = true;
+              break;
+            }
+          }
+          if (exportedWeapon) {
+            this.politicsManager.recordExport(
+              'weapon',
+              this.tickCount,
+              this.alerts,
+              undefined,
+              (modal, reason) => {
+                this.needsMoodManager.setAutoPauseModal(modal);
+                this.paused = true;
+                this.pauseReason = reason;
+              }
+            );
+          }
+        }
         return [this.flushFrameDelta(true)];
       }
 
@@ -1533,8 +1565,10 @@ export class SimEngine {
             societyMeta.visitors as Parameters<VisitorManager['restore']>[0]
           );
           for (const res of this.visitorManager.getResidents()) {
-            const roleLabel = res.role.charAt(0).toUpperCase() + res.role.slice(1);
-            this.laborManager.registerResident(res.unitId, res.name, `Resident ${roleLabel}`);
+            if (!this.laborManager.getRecord(res.unitId)) {
+              const roleLabel = res.role.charAt(0).toUpperCase() + res.role.slice(1);
+              this.laborManager.registerResident(res.unitId, res.name, `Resident ${roleLabel}`);
+            }
           }
         } else {
           this.visitorManager.clear();
@@ -1882,9 +1916,10 @@ export class SimEngine {
       v._entity.task = v.task;
     }
 
+    const politicsSettlers = this.buildPoliticsSettlers();
     this.politicsManager.stepPolitics({
       tick: this.tickCount,
-      settlers: this.buildPoliticsSettlers(),
+      settlers: politicsSettlers,
       createdWealthMk: this.workshopManager.getCreatedWealthMk(),
       socialManager: this.socialManager,
       visitorManager: this.visitorManager,
@@ -1899,6 +1934,21 @@ export class SimEngine {
         this.pauseReason = reason;
       },
     });
+    for (const ps of politicsSettlers) {
+      if (ps.isResident) {
+        this.visitorManager.syncResidentState(ps.id, { x: ps.x, y: ps.y, z: ps.z });
+      } else {
+        const ent = this.entities.find((e) => e.id === ps.id);
+        if (ent && ent.hpPct > 0) {
+          ent.x = ps.x;
+          ent.y = ps.y;
+          ent.z = ps.z;
+          ent.xFp = ps.x * 256;
+          ent.yFp = ps.y * 256;
+          ent.task = ps.task;
+        }
+      }
+    }
 
     let digCount = 0;
     for (const j of this.jobManager.getJobs()) {
@@ -2050,6 +2100,14 @@ export class SimEngine {
       return;
     }
 
+    if (
+      s.task.startsWith('Arresting ') ||
+      s.task.startsWith('Escorting ') ||
+      s.task.startsWith('Escorted to Stockade')
+    ) {
+      return;
+    }
+
     if (workerViews && prebuiltView) {
       const w = prebuiltView;
       if (w.activeJobId !== undefined) {
@@ -2156,7 +2214,7 @@ export class SimEngine {
       } else {
         if (!s.skills) s.skills = {};
         const speedMult = this.needsMoodManager.getWorkSpeedMultiplier(s.id, s.rest);
-        this.workshopManager.stepWorkshopWork(
+        const workResult = this.workshopManager.stepWorkshopWork(
           workshop,
           order,
           recipe,
@@ -2172,6 +2230,17 @@ export class SimEngine {
           this.tickCount,
           this.recoverSeedsBound
         );
+        if (workResult === 'completed') {
+          const outCount = recipe.outputs.reduce((sum, o) => sum + o.count, 0) || 1;
+          this.politicsManager.recordCraftProgress(
+            recipe.id,
+            outCount,
+            this.buildPoliticsSettlers(),
+            this.needsMoodManager,
+            this.tickCount,
+            this.alerts
+          );
+        }
         s.task = `Crafting ${recipe.label}`;
       }
       return;

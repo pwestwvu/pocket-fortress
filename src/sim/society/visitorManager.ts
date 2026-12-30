@@ -214,6 +214,14 @@ export class VisitorManager {
     return true;
   }
 
+  syncResidentState(unitId: number, patch: { x: number; y: number; z: number }): void {
+    const v = this.visitors.get(unitId);
+    if (!v || v.status !== 'resident') return;
+    v.x = patch.x;
+    v.y = patch.y;
+    v.z = patch.z;
+  }
+
   stepVisitors(ctx: VisitorStepContext): VisitorStepResult {
     const {
       tick,

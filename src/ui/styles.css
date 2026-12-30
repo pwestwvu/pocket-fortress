@@ -2050,10 +2050,16 @@ button:active {
   flex-wrap: wrap;
 }
 
-.society-tabs .docs-tab-btn {
+.society-tabs .docs-tab {
   min-height: 44px;
   min-width: 44px;
   flex: 1 1 auto;
+}
+
+.society-tabs .docs-tab.active {
+  background: var(--db-slate);
+  border-color: var(--db-gold);
+  color: var(--db-gold);
 }
 
 .society-body {

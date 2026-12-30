@@ -10,6 +10,17 @@ export interface SocietyModalCallbacks {
   onEngraveMemorial: (deceasedUnitId: number) => void;
 }
 
+function makeTextEl<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  text: string,
+  className?: string
+): HTMLElementTagNameMap[K] {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  el.textContent = text;
+  return el;
+}
+
 export class SocietyModal {
   readonly el = document.createElement('section');
   private callbacks: SocietyModalCallbacks;
@@ -30,9 +41,7 @@ export class SocietyModal {
     const header = document.createElement('div');
     header.className = 'labor-header';
 
-    const title = document.createElement('strong');
-    title.className = 'labor-title';
-    title.textContent = 'Society & Politics';
+    const title = makeTextEl('strong', 'Society & Politics', 'labor-title');
 
     this.closeBtn.textContent = '✕ Close';
     this.closeBtn.setAttribute('data-testid', 'society-close-btn');
@@ -42,6 +51,7 @@ export class SocietyModal {
 
     const tabs = document.createElement('div');
     tabs.className = 'docs-tabs society-tabs';
+    tabs.setAttribute('role', 'tablist');
 
     const tabDefs: Array<{ id: SocietyTabId; label: string }> = [
       { id: 'offices', label: 'Offices & Mandates' },
@@ -50,8 +60,10 @@ export class SocietyModal {
     ];
     for (const def of tabDefs) {
       const btn = document.createElement('button');
-      btn.className = 'docs-tab-btn';
+      btn.type = 'button';
+      btn.className = 'docs-tab';
       btn.textContent = def.label;
+      btn.setAttribute('role', 'tab');
       btn.setAttribute('data-testid', `society-tab-${def.id}`);
       btn.addEventListener('click', () => {
         this.activeTab = def.id;
@@ -95,13 +107,10 @@ export class SocietyModal {
       btn.setAttribute('aria-selected', active ? 'true' : 'false');
     }
 
-    this.bodyEl.innerHTML = '';
+    this.bodyEl.textContent = '';
     const society = this.lastSnapshot?.society;
     if (!society) {
-      const empty = document.createElement('div');
-      empty.className = 'docs-card';
-      empty.textContent = 'Society simulation initializing…';
-      this.bodyEl.appendChild(empty);
+      this.bodyEl.appendChild(makeTextEl('div', 'Society simulation initializing…', 'docs-card'));
       return;
     }
 
@@ -122,7 +131,14 @@ export class SocietyModal {
     const mayorNote = society.mayorElectionEligible
       ? 'Mayor Election Ready (Pop ≥ 20)'
       : 'Expedition Leader Era (Mayor at Pop ≥ 20)';
-    statusCard.innerHTML = `<strong>Colony Standing</strong><div class="inspect-meta">Unrest: ${society.unrest}% · Diplomacy: ${dipSign} · ${mayorNote}</div>`;
+    statusCard.append(
+      makeTextEl('strong', 'Colony Standing'),
+      makeTextEl(
+        'div',
+        `Unrest: ${society.unrest}% · Diplomacy: ${dipSign} · ${mayorNote}`,
+        'inspect-meta'
+      )
+    );
     this.bodyEl.appendChild(statusCard);
 
     const candidates: Array<{ id: number; label: string }> = [];
@@ -135,10 +151,9 @@ export class SocietyModal {
       }
     }
 
-    const officesHeader = document.createElement('div');
-    officesHeader.className = 'society-section-label';
-    officesHeader.textContent = 'Civic Offices & Nobles';
-    this.bodyEl.appendChild(officesHeader);
+    this.bodyEl.appendChild(
+      makeTextEl('div', 'Civic Offices & Nobles', 'society-section-label')
+    );
 
     for (const office of society.offices) {
       const card = document.createElement('div');
@@ -151,18 +166,32 @@ export class SocietyModal {
         : office.unitId !== null
           ? 'Appointed'
           : 'Vacant';
-      const demandHtml =
-        office.unitId === null
-          ? ''
-          : office.demandsMet
-            ? '<span class="society-badge-ok">Rooms Met</span>'
-            : `<span class="society-badge-warn">Needs: ${office.unmetDemands.join(', ')}</span>`;
 
       const row = document.createElement('div');
       row.className = 'stockpile-stepper-row';
 
       const info = document.createElement('div');
-      info.innerHTML = `<strong>${office.label}</strong> <span class="inspect-meta">(${badgeText})</span><div class="inspect-meta">${meta.description} ${demandHtml}</div>`;
+      const titleLine = document.createElement('div');
+      titleLine.append(
+        makeTextEl('strong', office.label),
+        document.createTextNode(' '),
+        makeTextEl('span', `(${badgeText})`, 'inspect-meta')
+      );
+
+      const descLine = document.createElement('div');
+      descLine.className = 'inspect-meta';
+      descLine.textContent = meta.description;
+      if (office.unitId !== null) {
+        descLine.appendChild(document.createTextNode(' '));
+        if (office.demandsMet) {
+          descLine.appendChild(makeTextEl('span', 'Rooms Met', 'society-badge-ok'));
+        } else {
+          descLine.appendChild(
+            makeTextEl('span', `Needs: ${office.unmetDemands.join(', ')}`, 'society-badge-warn')
+          );
+        }
+      }
+      info.append(titleLine, descLine);
 
       const select = document.createElement('select');
       select.className = 'stockpile-select society-select';
@@ -191,16 +220,12 @@ export class SocietyModal {
       this.bodyEl.appendChild(card);
     }
 
-    const mandatesHeader = document.createElement('div');
-    mandatesHeader.className = 'society-section-label';
-    mandatesHeader.textContent = 'Noble & Civic Mandates';
-    this.bodyEl.appendChild(mandatesHeader);
+    this.bodyEl.appendChild(
+      makeTextEl('div', 'Noble & Civic Mandates', 'society-section-label')
+    );
 
     if (society.mandates.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'docs-card';
-      empty.textContent = 'No active or past mandates.';
-      this.bodyEl.appendChild(empty);
+      this.bodyEl.appendChild(makeTextEl('div', 'No active or past mandates.', 'docs-card'));
       return;
     }
 
@@ -208,22 +233,29 @@ export class SocietyModal {
       const card = document.createElement('div');
       card.className = 'docs-card';
       card.setAttribute('data-testid', `society-mandate-${m.id}`);
-      card.innerHTML = `<strong>${m.label}</strong> <span class="inspect-meta">[${m.status.toUpperCase()}]</span><div class="inspect-meta">Issued by ${m.issuerName} · Progress ${m.progressCount}/${m.requiredCount} · Due T${m.deadlineTick}</div>`;
+      const titleLine = document.createElement('div');
+      titleLine.append(
+        makeTextEl('strong', m.label),
+        document.createTextNode(' '),
+        makeTextEl('span', `[${m.status.toUpperCase()}]`, 'inspect-meta')
+      );
+      const metaLine = makeTextEl(
+        'div',
+        `Issued by ${m.issuerName} · Progress ${m.progressCount}/${m.requiredCount} · Due T${m.deadlineTick}`,
+        'inspect-meta'
+      );
+      card.append(titleLine, metaLine);
       this.bodyEl.appendChild(card);
     }
   }
 
   private renderPetitionsAndJustice(society: SocietySnapshot): void {
-    const petHeader = document.createElement('div');
-    petHeader.className = 'society-section-label';
-    petHeader.textContent = 'Petitions';
-    this.bodyEl.appendChild(petHeader);
+    this.bodyEl.appendChild(makeTextEl('div', 'Petitions', 'society-section-label'));
 
     if (society.petitions.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'docs-card';
-      empty.textContent = 'No petitions awaiting council review.';
-      this.bodyEl.appendChild(empty);
+      this.bodyEl.appendChild(
+        makeTextEl('div', 'No petitions awaiting council review.', 'docs-card')
+      );
     } else {
       for (const p of society.petitions.slice(0, 10)) {
         const card = document.createElement('div');
@@ -231,7 +263,13 @@ export class SocietyModal {
         card.setAttribute('data-testid', `society-petition-${p.id}`);
 
         const info = document.createElement('div');
-        info.innerHTML = `<strong>${p.title}</strong> <span class="inspect-meta">[${p.status.toUpperCase()}]</span><div class="inspect-meta">${p.detail}</div>`;
+        const titleLine = document.createElement('div');
+        titleLine.append(
+          makeTextEl('strong', p.title),
+          document.createTextNode(' '),
+          makeTextEl('span', `[${p.status.toUpperCase()}]`, 'inspect-meta')
+        );
+        info.append(titleLine, makeTextEl('div', p.detail, 'inspect-meta'));
         card.appendChild(info);
 
         if (p.status === 'pending' || p.status === 'deferred') {
@@ -271,16 +309,16 @@ export class SocietyModal {
       }
     }
 
-    const justiceHeader = document.createElement('div');
-    justiceHeader.className = 'society-section-label';
-    justiceHeader.textContent = `Justice & Crimes (${society.hasGuardroomCell ? 'Guardroom Cell Ready' : 'No Guardroom Cell — Stockade falls back to Fine'})`;
-    this.bodyEl.appendChild(justiceHeader);
+    this.bodyEl.appendChild(
+      makeTextEl(
+        'div',
+        `Justice & Crimes (${society.hasGuardroomCell ? 'Guardroom Cell Ready' : 'No Guardroom Cell — Stockade falls back to Fine'})`,
+        'society-section-label'
+      )
+    );
 
     if (society.crimes.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'docs-card';
-      empty.textContent = 'No crimes reported.';
-      this.bodyEl.appendChild(empty);
+      this.bodyEl.appendChild(makeTextEl('div', 'No crimes reported.', 'docs-card'));
       return;
     }
 
@@ -292,7 +330,20 @@ export class SocietyModal {
       const victimStr = c.victimName ? ` against ${c.victimName}` : '';
       const sentenceStr = c.sentence ? ` · Sentence: ${c.sentence}` : '';
       const info = document.createElement('div');
-      info.innerHTML = `<strong>${c.label}</strong> <span class="inspect-meta">[${c.status.toUpperCase()}]</span><div class="inspect-meta">Accused: ${c.accusedName}${victimStr} · T${c.reportedTick}${sentenceStr}</div>`;
+      const titleLine = document.createElement('div');
+      titleLine.append(
+        makeTextEl('strong', c.label),
+        document.createTextNode(' '),
+        makeTextEl('span', `[${c.status.toUpperCase()}]`, 'inspect-meta')
+      );
+      info.append(
+        titleLine,
+        makeTextEl(
+          'div',
+          `Accused: ${c.accusedName}${victimStr} · T${c.reportedTick}${sentenceStr}`,
+          'inspect-meta'
+        )
+      );
       card.appendChild(info);
 
       if (c.status === 'pending_sentence') {
@@ -339,16 +390,14 @@ export class SocietyModal {
   }
 
   private renderChronicleAndBonds(society: SocietySnapshot): void {
-    const shadesHeader = document.createElement('div');
-    shadesHeader.className = 'society-section-label';
-    shadesHeader.textContent = 'Memorials & Restless Shades';
-    this.bodyEl.appendChild(shadesHeader);
+    this.bodyEl.appendChild(
+      makeTextEl('div', 'Memorials & Restless Shades', 'society-section-label')
+    );
 
     if (society.shades.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'docs-card';
-      empty.textContent = 'No fallen settlers or haunting shades.';
-      this.bodyEl.appendChild(empty);
+      this.bodyEl.appendChild(
+        makeTextEl('div', 'No fallen settlers or haunting shades.', 'docs-card')
+      );
     } else {
       for (const sh of society.shades) {
         const card = document.createElement('div');
@@ -365,7 +414,10 @@ export class SocietyModal {
               ? 'Haunting!'
               : 'Unburied';
         const info = document.createElement('div');
-        info.innerHTML = `<strong>${sh.name}</strong><div class="inspect-meta">Died T${sh.diedTick} · ${status}</div>`;
+        info.append(
+          makeTextEl('strong', sh.name),
+          makeTextEl('div', `Died T${sh.diedTick} · ${status}`, 'inspect-meta')
+        );
         row.appendChild(info);
 
         if (!sh.buried && !sh.memorialized) {
@@ -384,61 +436,72 @@ export class SocietyModal {
       }
     }
 
-    const visitorsHeader = document.createElement('div');
-    visitorsHeader.className = 'society-section-label';
-    visitorsHeader.textContent = 'Visitors & Autonomous Residents';
-    this.bodyEl.appendChild(visitorsHeader);
+    this.bodyEl.appendChild(
+      makeTextEl('div', 'Visitors & Autonomous Residents', 'society-section-label')
+    );
 
     if (society.visitors.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'docs-card';
-      empty.textContent = 'No visitors or residents yet. Open a Tavern, Temple, or Guildhall in Zone Manager.';
-      this.bodyEl.appendChild(empty);
+      this.bodyEl.appendChild(
+        makeTextEl(
+          'div',
+          'No visitors or residents yet. Open a Tavern, Temple, or Guildhall in Zone Manager.',
+          'docs-card'
+        )
+      );
     } else {
       for (const v of society.visitors) {
         const card = document.createElement('div');
         card.className = 'docs-card';
-        card.innerHTML = `<strong>${v.name}</strong> <span class="inspect-meta">[${v.status.toUpperCase()}]</span><div class="inspect-meta">${v.role} · ${v.factionName}</div>`;
+        const titleLine = document.createElement('div');
+        titleLine.append(
+          makeTextEl('strong', v.name),
+          document.createTextNode(' '),
+          makeTextEl('span', `[${v.status.toUpperCase()}]`, 'inspect-meta')
+        );
+        card.append(
+          titleLine,
+          makeTextEl('div', `${v.role} · ${v.factionName}`, 'inspect-meta')
+        );
         this.bodyEl.appendChild(card);
       }
     }
 
-    const bondsHeader = document.createElement('div');
-    bondsHeader.className = 'society-section-label';
-    bondsHeader.textContent = 'Notable Social Bonds';
-    this.bodyEl.appendChild(bondsHeader);
+    this.bodyEl.appendChild(
+      makeTextEl('div', 'Notable Social Bonds', 'society-section-label')
+    );
 
     if (society.notableBonds.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'docs-card';
-      empty.textContent = 'Settlers are still getting to know one another.';
-      this.bodyEl.appendChild(empty);
+      this.bodyEl.appendChild(
+        makeTextEl('div', 'Settlers are still getting to know one another.', 'docs-card')
+      );
     } else {
       for (const b of society.notableBonds) {
         const card = document.createElement('div');
         card.className = 'docs-card';
-        card.innerHTML = `<strong>${b.unitAName} ↔ ${b.unitBName}</strong><div class="inspect-meta">${b.kind.replace('_', ' ')} (Affinity ${b.affinity})</div>`;
+        card.append(
+          makeTextEl('strong', `${b.unitAName} ↔ ${b.unitBName}`),
+          makeTextEl(
+            'div',
+            `${b.kind.replace('_', ' ')} (Affinity ${b.affinity})`,
+            'inspect-meta'
+          )
+        );
         this.bodyEl.appendChild(card);
       }
     }
 
-    const chronHeader = document.createElement('div');
-    chronHeader.className = 'society-section-label';
-    chronHeader.textContent = 'Settlement Chronicle';
-    this.bodyEl.appendChild(chronHeader);
+    this.bodyEl.appendChild(
+      makeTextEl('div', 'Settlement Chronicle', 'society-section-label')
+    );
 
     if (society.chronicle.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'docs-card';
-      empty.textContent = 'No chronicle entries yet.';
-      this.bodyEl.appendChild(empty);
+      this.bodyEl.appendChild(makeTextEl('div', 'No chronicle entries yet.', 'docs-card'));
     } else {
       const list = document.createElement('div');
       list.className = 'docs-card';
-      list.innerHTML = society.chronicle
-        .slice(0, 15)
-        .map((entry) => `<div class="inspect-meta">• ${entry}</div>`)
-        .join('');
+      for (const entry of society.chronicle.slice(0, 15)) {
+        list.appendChild(makeTextEl('div', `• ${entry}`, 'inspect-meta'));
+      }
       this.bodyEl.appendChild(list);
     }
   }

@@ -1347,7 +1347,185 @@ describe('v2.0 Task 5: SimEngine Society Integration, PFSTATE2 Persistence & v1.
     // Every settler should have 3 deterministic traits assigned
     expect(hydratedEngine.socialManager.getTraits(1).length).toBe(3);
   });
+
+  it('completes Captain of the Guard stockade & fine enforcement over SimEngine ticks', () => {
+    const engine = new SimEngine(1234);
+    engine.initWorld(1234, 'm0_diorama');
+    const z = engine.getSurfaceZ();
+
+    // Create a guardroom and install a cell_cage inside it
+    engine.handleCommand({
+      type: 'CREATE_ZONE',
+      kind: 'guardroom',
+      rect: { x0: 47, y0: 47, x1: 49, y1: 49 },
+      z,
+    });
+    const cage = engine.roomManager.placeFurnitureBlueprint(
+      engine.grid,
+      'cell_cage',
+      49,
+      49,
+      z,
+      () => {}
+    );
+    expect(cage).not.toBeNull();
+    cage!.installed = true;
+    engine.roomManager.recomputeAllZones(engine.grid, z);
+
+    // Assign unit 1 as Captain of the Guard and place Captain & Accused (unit 2) on surface
+    const entities = (engine as unknown as {
+      entities: Array<{ id: number; name: string; x: number; y: number; z: number; xFp: number; yFp: number }>;
+    }).entities;
+    entities[0].x = 44;
+    entities[0].y = 48;
+    entities[0].z = z;
+    entities[0].xFp = 44 * 256;
+    entities[0].yFp = 48 * 256;
+    entities[1].x = 46;
+    entities[1].y = 48;
+    entities[1].z = z;
+    entities[1].xFp = 46 * 256;
+    entities[1].yFp = 48 * 256;
+
+    engine.handleCommand({ type: 'ASSIGN_OFFICE', officeId: 'captain_of_guard', unitId: 1 });
+
+    // Report crime and sentence accused to stockade
+    const c1 = engine.politicsManager.reportCrime({
+      kind: 'tavern_brawl',
+      accusedUnitId: 2,
+      accusedName: entities[1].name,
+      tick: engine.getTick(),
+      alerts: [],
+    });
+    engine.handleCommand({ type: 'ISSUE_SENTENCE', caseId: c1.id, sentence: 'stockade' });
+    expect(engine.politicsManager.getCrimes().find((c) => c.id === c1.id)?.status).toBe('enforcing');
+
+    // Step ticks so Captain arrests and escorts accused to the guardroom cage
+    engine.handleCommand({ type: 'STEP_TICKS', count: 25 });
+    const resolvedStockade = engine.politicsManager.getCrimes().find((c) => c.id === c1.id);
+    expect(resolvedStockade?.status).toBe('resolved');
+    expect(resolvedStockade?.sentence).toBe('stockade');
+
+    // Also verify fine enforcement completes over ticks
+    const c2 = engine.politicsManager.reportCrime({
+      kind: 'petty_theft',
+      accusedUnitId: 2,
+      accusedName: entities[1].name,
+      tick: engine.getTick(),
+      alerts: [],
+    });
+    engine.handleCommand({ type: 'ISSUE_SENTENCE', caseId: c2.id, sentence: 'fine' });
+    engine.handleCommand({ type: 'STEP_TICKS', count: 25 });
+    const resolvedFine = engine.politicsManager.getCrimes().find((c) => c.id === c2.id);
+    expect(resolvedFine?.status).toBe('resolved');
+    expect(resolvedFine?.sentence).toBe('fine');
+  });
+
+  it('tracks craft mandate completion via workshop work and export_ban violation via TRADE_ACTION', () => {
+    const engine = new SimEngine(5678);
+    engine.initWorld(5678, 'm0_diorama');
+    const z = engine.getSurfaceZ();
+
+    // 1. Craft mandate: Craft 1 Round Shield
+    const mandate = engine.politicsManager.issueMandate({
+      kind: 'craft_item',
+      issuerOffice: 'mayor',
+      issuerName: 'Mayor Test',
+      label: 'Craft 1 Round Shield',
+      targetKind: 'woodwright_shield',
+      requiredCount: 1,
+      deadlineTick: 500,
+    });
+
+    // Spawn logs first so placeWorkshop can consume one, and keep extra for the shield recipe
+    for (let i = 0; i < 4; i++) {
+      engine.itemStore.spawnItem({
+        kind: 1, // ItemKind.LOG
+        materialId: 3,
+        label: 'Oak Log',
+        x: 42,
+        y: 40,
+        z,
+        stackCount: 2,
+      });
+    }
+    const ws = engine.workshopManager.placeWorkshop(
+      engine.grid,
+      engine.itemStore,
+      'woodwright',
+      42,
+      40,
+      z,
+      () => {},
+      [],
+      0
+    );
+    expect(ws).not.toBeNull();
+    engine.handleCommand({
+      type: 'QUEUE_WORKSHOP_ORDER',
+      workshopId: ws!.id,
+      recipeId: 'woodwright_shield',
+      action: 'add',
+    });
+
+    // Step ticks until settler crafts the shield and fulfills the mandate
+    engine.handleCommand({ type: 'STEP_TICKS', count: 160 });
+    const mAfter = engine.politicsManager.getMandates().find((m) => m.id === mandate.id);
+    expect(mAfter?.status).toBe('fulfilled');
+
+    // 2. Export ban violation via TRADE_ACTION gift of a WEAPON item
+    const ban = engine.politicsManager.issueMandate({
+      kind: 'export_ban',
+      issuerOffice: 'noble_envoy',
+      issuerName: 'Envoy Test',
+      label: 'Ban Weapon Exports',
+      targetKind: 'weapon',
+      requiredCount: 1,
+      deadlineTick: 800,
+    });
+
+    engine.tradeManager.placeTradePost(
+      engine.grid,
+      engine.itemStore,
+      50,
+      46,
+      z,
+      () => {},
+      [],
+      engine.getTick()
+    );
+    engine.tradeManager.triggerCaravan(
+      2, // FactionId.SUNREACH_FREEHOLDS
+      engine.grid,
+      engine.getTick(),
+      new Mulberry32(99),
+      []
+    );
+    const weapon = engine.itemStore.spawnItem({
+      kind: 12, // ItemKind.WEAPON
+      materialId: 10,
+      label: 'Iron Shortsword',
+      x: 50,
+      y: 46,
+      z,
+      stackCount: 1,
+    });
+
+    engine.handleCommand({
+      type: 'TRADE_ACTION',
+      action: 'stage_goods',
+      offerItemIds: [weapon.id],
+    });
+    engine.handleCommand({ type: 'TRADE_ACTION', action: 'gift' });
+
+    const banAfter = engine.politicsManager.getMandates().find((m) => m.id === ban.id);
+    expect(banAfter?.status).toBe('broken');
+    expect(
+      engine.politicsManager.getCrimes().some((c) => c.kind === 'mandate_breach')
+    ).toBe(true);
+  });
 });
+
 
 
 
