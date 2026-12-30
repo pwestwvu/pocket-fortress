@@ -5,6 +5,17 @@ All notable design, asset, engine, and gameplay updates for **Pocket Fortress** 
 
 ---
 
+## [2.0.0] — Living Society: Personalities, Visitors, Politics & Justice
+
+### Added
+- **Personality Traits, Social Bonds & Restless Shades (`src/sim/social/socialManager.ts`, `src/shared/constants.ts`)**: Gave every settler 3 of `12` personality traits and a temperament, driving affinity-based social bonds (`Acquaintance`, `Friend`, `Close_Friend`, `Rival`, `Spouse`, `Grieving`), shared-zone socializing, death grief cascades, Restless Shades pacified via Tomb burial or `Memorial Slab` engraving, and a Settlement Chronicle.
+- **Community Zones, Allied Visitors & Autonomous Residents (`src/sim/visitors/visitorManager.ts`, `src/sim/rooms/roomManager.ts`)**: Added `Tavern`, `Temple`, and `Guildhall` zones with furniture checklists and `Open to Visitors` toggles; allied faction visitors (Bards, Pilgrims, Scholars, Mercenaries) arrive, socialize, and petition to stay as autonomous residents.
+- **Civic Offices, Mayor Elections, Mandates, Petitions & Justice (`src/sim/politics/politicsManager.ts`, `src/sim/engine.ts`)**: Implemented `4` civic offices (`Expedition Leader`, `Trade Broker`, `Bookkeeper`, `Captain of the Guard`), Mayor election at Pop ≥ 20, noble room demands and production mandates, `Approve`/`Defer`/`Reject` petition adjudication, and player-chosen Justice (`Reprimand`, `Fine`, or `Stockade` in a `Guardroom` with an installed `Stockade Cage`).
+- **v2.0 Furniture & Backwards-Compatible Save Persistence (`src/shared/constants.ts`, `src/sim/serialization.ts`)**: Added `Memorial Slab`, `Bookshelf`, `Altar`, and `Stockade Cage` furniture, `Office` and `Guardroom` zones, and backwards-compatible `PFSTATE2` serialization for social, visitor, and politics state.
+- **Society UI, Guide & WebKit E2E Verification (`src/ui/SocietyModal.ts`, `src/ui/ZoneModal.ts`, `src/ui/InspectSheet.ts`, `src/ui/DocsDrawer.ts`, `tests/e2e/suite/tier1-v20-society.spec.ts`)**: Added the 3-tab `SocietyModal` (`Orders → Society`), `ZoneModal` v2.0 presets & visitor toggle, `InspectSheet` trait/bond/office/residency details, **Society & Politics** section in `DocsDrawer`, and Playwright WebKit E2E verification across iPhone 13 & 15+ portrait and landscape viewports.
+
+---
+
 ## [1.5.0] — Living Depths: 72-Slice World, Caverns & Deep Ecology
 
 ### Added
