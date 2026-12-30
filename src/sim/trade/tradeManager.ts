@@ -310,7 +310,8 @@ export class TradeManager {
     tick: number,
     rng: Mulberry32,
     alerts: UiAlert[],
-    onAutoPause?: (modal: AutoPauseModalInfo, reason: string) => void
+    onAutoPause?: (modal: AutoPauseModalInfo, reason: string) => void,
+    diplomacyModifier = 0
   ): ActiveCaravan | null {
     if (!this.tradePost) return null;
     if (this.factionHostile.has(factionId)) return null;
@@ -329,6 +330,7 @@ export class TradeManager {
       return null;
     }
 
+    const mod = Math.max(-0.15, Math.min(0.15, diplomacyModifier));
     const goods = this.generateCaravanGoods(factionId, rng);
     const caravan: ActiveCaravan = {
       factionId,
@@ -338,7 +340,7 @@ export class TradeManager {
       patiencePct: 100,
       minProfitRatio: MOOD_MIN_PROFIT.willing,
       arrivalTick: tick,
-      departureTick: tick + 2400,
+      departureTick: tick + Math.round(2400 * (1 + mod)),
       goods,
       stagedOfferIds: [],
       requestedIds: [],
@@ -463,7 +465,8 @@ export class TradeManager {
     itemStore: ItemStore,
     alerts: UiAlert[],
     tick: number,
-    onWealthGain?: (deltaMk: number) => void
+    onWealthGain?: (deltaMk: number) => void,
+    diplomacyModifier = 0
   ): void {
     const c = this.activeCaravan;
     if (!c) return;
@@ -514,7 +517,11 @@ export class TradeManager {
           }
         }
 
-        const { offeredMk, requestedMk, profitRatio } = this.computeOfferTotals(c, itemStore);
+        const { offeredMk, requestedMk, profitRatio } = this.computeOfferTotals(
+          c,
+          itemStore,
+          diplomacyModifier
+        );
         if (requestedMk <= 0 || c.requestedIds.length === 0) return;
 
         if (profitRatio >= c.minProfitRatio && offeredMk >= requestedMk) {
@@ -640,18 +647,22 @@ export class TradeManager {
 
   private computeOfferTotals(
     c: ActiveCaravan,
-    itemStore: ItemStore
+    itemStore: ItemStore,
+    diplomacyModifier = 0
   ): { offeredMk: number; requestedMk: number; profitRatio: number } {
     let offeredMk = 0;
     for (const id of c.stagedOfferIds) {
       const it = itemStore.getItem(id);
       if (it) offeredMk += estimateItemValueMk(it);
     }
-    let requestedMk = 0;
+    let rawRequestedMk = 0;
     for (const id of c.requestedIds) {
       const g = c.goods.find((item) => item.id === id);
-      if (g) requestedMk += g.valueMk * g.stackCount;
+      if (g) rawRequestedMk += g.valueMk * g.stackCount;
     }
+    const mod = Math.max(-0.15, Math.min(0.15, diplomacyModifier));
+    const requestedMk =
+      rawRequestedMk > 0 ? Math.max(1, Math.round(rawRequestedMk * (1 - mod))) : 0;
     const profitRatio =
       requestedMk > 0 ? Number(((offeredMk - requestedMk) / requestedMk).toFixed(2)) : 0;
     return { offeredMk, requestedMk, profitRatio };
@@ -667,7 +678,8 @@ export class TradeManager {
     roomManager: RoomManager,
     alerts: UiAlert[],
     onAutoPause: (modal: AutoPauseModalInfo, reason: string) => void,
-    onSpawnMigrants: (count: number) => void
+    onSpawnMigrants: (count: number) => void,
+    diplomacyModifier = 0
   ): void {
     // 1. Depart caravan when timer expires
     if (this.activeCaravan && tick >= this.activeCaravan.departureTick) {
@@ -687,6 +699,7 @@ export class TradeManager {
     const season: SeasonName = getSeasonForTick(tick);
     const year = Math.floor(tick / (120 * 28 * 12)) + 1;
     const seasonKey = `${year}:${season}`;
+    const mod = Math.max(-0.15, Math.min(0.15, diplomacyModifier));
 
     if (
       this.tradePost &&
@@ -702,10 +715,12 @@ export class TradeManager {
             ? FactionId.SUNREACH_FREEHOLDS
             : season === 'Autumn'
               ? FactionId.CRAGHOLD_LEAGUE
-              : null;
+              : mod >= 0.08
+                ? FactionId.SUNREACH_FREEHOLDS
+                : null;
       if (faction !== null) {
         this.lastCaravanSeasonKey = seasonKey;
-        this.triggerCaravan(faction, grid, tick, rng, alerts, onAutoPause);
+        this.triggerCaravan(faction, grid, tick, rng, alerts, onAutoPause, mod);
       }
     }
 
@@ -735,7 +750,8 @@ export class TradeManager {
   toSummary(
     grid: WorldGrid,
     itemStore: ItemStore,
-    hasAppraiser: boolean
+    hasAppraiser: boolean,
+    diplomacyModifier = 0
   ): TradeStateSummary {
     const hasTp = this.tradePost !== null;
     const isPackBeast = this.activeCaravan?.isPackBeast ?? false;
@@ -750,7 +766,11 @@ export class TradeManager {
     }
 
     const c = this.activeCaravan;
-    const { offeredMk, requestedMk, profitRatio } = this.computeOfferTotals(c, itemStore);
+    const { offeredMk, requestedMk, profitRatio } = this.computeOfferTotals(
+      c,
+      itemStore,
+      diplomacyModifier
+    );
     return {
       hasTradePost: hasTp,
       wagonPathClear,

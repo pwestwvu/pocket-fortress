@@ -618,5 +618,377 @@ describe('v2.0 Task 3: Community Zones (Tavern, Temple, Guildhall) & Visitors', 
   });
 });
 
+import { PoliticsManager } from '../../src/sim/society/politicsManager';
+import { TradeManager } from '../../src/sim/trade/tradeManager';
+import { MilitaryManager } from '../../src/sim/military/militaryManager';
+import { ItemStore } from '../../src/sim/items/itemStore';
+import { ItemKind, MaterialId } from '../../src/shared/constants';
+
+describe('v2.0 Task 4: Leadership, Nobles, Mandates, Mild Diplomacy & Player-Chosen Justice', () => {
+  function makeFlatGrid(z = 10): WorldGrid {
+    const grid = new WorldGrid();
+    for (let y = 0; y < 96; y++) {
+      for (let x = 0; x < 96; x++) {
+        const idx = grid.index(x, y, z);
+        grid.shape[idx] = Ts.FLOOR;
+        grid.flags[idx] = Tf.REVEALED;
+        grid.overlay[idx] = 0;
+      }
+    }
+    return grid;
+  }
+
+  function makeSettlers(count: number, z = 10) {
+    return Array.from({ length: count }, (_, i) => ({
+      id: i + 1,
+      name: `Settler ${i + 1}`,
+      x: 20 + (i % 5),
+      y: 20 + Math.floor(i / 5),
+      z,
+      hpPct: 100,
+      task: 'Idle',
+    }));
+  }
+
+  it('elects a Mayor at Pop >= 20, allows assigning approved residents, and enforces noble/office room demands', () => {
+    const grid = makeFlatGrid(10);
+    const rm = new RoomManager();
+    const sm = new SocialManager();
+    const vm = new VisitorManager();
+    const lm = new LaborManager();
+    const needs = new NeedsMoodManager();
+    const pm = new PoliticsManager();
+    const rng = new Mulberry32(4040);
+    const alerts: UiAlert[] = [];
+
+    // Start with 10 settlers -> Expedition Leader appointed, no Mayor yet
+    const smallPop = makeSettlers(10, 10);
+    pm.stepPolitics({
+      tick: 1,
+      settlers: smallPop,
+      createdWealthMk: 500,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+    });
+    expect(pm.getOfficeHolder('expedition_leader')?.unitId).toBe(1);
+    expect(pm.getOfficeHolder('mayor')?.unitId).toBeNull();
+
+    // Grow to 20 settlers with social bonds favoring settler #5
+    const pop20 = makeSettlers(20, 10);
+    sm.adjustAffinity(5, 'Settler 5', 1, 'Settler 1', 70, 50);
+    sm.adjustAffinity(5, 'Settler 5', 2, 'Settler 2', 75, 51);
+    sm.adjustAffinity(5, 'Settler 5', 3, 'Settler 3', 65, 52);
+
+    let mayorHookFired = false;
+    pm.stepPolitics({
+      tick: 60,
+      settlers: pop20,
+      createdWealthMk: 1200,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+      onAutoPause: (modal) => {
+        if (modal.hook === 'MAYOR_ELECTED') mayorHookFired = true;
+      },
+    });
+    expect(mayorHookFired).toBe(true);
+    expect(pm.getOfficeHolder('mayor')?.unitId).toBe(5);
+    expect(pm.getOfficeHolder('mayor')?.elected).toBe(true);
+
+    // Approved resident can be assigned to an office (e.g., broker)
+    const tavern = rm.createZone(grid, 'tavern', { x0: 10, y0: 10, x1: 12, y1: 12 }, 10)!;
+    rm.setZoneVisitorOpen(tavern.id, true);
+    let nextId = 500;
+    for (let t = 1; t <= 120; t++) {
+      vm.stepVisitors({
+        tick: t,
+        roomManager: rm,
+        socialManager: sm,
+        rng,
+        nextUnitId: () => nextId++,
+      });
+    }
+    const visitor = vm.getVisitors()[0];
+    expect(visitor).toBeDefined();
+    // Unapproved visitor cannot be assigned to an office
+    expect(pm.assignOffice('broker', visitor.unitId, pop20, vm)).toBe(false);
+    // Approved resident CAN be assigned
+    vm.approveResident(visitor.unitId, lm);
+    expect(pm.assignOffice('broker', visitor.unitId, pop20, vm)).toBe(true);
+    expect(pm.getOfficeHolder('broker')?.unitId).toBe(visitor.unitId);
+
+    // Assign Bookkeeper & Captain & elevate Noble Envoy at Pop >= 25 and Wealth >= 5000
+    expect(pm.assignOffice('bookkeeper', 6, pop20, vm)).toBe(true);
+    expect(pm.assignOffice('captain_of_guard', 7, pop20, vm)).toBe(true);
+    const pop25 = makeSettlers(25, 10);
+    pm.stepPolitics({
+      tick: 120,
+      settlers: pop25,
+      createdWealthMk: 6000,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+    });
+    expect(pm.getOfficeHolder('noble_envoy')?.unitId).not.toBeNull();
+
+    // Unmet room demands add negative thoughts to Mayor (5) and Bookkeeper (6)
+    pm.checkNobleDemands(rm, needs, 120);
+    expect(pm.getOfficeHolder('mayor')?.demandsMet).toBe(false);
+    expect(pm.getOfficeHolder('mayor')?.unmetDemands.length).toBeGreaterThan(0);
+    expect(needs.getState(5).stress).toBeGreaterThan(0);
+    expect(needs.getState(6).stress).toBeGreaterThan(0);
+
+    // Assign a qualifying Office (Plain+) to Bookkeeper (6) -> demandsMet becomes true
+    const officeZone = rm.createZone(grid, 'office', { x0: 30, y0: 30, x1: 35, y1: 35 }, 10)!;
+    const table = rm.placeFurnitureBlueprint(grid, 'table', 31, 31, 10)!;
+    table.installed = true;
+    table.valueMk = 80;
+    const seat = rm.placeFurnitureBlueprint(grid, 'seat', 32, 31, 10)!;
+    seat.installed = true;
+    seat.valueMk = 40;
+    rm.recomputeAllZones(grid, 10);
+    rm.assignOwner(officeZone.id, 6, 'Settler 6');
+    pm.checkNobleDemands(rm, needs, 180);
+    expect(pm.getOfficeHolder('bookkeeper')?.demandsMet).toBe(true);
+    expect(pm.getOfficeHolder('bookkeeper')?.unmetDemands).toEqual([]);
+  });
+
+  it('handles mandates, petitions, and bounded mild diplomacy modifiers (<= +-15%) wired into TradeManager and MilitaryManager', () => {
+    const grid = makeFlatGrid(10);
+    const rm = new RoomManager();
+    const sm = new SocialManager();
+    const vm = new VisitorManager();
+    const needs = new NeedsMoodManager();
+    const pm = new PoliticsManager();
+    const rng = new Mulberry32(4141);
+    const alerts: UiAlert[] = [];
+    const pop20 = makeSettlers(20, 10);
+
+    pm.stepPolitics({
+      tick: 1,
+      settlers: pop20,
+      createdWealthMk: 2000,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+    });
+
+    // Issue and fulfill a craft mandate -> morale boost & positive diplomacy nudge
+    const m1 = pm.issueMandate({
+      kind: 'craft_item',
+      issuerOffice: 'mayor',
+      issuerName: 'Settler 1',
+      label: 'Craft 2 Round Shields',
+      targetKind: 'woodwright_shield',
+      requiredCount: 2,
+      deadlineTick: 500,
+    });
+    expect(m1.status).toBe('active');
+    pm.recordCraftProgress('woodwright_shield', 2, pop20, needs, 50, alerts);
+    expect(pm.getMandates().find((m) => m.id === m1.id)?.status).toBe('fulfilled');
+    expect(pm.getDiplomacyModifier(FactionId.SUNREACH_FREEHOLDS)).toBeGreaterThan(0);
+    expect(pm.getDiplomacyModifier(FactionId.SUNREACH_FREEHOLDS)).toBeLessThanOrEqual(0.15);
+
+    // Push diplomacy very high and verify strict +15% bound
+    for (let i = 0; i < 10; i++) {
+      const m = pm.issueMandate({
+        kind: 'craft_item',
+        issuerOffice: 'mayor',
+        issuerName: 'Settler 1',
+        label: `Quota ${i}`,
+        targetKind: 'stonecutter_block',
+        requiredCount: 1,
+        deadlineTick: 600,
+      });
+      pm.recordCraftProgress('stonecutter_block', 1, pop20, needs, 60 + i, alerts);
+      expect(pm.getMandates().find((x) => x.id === m.id)?.status).toBe('fulfilled');
+    }
+    const posMod = pm.getDiplomacyModifier(FactionId.SUNREACH_FREEHOLDS);
+    expect(posMod).toBe(0.15);
+
+    // Wire positive diplomacy into TradeManager: lowers effective requestedMk by up to 15%
+    const tm = new TradeManager();
+    const items = new ItemStore();
+    items.spawnItem({
+      kind: ItemKind.BOULDER,
+      materialId: MaterialId.SPECKLE_GRANITE,
+      label: 'Granite Boulder',
+      x: 42,
+      y: 42,
+      z: 10,
+      stackCount: 5,
+    });
+    tm.placeTradePost(grid, items, 40, 40, 10);
+    const caravan = tm.triggerCaravan(FactionId.SUNREACH_FREEHOLDS, grid, 100, rng, alerts)!;
+    const reqId = caravan.goods[0].id;
+    tm.handleAction('toggle_request', undefined, [reqId], items, alerts, 101);
+    const neutralCost = tm.toSummary(grid, items, true, 0).activeCaravan!.requestedMk;
+    const favoredCost = tm.toSummary(grid, items, true, posMod).activeCaravan!.requestedMk;
+    expect(favoredCost).toBeLessThan(neutralCost);
+
+    // Broken mandate triggers unrest, a mandate_breach crime, and negative diplomacy nudge
+    const m2 = pm.issueMandate({
+      kind: 'export_ban',
+      issuerOffice: 'mayor',
+      issuerName: 'Settler 1',
+      label: 'Ban Weapon Exports',
+      targetKind: 'weapon',
+      requiredCount: 1,
+      deadlineTick: 700,
+    });
+    pm.recordExport('weapon', 150, alerts);
+    expect(pm.getMandates().find((m) => m.id === m2.id)?.status).toBe('broken');
+    expect(pm.getCrimes().some((c) => c.kind === 'mandate_breach' && c.status === 'pending_sentence')).toBe(true);
+
+    // Push diplomacy very negative and verify strict -15% bound + MilitaryManager pressure scaling
+    for (let i = 0; i < 12; i++) {
+      pm.adjustDiplomacy(-0.05);
+    }
+    const negMod = pm.getDiplomacyModifier();
+    expect(negMod).toBe(-0.15);
+
+    const mm = new MilitaryManager();
+    const neutralPressure = mm.computeRaidPressure(19, 4500, 0);
+    const hostilePressure = mm.computeRaidPressure(19, 4500, negMod);
+    expect(hostilePressure.effectivePop).toBeGreaterThan(neutralPressure.effectivePop);
+    expect(hostilePressure.effectiveWealthMk).toBeGreaterThan(neutralPressure.effectiveWealthMk);
+  });
+
+  it('queues CrimeCaseSummary, dispatches Captain of the Guard for sentences, and falls back/cancels cleanly on missing guardroom or mid-arrest death', () => {
+    const grid = makeFlatGrid(10);
+    const rm = new RoomManager();
+    const sm = new SocialManager();
+    const vm = new VisitorManager();
+    const needs = new NeedsMoodManager();
+    const pm = new PoliticsManager();
+    const rng = new Mulberry32(4242);
+    const alerts: UiAlert[] = [];
+    const settlers = makeSettlers(12, 10);
+
+    pm.stepPolitics({
+      tick: 1,
+      settlers,
+      createdWealthMk: 1000,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+    });
+    pm.assignOffice('captain_of_guard', 2, settlers, vm);
+
+    // Case 1: Stockade sentence WITHOUT a guardroom cell_cage -> graceful fallback (no soft-lock)
+    let crimeHookFired = false;
+    const c1 = pm.reportCrime({
+      kind: 'tavern_brawl',
+      accusedUnitId: 4,
+      accusedName: 'Settler 4',
+      victimName: 'Settler 3',
+      tick: 10,
+      alerts,
+      onAutoPause: (modal) => {
+        if (modal.hook === 'CRIME_REPORTED') crimeHookFired = true;
+      },
+    });
+    expect(crimeHookFired).toBe(true);
+    expect(c1.status).toBe('pending_sentence');
+
+    const sent1 = pm.issueSentence(c1.id, 'stockade', {
+      tick: 12,
+      settlers,
+      roomManager: rm,
+      needsMoodManager: needs,
+      alerts,
+    });
+    expect(sent1).toBe(true);
+    const afterFallback = pm.getCrimes().find((c) => c.id === c1.id)!;
+    // Falls back cleanly to 'fine' and dispatches Captain
+    expect(afterFallback.sentence).toBe('fine');
+    expect(afterFallback.status).toBe('enforcing');
+    expect(afterFallback.enforcerUnitId).toBe(2);
+
+    // Step until Captain reaches accused and resolves
+    for (let t = 13; t <= 40; t++) {
+      pm.stepPolitics({
+        tick: t,
+        settlers,
+        createdWealthMk: 1000,
+        socialManager: sm,
+        visitorManager: vm,
+        roomManager: rm,
+        needsMoodManager: needs,
+        rng,
+        alerts,
+      });
+    }
+    expect(pm.getCrimes().find((c) => c.id === c1.id)?.status).toBe('resolved');
+    expect(needs.getState(4).stress).toBeGreaterThan(0);
+
+    // Case 2: Stockade WITH guardroom + installed cell_cage, then accused dies mid-arrest -> clean cancel
+    const guardroom = rm.createZone(grid, 'guardroom', { x0: 5, y0: 5, x1: 7, y1: 7 }, 10)!;
+    const cage = rm.placeFurnitureBlueprint(grid, 'cell_cage', 6, 6, 10)!;
+    cage.installed = true;
+    rm.recomputeAllZones(grid, 10);
+    expect(guardroom).toBeDefined();
+
+    settlers[1].x = 10; // Captain (id 2)
+    settlers[4].x = 40; // Accused (id 5)
+    const c2 = pm.reportCrime({
+      kind: 'tantrum_vandalism',
+      accusedUnitId: 5,
+      accusedName: 'Settler 5',
+      tick: 50,
+      alerts,
+    });
+    pm.issueSentence(c2.id, 'stockade', {
+      tick: 51,
+      settlers,
+      roomManager: rm,
+      needsMoodManager: needs,
+      alerts,
+    });
+    expect(pm.getCrimes().find((c) => c.id === c2.id)?.sentence).toBe('stockade');
+    expect(pm.getCrimes().find((c) => c.id === c2.id)?.status).toBe('enforcing');
+
+    // Accused dies mid-arrest
+    settlers[4].hpPct = 0;
+    pm.stepPolitics({
+      tick: 52,
+      settlers,
+      createdWealthMk: 1000,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+    });
+    expect(pm.getCrimes().find((c) => c.id === c2.id)?.status).toBe('cancelled');
+
+    // Serialize / restore round-trip
+    const saved = pm.serialize();
+    const restored = new PoliticsManager();
+    restored.restore(saved);
+    expect(restored.getCrimes()).toEqual(pm.getCrimes());
+    expect(restored.getMandates()).toEqual(pm.getMandates());
+    expect(restored.getDiplomacyModifier()).toEqual(pm.getDiplomacyModifier());
+  });
+});
+
+
 
 

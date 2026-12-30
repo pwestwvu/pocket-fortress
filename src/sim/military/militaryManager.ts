@@ -521,6 +521,20 @@ export class MilitaryManager {
     });
   }
 
+  computeRaidPressure(
+    livingPop: number,
+    createdWealthMk: number,
+    diplomacyModifier = 0
+  ): { effectivePop: number; effectiveWealthMk: number; raidCooldownTicks: number } {
+    const mod = Math.max(-0.15, Math.min(0.15, diplomacyModifier));
+    const pressureScale = 1 - mod;
+    return {
+      effectivePop: Math.round(livingPop * pressureScale),
+      effectiveWealthMk: Math.round(createdWealthMk * pressureScale),
+      raidCooldownTicks: Math.round(1200 * (1 + mod)),
+    };
+  }
+
   stepTick(
     grid: WorldGrid,
     surfaceZ: number,
@@ -538,19 +552,30 @@ export class MilitaryManager {
     alerts: UiAlert[],
     markDirty: MarkDirtyFn,
     onSettlerDeath: (unitId: number, x: number, y: number, z: number) => void,
-    onAutoPause: (modal: AutoPauseModalInfo, reason: string) => void
+    onAutoPause: (modal: AutoPauseModalInfo, reason: string) => void,
+    diplomacyModifier = 0
   ): void {
     const livingPop = settlers.filter((s) => s.hpPct > 0).length;
+    const { effectivePop, effectiveWealthMk, raidCooldownTicks } = this.computeRaidPressure(
+      livingPop,
+      createdWealthMk,
+      diplomacyModifier
+    );
 
     // 1. Escalation check every 600 ticks
-    if (tick > 0 && tick % 600 === 0 && tick - this.lastRaidTick >= 1200 && this.raiders.length === 0) {
-      if ((livingPop >= 30 || createdWealthMk >= 30000) && this.siegeTierReached < 3) {
+    if (
+      tick > 0 &&
+      tick % 600 === 0 &&
+      tick - this.lastRaidTick >= raidCooldownTicks &&
+      this.raiders.length === 0
+    ) {
+      if ((effectivePop >= 30 || effectiveWealthMk >= 30000) && this.siegeTierReached < 3) {
         this.siegeTierReached = 3;
         this.spawnRaidWave('siege', grid, surfaceZ, tick, rng, alerts, onAutoPause);
-      } else if ((livingPop >= 20 || createdWealthMk >= 15000) && this.siegeTierReached < 2) {
+      } else if ((effectivePop >= 20 || effectiveWealthMk >= 15000) && this.siegeTierReached < 2) {
         this.siegeTierReached = 2;
         this.spawnRaidWave('ambush', grid, surfaceZ, tick, rng, alerts);
-      } else if ((livingPop >= 12 || createdWealthMk >= 5000) && this.siegeTierReached < 1) {
+      } else if ((effectivePop >= 12 || effectiveWealthMk >= 5000) && this.siegeTierReached < 1) {
         this.siegeTierReached = 1;
         this.spawnRaidWave('scout', grid, surfaceZ, tick, rng, alerts);
       }
