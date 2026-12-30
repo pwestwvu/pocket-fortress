@@ -28,6 +28,7 @@ import {
   OVERLAY_TRAP_BASE,
   OVERLAY_WORKSHOP_BASE,
   OVERLAY_ZONE_BASE,
+  OVERLAY_ZONE_V2_BASE,
   OverlayFlag,
   SpriteId,
   StockpileCategory,
@@ -154,6 +155,17 @@ function getZoneColor(zoneIdx: number): number {
     case 8: // safe_zone
       return DB32.EMERALD_GREEN;
     case 9: // farm_plot
+      return DB32.OCHRE_WOOD;
+    case 10: // tavern
+      return DB32.AMBER_ORANGE;
+    case 11: // temple
+      return DB32.PURE_WHITE;
+    case 12: // guildhall
+      return DB32.ROYAL_VIOLET;
+    case 13: // office
+      return DB32.BRIGHT_GOLD;
+    case 14: // guardroom
+      return DB32.CRIMSON_RED;
     default:
       return DB32.OCHRE_WOOD;
   }
@@ -1018,9 +1030,15 @@ export class ChunkMeshManager {
           );
           slot0Used = true;
         }
-      } else if (baseId >= OVERLAY_ZONE_BASE && baseId < OVERLAY_CROP_BASE) {
+      } else if (
+        (baseId >= OVERLAY_ZONE_BASE && baseId < OVERLAY_CROP_BASE) ||
+        (baseId >= OVERLAY_ZONE_V2_BASE && baseId < OVERLAY_ZONE_V2_BASE + 10)
+      ) {
         if (!isBelow) {
-          const zoneIdx = baseId - OVERLAY_ZONE_BASE;
+          const zoneIdx =
+            baseId >= OVERLAY_ZONE_V2_BASE
+              ? 10 + (baseId - OVERLAY_ZONE_V2_BASE)
+              : baseId - OVERLAY_ZONE_BASE;
           const color = getZoneColor(zoneIdx);
           this.writeSolidQuad(
             pair.overlayPos,

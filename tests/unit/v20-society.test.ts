@@ -444,4 +444,179 @@ describe('v2.0 Task 2: Personalities, Social Graph, Grief/Brawls & Restless Shad
   });
 });
 
+import {
+  FactionId,
+  LaborId,
+  OVERLAY_CROP_BASE,
+  OVERLAY_WORKSHOP_BASE,
+  TileFlag as Tf,
+  TileShape as Ts,
+} from '../../src/shared/constants';
+import { LaborManager } from '../../src/sim/labors/laborManager';
+import { RoomManager } from '../../src/sim/rooms/roomManager';
+import { VisitorManager } from '../../src/sim/society/visitorManager';
+import { WorldGrid } from '../../src/sim/world/WorldGrid';
+
+describe('v2.0 Task 3: Community Zones (Tavern, Temple, Guildhall) & Visitors', () => {
+  function makeFlatGrid(z = 10): WorldGrid {
+    const grid = new WorldGrid();
+    for (let y = 10; y <= 40; y++) {
+      for (let x = 10; x <= 40; x++) {
+        const idx = grid.index(x, y, z);
+        grid.shape[idx] = Ts.FLOOR;
+        grid.flags[idx] = Tf.REVEALED;
+        grid.overlay[idx] = 0;
+      }
+    }
+    return grid;
+  }
+
+  it('tracks tavern, temple, guildhall, office, guardroom checklists, openToVisitors toggle, non-colliding overlays, and tavern priority over meeting_hall', () => {
+    const grid = makeFlatGrid(10);
+    const rm = new RoomManager();
+
+    const meeting = rm.createZone(grid, 'meeting_hall', { x0: 12, y0: 12, x1: 14, y1: 14 }, 10)!;
+    expect(meeting).not.toBeNull();
+    // Before tavern exists, meeting_hall is picked
+    expect(rm.findPreferredSocialZone('socialize')?.id).toBe(meeting.id);
+    expect(rm.findPreferredSocialZone('drink')?.id).toBe(meeting.id);
+
+    const tavern = rm.createZone(grid, 'tavern', { x0: 16, y0: 12, x1: 18, y1: 14 }, 10)!;
+    const temple = rm.createZone(grid, 'temple', { x0: 20, y0: 12, x1: 22, y1: 14 }, 10)!;
+    const guildhall = rm.createZone(grid, 'guildhall', { x0: 24, y0: 12, x1: 26, y1: 14 }, 10)!;
+    const office = rm.createZone(grid, 'office', { x0: 28, y0: 12, x1: 30, y1: 14 }, 10)!;
+    const guardroom = rm.createZone(grid, 'guardroom', { x0: 32, y0: 12, x1: 34, y1: 14 }, 10)!;
+
+    // Verify none of the 5 new zones collide with OVERLAY_CROP_BASE (150..169)
+    for (const zZone of [tavern, temple, guildhall, office, guardroom]) {
+      const ov = grid.overlay[zZone.tiles[0]] & 0x01ff;
+      expect(ov >= OVERLAY_CROP_BASE && ov < OVERLAY_WORKSHOP_BASE).toBe(false);
+    }
+
+    // Settlers prefer tavern over meeting_hall for drinking/socializing
+    expect(rm.findPreferredSocialZone('socialize')?.id).toBe(tavern.id);
+    expect(rm.findPreferredSocialZone('drink')?.id).toBe(tavern.id);
+
+    // Check openToVisitors toggle
+    expect(rm.setZoneVisitorOpen(tavern.id, true)).toBe(true);
+    expect(rm.setZoneVisitorOpen(temple.id, true)).toBe(true);
+    expect(rm.setZoneVisitorOpen(office.id, true)).toBe(false); // private room
+
+    const summaries = rm.toZoneSummaries();
+    expect(summaries.find((s) => s.id === tavern.id)?.openToVisitors).toBe(true);
+    expect(summaries.find((s) => s.id === tavern.id)?.missingFurniture).toEqual(
+      expect.arrayContaining(['Dining Table', 'Carved Seat'])
+    );
+    expect(summaries.find((s) => s.id === temple.id)?.missingFurniture).toContain('Devotional Altar');
+    expect(summaries.find((s) => s.id === guildhall.id)?.missingFurniture).toEqual(
+      expect.arrayContaining(['Dining Table', 'Carved Seat'])
+    );
+    expect(summaries.find((s) => s.id === office.id)?.missingFurniture).toEqual(
+      expect.arrayContaining(['Dining Table', 'Carved Seat'])
+    );
+    expect(summaries.find((s) => s.id === guardroom.id)?.missingFurniture).toContain('Stockade Cage');
+
+    // Installing Devotional Altar inside temple clears its missingFurniture checklist
+    const altar = rm.placeFurnitureBlueprint(grid, 'altar', 21, 13, 10)!;
+    altar.installed = true;
+    rm.recomputeAllZones(grid, 10);
+    const updatedTemple = rm.toZoneSummaries().find((s) => s.id === temple.id);
+    expect(updatedTemple?.missingFurniture).toEqual([]);
+
+    // Deleting a v2 zone clears its overlay cleanly
+    const tavernTile = tavern.tiles[0];
+    expect(rm.deleteZone(grid, tavern.id)).toBe(true);
+    expect(grid.overlay[tavernTile]).toBe(0);
+  });
+
+  it('attracts allied-faction visitors to open Taverns/Temples, runs autonomous activities, and submits stay petitions', () => {
+    const grid = makeFlatGrid(10);
+    const rm = new RoomManager();
+    const sm = new SocialManager();
+    const vm = new VisitorManager();
+    const rng = new Mulberry32(777);
+
+    const tavern = rm.createZone(grid, 'tavern', { x0: 14, y0: 14, x1: 17, y1: 17 }, 10)!;
+    const temple = rm.createZone(grid, 'temple', { x0: 20, y0: 14, x1: 23, y1: 17 }, 10)!;
+    rm.setZoneVisitorOpen(tavern.id, true);
+    rm.setZoneVisitorOpen(temple.id, true);
+
+    let nextId = 500;
+    const petitions: Array<{ proposerUnitId?: number; kind: string }> = [];
+
+    for (let tick = 1; tick <= 400; tick++) {
+      vm.stepVisitors({
+        tick,
+        roomManager: rm,
+        socialManager: sm,
+        rng,
+        nextUnitId: () => nextId++,
+        onPetition: (p) => petitions.push(p),
+      });
+    }
+
+    const visitors = vm.getVisitors();
+    expect(visitors.length).toBeGreaterThanOrEqual(1);
+    for (const v of visitors) {
+      expect(v.factionId).not.toBe(FactionId.ASHFANG_HORDE);
+      expect(v.status).toBe('visiting');
+      expect(sm.getTraits(v.unitId)).toHaveLength(3);
+      const rec = vm.getVisitor(v.unitId);
+      expect(['socializing', 'performing', 'praying', 'studying', 'patrolling']).toContain(
+        rec?.activity
+      );
+    }
+
+    expect(petitions.some((p) => p.kind === 'visitor_residency')).toBe(true);
+  });
+
+  it('approving a visitor turns them into an autonomous resident who also accepts LaborLock overrides', () => {
+    const grid = makeFlatGrid(10);
+    const rm = new RoomManager();
+    const sm = new SocialManager();
+    const vm = new VisitorManager();
+    const lm = new LaborManager();
+    const rng = new Mulberry32(888);
+
+    const tavern = rm.createZone(grid, 'tavern', { x0: 14, y0: 14, x1: 17, y1: 17 }, 10)!;
+    rm.setZoneVisitorOpen(tavern.id, true);
+
+    let nextId = 900;
+    for (let tick = 1; tick <= 150; tick++) {
+      vm.stepVisitors({
+        tick,
+        roomManager: rm,
+        socialManager: sm,
+        rng,
+        nextUnitId: () => nextId++,
+      });
+    }
+
+    const visitor = vm.getVisitors()[0];
+    expect(visitor).toBeDefined();
+
+    // Register a regular settler for comparison
+    lm.registerSettler(1, 'Alden', 'Miner', { [0]: 5 });
+
+    // Approve visitor into autonomous resident
+    const approved = vm.approveResident(visitor.unitId, lm);
+    expect(approved).not.toBeNull();
+    expect(approved?.status).toBe('resident');
+    expect(vm.getResidents().some((r) => r.unitId === visitor.unitId)).toBe(true);
+
+    // Recompute auto-labor with high mining demand: settler 1 gets mining, resident stays autonomous (off)
+    lm.recompute({ [LaborId.MINING]: 10, [LaborId.HAUL_GOODS]: 10 });
+    expect(lm.isLaborEnabled(1, LaborId.MINING)).toBe(true);
+    expect(lm.isLaborEnabled(visitor.unitId, LaborId.MINING)).toBe(false);
+    expect(lm.isLaborEnabled(visitor.unitId, LaborId.HAUL_GOODS)).toBe(false);
+
+    // Player LaborLock override ('on') IS accepted by the resident and persists across recompute
+    expect(lm.setLock(visitor.unitId, LaborId.MINING, 'on')).toBe(true);
+    expect(lm.isLaborEnabled(visitor.unitId, LaborId.MINING)).toBe(true);
+    lm.recompute({ [LaborId.MINING]: 10 });
+    expect(lm.isLaborEnabled(visitor.unitId, LaborId.MINING)).toBe(true);
+  });
+});
+
+
 

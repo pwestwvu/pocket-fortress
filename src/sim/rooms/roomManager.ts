@@ -10,6 +10,7 @@ import {
   MaterialId,
   OVERLAY_FURNITURE_BASE,
   OVERLAY_ZONE_BASE,
+  OVERLAY_ZONE_V2_BASE,
   type RoomGradeName,
   SpriteId,
   StockpileCategory,
@@ -58,9 +59,20 @@ export interface RoomZone {
   grade: RoomGradeName;
   ownerUnitId?: number;
   ownerName?: string;
+  openToVisitors?: boolean;
+  missingFurniture?: string[];
 }
 
 const NON_ENCLOSED_ZONES = new Set<ZoneKind>(['gather_zone', 'safe_zone', 'farm_plot']);
+const COMMUNITY_VISITOR_ZONES = new Set<ZoneKind>(['tavern', 'temple', 'guildhall']);
+
+const ZONE_REQUIRED_FURNITURE: Partial<Record<ZoneKind, readonly FurnitureKind[]>> = {
+  tavern: ['table', 'seat'],
+  temple: ['altar'],
+  guildhall: ['table', 'seat'],
+  office: ['table', 'seat'],
+  guardroom: ['cell_cage'],
+};
 
 export function isFurnitureKind(kind: string): kind is FurnitureKind {
   return (FURNITURE_KINDS as readonly string[]).includes(kind);
@@ -277,7 +289,10 @@ export class RoomManager {
     if (tiles.length === 0) return null;
 
     const kindIdx = ZONE_KINDS.indexOf(kind);
-    const zoneOverlay = OVERLAY_ZONE_BASE + (kindIdx >= 0 ? kindIdx : 0);
+    const zoneOverlay =
+      kindIdx >= 10
+        ? OVERLAY_ZONE_V2_BASE + (kindIdx - 10)
+        : OVERLAY_ZONE_BASE + (kindIdx >= 0 ? kindIdx : 0);
 
     for (const tIdx of tiles) {
       if (grid.overlay[tIdx] === 0) {
@@ -299,6 +314,8 @@ export class RoomManager {
       overlapped: false,
       score: 0,
       grade: 'Sparse',
+      openToVisitors: false,
+      missingFurniture: [],
     };
     this.zones.set(zone.id, zone);
     this.recomputeAllZones(grid, z);
@@ -316,7 +333,10 @@ export class RoomManager {
 
     for (const tIdx of zone.tiles) {
       const base = grid.overlay[tIdx] & 0x01ff;
-      if (base >= OVERLAY_ZONE_BASE && base < OVERLAY_ZONE_BASE + 10) {
+      if (
+        (base >= OVERLAY_ZONE_BASE && base < OVERLAY_ZONE_BASE + 10) ||
+        (base >= OVERLAY_ZONE_V2_BASE && base < OVERLAY_ZONE_V2_BASE + 10)
+      ) {
         grid.overlay[tIdx] = 0;
         const lx = tIdx % MAP_WIDTH;
         const ly = Math.floor((tIdx % (MAP_WIDTH * MAP_HEIGHT)) / MAP_WIDTH);
@@ -338,6 +358,58 @@ export class RoomManager {
       zone.ownerName = ownerName;
     }
     return true;
+  }
+
+  setZoneVisitorOpen(zoneId: number, open: boolean): boolean {
+    const zone = this.zones.get(zoneId);
+    if (!zone || !COMMUNITY_VISITOR_ZONES.has(zone.kind)) return false;
+    zone.openToVisitors = open;
+    return true;
+  }
+
+  getMissingFurnitureForZone(zone: RoomZone): string[] {
+    const required = ZONE_REQUIRED_FURNITURE[zone.kind];
+    if (!required || required.length === 0) return [];
+    const tileSet = new Set(zone.tiles);
+    const installedKinds = new Set<FurnitureKind>();
+    for (const f of this.furniture.values()) {
+      if (!f.installed || f.z !== zone.z) continue;
+      const fIdx = f.z * MAP_WIDTH * MAP_HEIGHT + f.y * MAP_WIDTH + f.x;
+      if (tileSet.has(fIdx)) {
+        installedKinds.add(f.kind);
+      }
+    }
+    const missing: string[] = [];
+    for (const kind of required) {
+      if (!installedKinds.has(kind)) {
+        missing.push(FURNITURE_META[kind].label);
+      }
+    }
+    return missing;
+  }
+
+  findPreferredSocialZone(
+    purpose: 'drink' | 'socialize' | 'pray' | 'study' = 'socialize'
+  ): RoomZone | undefined {
+    const all = Array.from(this.zones.values());
+    const pickBest = (kind: ZoneKind): RoomZone | undefined => {
+      const matching = all.filter((z) => z.kind === kind && z.tiles.length > 0);
+      if (matching.length === 0) return undefined;
+      matching.sort((a, b) => b.score - a.score || a.id - b.id);
+      return matching[0];
+    };
+
+    if (purpose === 'pray') {
+      return pickBest('temple');
+    }
+    if (purpose === 'study') {
+      return pickBest('guildhall') ?? pickBest('meeting_hall');
+    }
+    if (purpose === 'drink') {
+      return pickBest('tavern') ?? pickBest('dining_hall') ?? pickBest('meeting_hall');
+    }
+    // 'socialize': prefer tavern over meeting_hall
+    return pickBest('tavern') ?? pickBest('meeting_hall') ?? pickBest('dining_hall');
   }
 
   private isRoomBoundaryTile(grid: WorldGrid, x: number, y: number, z: number): boolean {
@@ -481,6 +553,7 @@ export class RoomManager {
 
       zone.score = Math.round(rawScore);
       zone.grade = getRoomGrade(zone.score);
+      zone.missingFurniture = this.getMissingFurnitureForZone(zone);
     }
   }
 
@@ -498,6 +571,8 @@ export class RoomManager {
       grade: z.grade,
       ownerUnitId: z.ownerUnitId,
       ownerName: z.ownerName,
+      openToVisitors: Boolean(z.openToVisitors),
+      missingFurniture: z.missingFurniture ?? this.getMissingFurnitureForZone(z),
     }));
   }
 

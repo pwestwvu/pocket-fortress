@@ -21,6 +21,7 @@ export interface SettlerLaborRecord {
   skills: Partial<Record<SkillIdValue, number>>;
   attrBonus: number;
   isSoldier?: boolean;
+  isResident?: boolean;
 }
 
 const EXCLUSIVE_TOOL_LABORS: readonly LaborIdValue[] = [
@@ -103,6 +104,38 @@ export class LaborManager {
       effective,
       skills: { ...skills },
       attrBonus,
+    });
+  }
+
+  registerResident(
+    unitId: number,
+    name: string,
+    role: string,
+    skills: Partial<Record<SkillIdValue, number>> = {},
+    attrBonus = 0
+  ): void {
+    const existing = this.records.get(unitId);
+    if (existing) {
+      existing.name = name;
+      existing.role = role;
+      existing.skills = { ...skills };
+      existing.attrBonus = attrBonus;
+      existing.isResident = true;
+      return;
+    }
+
+    const locks = createEmptyLocks('auto');
+    const effective = createEmptyEffective(false);
+    this.records.set(unitId, {
+      unitId,
+      name,
+      role,
+      equippedTool: null,
+      locks,
+      effective,
+      skills: { ...skills },
+      attrBonus,
+      isResident: true,
     });
   }
 
@@ -316,7 +349,7 @@ export class LaborManager {
       const candidates = list
         .filter((rec) => {
           if (rec.locks[meta.id] !== 'auto') return false;
-          if (rec.isSoldier) return false;
+          if (rec.isSoldier || rec.isResident) return false;
           if (this.hasDifferentExclusiveTool(rec, meta.id)) return false;
           if (isHauling && foodCorpseBacklog <= 25 && this.isSpecialist(rec)) {
             return false;

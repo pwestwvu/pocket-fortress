@@ -1044,7 +1044,7 @@ export const OverlayFlag = {
   MIASMA: 1 << 10,
 } as const;
 
-/** Reserved overlay base IDs: 100..116 (designations), 120..132 (stockpiles), 140..149 (zones), 150..169 (crops), 170..177 (workshops), 178 (trade_post), 180..195 (furniture), 200..202 (traps). */
+/** Reserved overlay base IDs: 100..116 (designations), 120..132 (stockpiles), 140..149 (zones), 150..169 (crops), 170..177 (workshops), 178 (trade_post), 180..195 (furniture), 200..202 (traps), 210..219 (v2.0 zones). */
 export const OVERLAY_DESIGNATION_BASE = 100;
 export const OVERLAY_STOCKPILE_BASE = 120;
 export const OVERLAY_ZONE_BASE = 140;
@@ -1053,6 +1053,7 @@ export const OVERLAY_WORKSHOP_BASE = 170;
 export const OVERLAY_TRADE_POST = 178;
 export const OVERLAY_FURNITURE_BASE = 180;
 export const OVERLAY_TRAP_BASE = 200;
+export const OVERLAY_ZONE_V2_BASE = 210;
 
 export function packOverlay(
   baseId: number,
