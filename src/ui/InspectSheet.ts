@@ -1,5 +1,6 @@
 import {
   ITEM_QUALITY_NAMES,
+  PERSONALITY_TRAITS,
   SKILL_RANK_NAMES,
   STRANGE_MOOD_LABELS,
 } from '../shared/constants';
@@ -161,6 +162,14 @@ export class InspectSheet {
       this.metaEl.textContent = `Task: ${target.task} (${target.x}, ${target.y}, ${zText}) · Mood: ${target.moodLabel}${tempStr}${breakStr}`;
 
       const detailParts: string[] = [];
+      if (target.officeLabel) {
+        detailParts.push(`Office: ${target.officeLabel}`);
+      }
+      if (target.residencyStatus && target.residencyStatus !== 'settler') {
+        detailParts.push(
+          `Status: ${target.residencyStatus.charAt(0).toUpperCase()}${target.residencyStatus.slice(1)}`
+        );
+      }
       const toolStr = target.equippedTool ?? 'None';
       const carryStr = target.carriedItem ?? 'Nothing';
       const laborStr =
@@ -168,6 +177,21 @@ export class InspectSheet {
           ? target.assignedLabors.join(', ')
           : 'Auto';
       detailParts.push(`Tool: ${toolStr} · Carrying: ${carryStr} · Labors: ${laborStr}`);
+
+      if (target.traits && target.traits.length > 0) {
+        const traitLabels = target.traits
+          .slice(0, 3)
+          .map((id) => PERSONALITY_TRAITS[id]?.label ?? id)
+          .join(', ');
+        detailParts.push(`Traits: ${traitLabels}`);
+      }
+      if (target.relationships && target.relationships.length > 0) {
+        const bondText = target.relationships
+          .slice(0, 2)
+          .map((r) => `${r.targetName} (${r.kind.replace('_', ' ')})`)
+          .join(', ');
+        detailParts.push(`Bonds: ${bondText}`);
+      }
 
       if (target.wounds && target.wounds.length > 0) {
         const woundText = target.wounds

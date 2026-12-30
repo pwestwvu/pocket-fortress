@@ -16,6 +16,7 @@ export interface ZoneModalCallbacks {
   onAssignOwner: (zoneId: number, unitId: number | null) => void;
   onSetFarmCrop: (plotId: number, season: SeasonName, cropId: CropId | 'fallow') => void;
   onDeleteZone: (zoneId: number) => void;
+  onSetVisitorOpen?: (zoneId: number, open: boolean) => void;
 }
 
 export class ZoneModal {
@@ -217,6 +218,44 @@ export class ZoneModal {
 
       ownerRow.append(ownerLabel, ownerSelect);
       card.appendChild(ownerRow);
+
+      const hasChecklist =
+        zone.kind === 'tavern' ||
+        zone.kind === 'temple' ||
+        zone.kind === 'guildhall' ||
+        zone.kind === 'office' ||
+        zone.kind === 'guardroom';
+      if (hasChecklist) {
+        const missing = zone.missingFurniture ?? [];
+        const furnRow = document.createElement('div');
+        furnRow.className = 'inspect-meta';
+        furnRow.setAttribute('data-testid', `zone-checklist-${zone.id}`);
+        furnRow.textContent =
+          missing.length > 0
+            ? `Missing furniture: ${missing.join(', ')}`
+            : '✓ Required furniture installed';
+        card.appendChild(furnRow);
+      }
+
+      const isCommunity =
+        zone.kind === 'tavern' || zone.kind === 'temple' || zone.kind === 'guildhall';
+      if (isCommunity && this.callbacks.onSetVisitorOpen) {
+        const visRow = document.createElement('div');
+        visRow.className = 'stockpile-stepper-row';
+        const visLabel = document.createElement('span');
+        visLabel.textContent = 'Open to Visitors';
+        const visBtn = document.createElement('button');
+        const isOpen = Boolean(zone.openToVisitors);
+        visBtn.className = isOpen ? 'btn-confirm' : 'btn-muted';
+        visBtn.textContent = isOpen ? '✓ Open' : 'Closed';
+        visBtn.setAttribute('data-testid', `zone-visitor-toggle-${zone.id}`);
+        visBtn.setAttribute('aria-pressed', isOpen ? 'true' : 'false');
+        visBtn.addEventListener('click', () => {
+          this.callbacks.onSetVisitorOpen?.(zone.id, !isOpen);
+        });
+        visRow.append(visLabel, visBtn);
+        card.appendChild(visRow);
+      }
 
       this.listEl.appendChild(card);
     }

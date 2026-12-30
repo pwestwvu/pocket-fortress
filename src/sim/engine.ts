@@ -20,6 +20,7 @@ import {
   MONTH_NAMES,
   MONTHS_PER_YEAR,
   MaterialId,
+  OFFICE_META,
   OVERLAY_DESIGNATION_BASE,
   PROTOCOL_VERSION,
   SEASON_NAMES,
@@ -99,7 +100,9 @@ import {
   type StockpileZone,
   overlayIdForStockpileMask,
 } from './stockpiles/stockpileManager';
+import { PoliticsManager, type PoliticsSettlerView } from './society/politicsManager';
 import { SocialManager } from './society/socialManager';
+import { VisitorManager } from './society/visitorManager';
 import { TradeManager } from './trade/tradeManager';
 import { WildlifeManager } from './wildlife/wildlifeManager';
 import { getTopSkillsForEntity } from './workshops/skillQuality';
@@ -147,6 +150,8 @@ export class SimEngine {
   readonly militaryManager = new MilitaryManager();
   readonly tradeManager = new TradeManager();
   readonly socialManager = new SocialManager();
+  readonly visitorManager = new VisitorManager();
+  readonly politicsManager = new PoliticsManager();
 
   private rng = new Mulberry32(1337);
   private socialRng = new Mulberry32(0x51a7c0de);
@@ -276,6 +281,8 @@ export class SimEngine {
     this.militaryManager.clear();
     this.tradeManager.clear();
     this.socialManager.clear();
+    this.visitorManager.clear();
+    this.politicsManager.clear();
     this.breachedCavernLayers.clear();
     this.laborDirty = true;
 
@@ -649,6 +656,67 @@ export class SimEngine {
     );
     this.laborDirty = false;
     this.metaDirty = true;
+    this.ensureInitialExpeditionLeader();
+  }
+
+  private ensureInitialExpeditionLeader(): void {
+    const leader = this.politicsManager.getOfficeHolder('expedition_leader');
+    const mayor = this.politicsManager.getOfficeHolder('mayor');
+    if (
+      (leader?.unitId === null || leader?.unitId === undefined) &&
+      (mayor?.unitId === null || mayor?.unitId === undefined)
+    ) {
+      const firstLiving = this.entities.find((e) => e.hpPct > 0);
+      if (firstLiving) {
+        this.politicsManager.assignOffice(
+          'expedition_leader',
+          firstLiving.id,
+          this.buildPoliticsSettlers(),
+          this.visitorManager,
+          this.tickCount
+        );
+      }
+    }
+  }
+
+  private getNextSocietyUnitId(): number {
+    let maxId = 0;
+    for (const e of this.entities) {
+      if (e.id > maxId) maxId = e.id;
+    }
+    for (const v of this.visitorManager.getVisitors()) {
+      if (v.unitId > maxId) maxId = v.unitId;
+    }
+    return maxId + 1;
+  }
+
+  private buildPoliticsSettlers(): PoliticsSettlerView[] {
+    const list: PoliticsSettlerView[] = this.entities.map((e) => ({
+      id: e.id,
+      name: e.name,
+      x: e.x,
+      y: e.y,
+      z: e.z,
+      hpPct: e.hpPct,
+      task: e.task,
+      isResident: false,
+    }));
+    for (const res of this.visitorManager.getResidents()) {
+      if (!list.some((s) => s.id === res.unitId)) {
+        const rec = this.visitorManager.getVisitor(res.unitId);
+        list.push({
+          id: res.unitId,
+          name: res.name,
+          x: rec?.x ?? 48,
+          y: rec?.y ?? 48,
+          z: rec?.z ?? this.surfaceZ,
+          hpPct: 100,
+          task: rec?.activity ?? 'Resident',
+          isResident: true,
+        });
+      }
+    }
+    return list;
   }
 
   handleCommand(cmd: SimCommand): WorkerOutMessage[] {
@@ -782,6 +850,8 @@ export class SimEngine {
         this.militaryManager.clear();
         this.tradeManager.clear();
         this.socialManager.clear();
+        this.visitorManager.clear();
+        this.politicsManager.clear();
         this.breachedCavernLayers.clear();
         this.laborDirty = true;
 
@@ -1186,6 +1256,12 @@ export class SimEngine {
       }
 
       case 'TRADE_ACTION': {
+        const caravanFaction = this.tradeManager.toSummary(
+          this.grid,
+          this.itemStore,
+          false
+        ).activeCaravan?.factionId;
+        const dipMod = this.politicsManager.getDiplomacyModifier(caravanFaction);
         this.tradeManager.handleAction(
           cmd.action,
           cmd.offerItemIds,
@@ -1193,8 +1269,49 @@ export class SimEngine {
           this.itemStore,
           this.alerts,
           this.tickCount,
-          (deltaMk) => this.workshopManager.addCreatedWealthMk(deltaMk)
+          (deltaMk) => this.workshopManager.addCreatedWealthMk(deltaMk),
+          dipMod
         );
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'RESOLVE_PETITION': {
+        const ok = this.politicsManager.resolvePetition(cmd.petitionId, cmd.decision, {
+          visitorManager: this.visitorManager,
+          laborManager: this.laborManager,
+          alerts: this.alerts,
+          tick: this.tickCount,
+        });
+        if (ok) {
+          this.laborDirty = true;
+        }
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'ISSUE_SENTENCE': {
+        this.politicsManager.issueSentence(cmd.caseId, cmd.sentence, {
+          tick: this.tickCount,
+          settlers: this.buildPoliticsSettlers(),
+          roomManager: this.roomManager,
+          needsMoodManager: this.needsMoodManager,
+          alerts: this.alerts,
+        });
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'ASSIGN_OFFICE': {
+        this.politicsManager.assignOffice(
+          cmd.officeId,
+          cmd.unitId,
+          this.buildPoliticsSettlers(),
+          this.visitorManager,
+          this.tickCount
+        );
+        return [this.flushFrameDelta(true)];
+      }
+
+      case 'SET_ZONE_VISITOR_OPEN': {
+        this.roomManager.setZoneVisitorOpen(cmd.zoneId, cmd.open);
         return [this.flushFrameDelta(true)];
       }
 
@@ -1215,16 +1332,27 @@ export class SimEngine {
       }
 
       case 'ENGRAVE_MEMORIAL': {
-        const undedicatedSlab = this.roomManager
-          .getFurniture()
-          .find(
-            (f) =>
-              f.installed &&
-              f.kind === 'memorial_slab' &&
-              !this.socialManager.isSlabDedicated(f.id)
-          );
-        if (undedicatedSlab) {
-          this.socialManager.dedicateMemorialSlab(undedicatedSlab.id, cmd.deceasedUnitId);
+        const slab =
+          cmd.furnitureId !== undefined
+            ? this.roomManager
+                .getFurniture()
+                .find(
+                  (f) =>
+                    f.id === cmd.furnitureId &&
+                    f.installed &&
+                    f.kind === 'memorial_slab' &&
+                    !this.socialManager.isSlabDedicated(f.id)
+                )
+            : this.roomManager
+                .getFurniture()
+                .find(
+                  (f) =>
+                    f.installed &&
+                    f.kind === 'memorial_slab' &&
+                    !this.socialManager.isSlabDedicated(f.id)
+                );
+        if (slab) {
+          this.socialManager.dedicateMemorialSlab(slab.id, cmd.deceasedUnitId);
         }
         return [this.flushFrameDelta(true)];
       }
@@ -1263,6 +1391,11 @@ export class SimEngine {
             military: this.militaryManager.serialize(),
             trade: this.tradeManager.serialize(),
             social: this.socialManager.serialize(),
+            society: {
+              social: this.socialManager.serialize(),
+              visitors: this.visitorManager.serialize(),
+              politics: this.politicsManager.serialize(),
+            },
             breachedCavernLayers: Array.from(this.breachedCavernLayers),
           },
           this.grid
@@ -1372,16 +1505,48 @@ export class SimEngine {
         this.tradeManager.restore(
           meta.trade as Parameters<TradeManager['restore']>[0]
         );
-        if (meta.social) {
+        const societyMeta = meta.society;
+        const socialData = societyMeta?.social ?? meta.social;
+        if (socialData) {
           this.socialManager.restore(
-            meta.social as Parameters<SocialManager['restore']>[0]
+            socialData as Parameters<SocialManager['restore']>[0]
           );
+          for (const e of this.entities) {
+            const traits = this.socialManager.getTraits(e.id);
+            if (traits.length === 3) {
+              this.needsMoodManager.setTraits(e.id, traits);
+            } else {
+              const assigned = this.socialManager.assignTraits(e.id, this.seed);
+              this.needsMoodManager.setTraits(e.id, assigned);
+            }
+          }
         } else {
           this.socialManager.clear();
           for (const e of this.entities) {
             const traits = this.socialManager.assignTraits(e.id, this.seed);
             this.needsMoodManager.setTraits(e.id, traits);
           }
+        }
+
+        if (societyMeta?.visitors) {
+          this.visitorManager.restore(
+            societyMeta.visitors as Parameters<VisitorManager['restore']>[0]
+          );
+          for (const res of this.visitorManager.getResidents()) {
+            const roleLabel = res.role.charAt(0).toUpperCase() + res.role.slice(1);
+            this.laborManager.registerResident(res.unitId, res.name, `Resident ${roleLabel}`);
+          }
+        } else {
+          this.visitorManager.clear();
+        }
+
+        if (societyMeta?.politics) {
+          this.politicsManager.restore(
+            societyMeta.politics as Parameters<PoliticsManager['restore']>[0]
+          );
+        } else {
+          this.politicsManager.clear();
+          this.ensureInitialExpeditionLeader();
         }
         this.breachedCavernLayers.clear();
         if (Array.isArray(meta.breachedCavernLayers)) {
@@ -1564,6 +1729,8 @@ export class SimEngine {
       this.onSettlerDeathBound
     );
 
+    const dipMod = this.politicsManager.getDiplomacyModifier();
+
     this.militaryManager.stepTick(
       this.grid,
       this.surfaceZ,
@@ -1585,7 +1752,8 @@ export class SimEngine {
         this.needsMoodManager.setAutoPauseModal(modal);
         this.paused = true;
         this.pauseReason = reason;
-      }
+      },
+      dipMod
     );
 
     this.tradeManager.stepTick(
@@ -1602,8 +1770,37 @@ export class SimEngine {
         this.paused = true;
         this.pauseReason = reason;
       },
-      (count) => this.spawnMigrantWave(count)
+      (count) => this.spawnMigrantWave(count),
+      dipMod
     );
+
+    this.visitorManager.stepVisitors({
+      tick: this.tickCount,
+      roomManager: this.roomManager,
+      socialManager: this.socialManager,
+      rng: this.socialRng,
+      nextUnitId: () => this.getNextSocietyUnitId(),
+      settlers: this.entities,
+      needsMoodManager: this.needsMoodManager,
+      onPetition: (petition) => {
+        this.politicsManager.addPetition(petition, this.alerts, (modal, reason) => {
+          this.needsMoodManager.setAutoPauseModal(modal);
+          this.paused = true;
+          this.pauseReason = reason;
+        });
+      },
+      onVisitorArrived: (visitor) => {
+        this.alerts.unshift({
+          id: `visitor-${this.tickCount}-${visitor.unitId}`,
+          tick: this.tickCount,
+          severity: 'info',
+          text: `${visitor.name} (${visitor.role} of ${visitor.factionName}) arrived.`,
+          x: visitor.x,
+          y: visitor.y,
+          z: visitor.z,
+        });
+      },
+    });
 
     for (const shade of this.socialManager.getShades()) {
       if (shade.buried || shade.memorialized) continue;
@@ -1648,6 +1845,21 @@ export class SimEngine {
       this.socialRng,
       this.alerts,
       {
+        onBrawl: (ev) => {
+          this.politicsManager.reportCrime({
+            kind: ev.crimeKind,
+            accusedUnitId: ev.accusedUnitId,
+            accusedName: ev.accusedName,
+            victimName: ev.victimName,
+            tick: ev.tick,
+            alerts: this.alerts,
+            onAutoPause: (modal, reason) => {
+              this.needsMoodManager.setAutoPauseModal(modal);
+              this.paused = true;
+              this.pauseReason = reason;
+            },
+          });
+        },
         onShadeHaunting: (shade) => {
           this.needsMoodManager.setAutoPauseModal({
             hook: 'SHADE_HAUNTING',
@@ -1669,6 +1881,24 @@ export class SimEngine {
       }
       v._entity.task = v.task;
     }
+
+    this.politicsManager.stepPolitics({
+      tick: this.tickCount,
+      settlers: this.buildPoliticsSettlers(),
+      createdWealthMk: this.workshopManager.getCreatedWealthMk(),
+      socialManager: this.socialManager,
+      visitorManager: this.visitorManager,
+      roomManager: this.roomManager,
+      needsMoodManager: this.needsMoodManager,
+      rng: this.socialRng,
+      alerts: this.alerts,
+      laborManager: this.laborManager,
+      onAutoPause: (modal, reason) => {
+        this.needsMoodManager.setAutoPauseModal(modal);
+        this.paused = true;
+        this.pauseReason = reason;
+      },
+    });
 
     let digCount = 0;
     for (const j of this.jobManager.getJobs()) {
@@ -2380,6 +2610,8 @@ export class SimEngine {
           topSkills: getTopSkillsForEntity(e.skills, mental.skillXp, 4),
           traits: this.socialManager.getTraits(e.id),
           relationships: this.socialManager.getRelationships(e.id),
+          officeLabel: this.politicsManager.getOfficeLabelForUnit(e.id),
+          residencyStatus: 'settler',
           entityKind: 'settler',
           bloodPct: this.combatManager.getBloodPct(e.id),
           wounds: this.combatManager.getWoundSummaries(e.id),
@@ -2743,11 +2975,22 @@ export class SimEngine {
         ? stockpiles?.find((z) => z.id === this.selectedStockpileId) ?? null
         : null;
 
+    const brokerHolder = includeSnapshot
+      ? this.politicsManager.getOfficeHolder('broker')
+      : undefined;
+    const bookkeeperHolder = includeSnapshot
+      ? this.politicsManager.getOfficeHolder('bookkeeper')
+      : undefined;
     const hasAppraiser = includeSnapshot
-      ? this.entities.some(
-          (e) => e.hpPct > 0 && (e.skills?.[SkillId.APPRAISAL] ?? 0) > 0
-        )
+      ? brokerHolder?.unitId !== null && brokerHolder?.unitId !== undefined
+        ? true
+        : bookkeeperHolder?.unitId !== null && bookkeeperHolder?.unitId !== undefined
+          ? true
+          : this.entities.some(
+              (e) => e.hpPct > 0 && (e.skills?.[SkillId.APPRAISAL] ?? 0) > 0
+            )
       : false;
+    const dipMod = includeSnapshot ? this.politicsManager.getDiplomacyModifier() : 0;
 
     const snapshot: UiSnapshot | undefined = includeSnapshot
       ? {
@@ -2790,9 +3033,26 @@ export class SimEngine {
           squads: this.militaryManager.getSquads(),
           safeZoneAlert: this.militaryManager.isSafeZoneAlert(),
           combatLog: this.combatManager.getCombatLog(),
-          trade: this.tradeManager.toSummary(this.grid, this.itemStore, hasAppraiser),
+          trade: this.tradeManager.toSummary(this.grid, this.itemStore, hasAppraiser, dipMod),
           wildlifeCount: animals.length,
           raiderCount: raiders.length,
+          society: {
+            offices: this.politicsManager.getOffices(),
+            mandates: this.politicsManager.getMandates(),
+            petitions: this.politicsManager.getPetitions(),
+            crimes: this.politicsManager.getCrimes(),
+            visitors: this.visitorManager.getVisitors(),
+            shades: this.socialManager.getShades(),
+            notableBonds: this.socialManager.getNotableBonds(),
+            chronicle: this.politicsManager.getChronicle(),
+            unrest: this.politicsManager.getUnrest(),
+            diplomacyModifier: dipMod,
+            mayorElectionEligible:
+              this.entities.filter((e) => e.hpPct > 0).length +
+                this.visitorManager.getResidents().length >=
+              OFFICE_META.mayor.minPopulation,
+            hasGuardroomCell: this.politicsManager.hasGuardroomCell(this.roomManager),
+          },
         }
       : undefined;
 

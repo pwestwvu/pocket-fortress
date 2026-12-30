@@ -64,6 +64,7 @@ const SUBTOOLS_BY_MODE: Record<Exclude<ToolMode, 'look'>, SubToolDef[]> = {
     { id: 'standing', label: 'Standing' },
     { id: 'kitchen', label: 'Kitchen' },
     { id: 'labors', label: 'Labors' },
+    { id: 'society', label: 'Society' },
   ],
   military: [
     { id: 'squads', label: 'Squads' },

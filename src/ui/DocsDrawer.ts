@@ -7,6 +7,7 @@ export type GuideSectionId =
   | 'labors'
   | 'farming'
   | 'military'
+  | 'society'
   | 'tips';
 
 export interface GuideSectionDef {
@@ -224,6 +225,32 @@ export const GUIDE_SECTIONS: readonly GuideSectionDef[] = [
       {
         heading: 'Portable .pfsave Backups',
         text: 'Safari and Home Screen PWA storage are isolated on iOS. Use Saves → Export .pfsave to download a timestamped backup you can import anywhere.',
+      },
+    ],
+  },
+  {
+    id: 'society',
+    testId: 'guide-sec-society',
+    label: 'Society & Politics',
+    title: 'Society, Visitors, Offices & Justice',
+    summary:
+      'Manage your colony’s living social web, welcome allied visitors, seat civic offices, and adjudicate petitions and justice.',
+    bullets: [
+      {
+        heading: 'Personalities, Bonds & Shades',
+        text: 'Each settler has 3 traits that shape social bonds, rivalries, and grief. Bury fallen settlers in a Tomb or engrave a Memorial Slab to lay Restless Shades to rest.',
+      },
+      {
+        heading: 'Taverns, Temples & Guildhalls',
+        text: 'Designate community zones in Zone mode and toggle Open to Visitors in Manage Zones to attract bards, pilgrims, and scholars who may petition to stay as autonomous residents.',
+      },
+      {
+        heading: 'Offices, Nobles & Mandates',
+        text: 'Open Orders → Society to appoint a Trade Broker, Bookkeeper, or Captain of the Guard. At Pop ≥ 20, settlers elect a Mayor; meet their room demands and fulfill mandates.',
+      },
+      {
+        heading: 'Petitions & Player-Chosen Justice',
+        text: 'Approve, Defer, or Reject petitions and sentence reported crimes with a Reprimand, Fine, or Stockade (requires a Guardroom with an installed Stockade Cage).',
       },
     ],
   },

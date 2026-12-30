@@ -28,6 +28,7 @@ import { LaborModal } from './LaborModal';
 import { MagnifierLoupe } from './MagnifierLoupe';
 import { MilitaryModal } from './MilitaryModal';
 import { SaveModal } from './SaveModal';
+import { SocietyModal } from './SocietyModal';
 import { StockpileModal } from './StockpileModal';
 import { SubToolFlyout } from './SubToolFlyout';
 import { TopBar } from './TopBar';
@@ -72,6 +73,7 @@ export class AppShell {
   private zoneModal: ZoneModal;
   private militaryModal: MilitaryModal;
   private tradeModal: TradeModal;
+  private societyModal: SocietyModal;
   private autoPauseModal: AutoPauseModal;
   private homeScreen: HomeScreen;
 
@@ -312,6 +314,29 @@ export class AppShell {
         void this.audio.play('cancel');
         this.postCommand({ type: 'DELETE_ZONE', zoneId });
       },
+      onSetVisitorOpen: (zoneId, open) => {
+        void this.audio.play('tap');
+        this.postCommand({ type: 'SET_ZONE_VISITOR_OPEN', zoneId, open });
+      },
+    });
+
+    this.societyModal = new SocietyModal({
+      onAssignOffice: (officeId, unitId) => {
+        void this.audio.play('confirm');
+        this.postCommand({ type: 'ASSIGN_OFFICE', officeId, unitId });
+      },
+      onResolvePetition: (petitionId, decision) => {
+        void this.audio.play(decision === 'approve' ? 'confirm' : 'tap');
+        this.postCommand({ type: 'RESOLVE_PETITION', petitionId, decision });
+      },
+      onIssueSentence: (caseId, sentence) => {
+        void this.audio.play('confirm');
+        this.postCommand({ type: 'ISSUE_SENTENCE', caseId, sentence });
+      },
+      onEngraveMemorial: (deceasedUnitId) => {
+        void this.audio.play('confirm');
+        this.postCommand({ type: 'ENGRAVE_MEMORIAL', deceasedUnitId });
+      },
     });
 
     this.militaryModal = new MilitaryModal({
@@ -532,6 +557,8 @@ export class AppShell {
           this.workshopModal.show(this.snapshot, 'standing');
         } else if (subTool === 'kitchen') {
           this.workshopModal.show(this.snapshot, 'kitchen');
+        } else if (subTool === 'society') {
+          this.societyModal.show(this.snapshot);
         }
         return;
       }
@@ -818,6 +845,7 @@ export class AppShell {
       this.zoneModal.el,
       this.militaryModal.el,
       this.tradeModal.el,
+      this.societyModal.el,
       this.autoPauseModal.el
     );
 
@@ -1210,6 +1238,7 @@ export class AppShell {
     this.zoneModal.update(effectiveSnap);
     this.militaryModal.update(effectiveSnap);
     this.tradeModal.update(effectiveSnap);
+    this.societyModal.update(effectiveSnap);
     if (!this.homeScreen.isOpen()) {
       this.autoPauseModal.update(effectiveSnap.autoPauseModal);
     }

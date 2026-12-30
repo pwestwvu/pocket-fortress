@@ -1188,6 +1188,168 @@ describe('v2.0 Task 4: Leadership, Nobles, Mandates, Mild Diplomacy & Player-Cho
   });
 });
 
+import { SimEngine } from '../../src/sim/engine';
+import { decodeSimSave, encodeSimSave } from '../../src/sim/serialization';
+
+describe('v2.0 Task 5: SimEngine Society Integration, PFSTATE2 Persistence & v1.5 Hydration', () => {
+  it('populates UiSnapshot.society, InspectInfo society fields, and meets < 8 ms tick budget on 96x96x72 fortress', () => {
+    const engine = new SimEngine(4242);
+    engine.initWorld(4242, 'fortress');
+
+    // Step 120 ticks and verify average tick budget < 8 ms
+    engine.handleCommand({ type: 'STEP_TICKS', count: 120 });
+    const delta = engine.flushFrameDelta(true);
+    const snap = delta.snapshot!;
+
+    expect(snap.society).toBeDefined();
+    expect(snap.society!.offices.length).toBe(6);
+    const leader = snap.society!.offices.find((o) => o.officeId === 'expedition_leader');
+    expect(leader?.unitId).not.toBeNull();
+    expect(snap.perf.avgTickMs).toBeLessThan(8);
+
+    // Inspect a living settler and verify traits, relationships, officeLabel, residencyStatus
+    const leaderUnit = engine.handleCommand({
+      type: 'INSPECT_AT',
+      x: 48,
+      y: 48,
+      z: engine.getSurfaceZ(),
+    });
+    expect(leaderUnit.length).toBeGreaterThan(0);
+
+    // Explicitly assign broker to unit 2 and inspect unit 2 at its coordinates
+    engine.handleCommand({ type: 'ASSIGN_OFFICE', officeId: 'broker', unitId: 2 });
+    const unit2Snap = engine.flushFrameDelta(true).snapshot!;
+    expect(unit2Snap.society!.offices.find((o) => o.officeId === 'broker')?.unitId).toBe(2);
+
+    const settler2 = unit2Snap.settlers?.find((s) => s.unitId === 2);
+    expect(settler2).toBeDefined();
+    // Directly test inspect on settler 2 via engine state
+    const frameAfterInspect = engine.handleCommand({
+      type: 'INSPECT_AT',
+      x: (engine as unknown as { entities: Array<{ id: number; x: number; y: number; z: number }> }).entities[1].x,
+      y: (engine as unknown as { entities: Array<{ id: number; x: number; y: number; z: number }> }).entities[1].y,
+      z: (engine as unknown as { entities: Array<{ id: number; x: number; y: number; z: number }> }).entities[1].z,
+    });
+    const inspDelta = frameAfterInspect.find((m) => m.type === 'FRAME_DELTA');
+    if (inspDelta && inspDelta.type === 'FRAME_DELTA' && inspDelta.snapshot?.inspected?.kind === 'entity') {
+      expect(inspDelta.snapshot.inspected.traits?.length).toBe(3);
+      expect(inspDelta.snapshot.inspected.residencyStatus).toBe('settler');
+      expect(inspDelta.snapshot.inspected.officeLabel).toBe('Trade Broker');
+    }
+  });
+
+  it('handles RESOLVE_PETITION, ISSUE_SENTENCE, ASSIGN_OFFICE, SET_ZONE_VISITOR_OPEN, ENGRAVE_MEMORIAL and includes residents', () => {
+    const engine = new SimEngine(777);
+    engine.initWorld(777, 'm0_diorama');
+
+    // Create a tavern zone and open it to visitors
+    engine.handleCommand({
+      type: 'CREATE_ZONE',
+      kind: 'tavern',
+      rect: { x0: 46, y0: 46, x1: 50, y1: 50 },
+      z: engine.getSurfaceZ(),
+    });
+    let snap = engine.flushFrameDelta(true).snapshot!;
+    const tavern = snap.zones?.find((z) => z.kind === 'tavern');
+    expect(tavern).toBeDefined();
+
+    engine.handleCommand({
+      type: 'SET_ZONE_VISITOR_OPEN',
+      zoneId: tavern!.id,
+      open: true,
+    });
+    snap = engine.flushFrameDelta(true).snapshot!;
+    expect(snap.zones?.find((z) => z.id === tavern!.id)?.openToVisitors).toBe(true);
+
+    // Step ticks so a visitor arrives and submits a residency petition
+    engine.handleCommand({ type: 'STEP_TICKS', count: 300 });
+    snap = engine.flushFrameDelta(true).snapshot!;
+    expect(snap.society!.visitors.length).toBeGreaterThanOrEqual(1);
+    const residencyPet = snap.society!.petitions.find((p) => p.kind === 'visitor_residency');
+    expect(residencyPet).toBeDefined();
+
+    // Approve residency -> resident should be assignable to an office (bookkeeper)
+    engine.handleCommand({
+      type: 'RESOLVE_PETITION',
+      petitionId: residencyPet!.id,
+      decision: 'approve',
+    });
+    snap = engine.flushFrameDelta(true).snapshot!;
+    const resident = snap.society!.visitors.find((v) => v.status === 'resident');
+    expect(resident).toBeDefined();
+
+    engine.handleCommand({
+      type: 'ASSIGN_OFFICE',
+      officeId: 'bookkeeper',
+      unitId: resident!.unitId,
+    });
+    snap = engine.flushFrameDelta(true).snapshot!;
+    expect(snap.society!.offices.find((o) => o.officeId === 'bookkeeper')?.unitId).toBe(
+      resident!.unitId
+    );
+
+    // Step a tick to verify resident office holder is NOT vacated by stepPolitics
+    engine.handleCommand({ type: 'STEP_TICKS', count: 5 });
+    snap = engine.flushFrameDelta(true).snapshot!;
+    expect(snap.society!.offices.find((o) => o.officeId === 'bookkeeper')?.unitId).toBe(
+      resident!.unitId
+    );
+
+    // Report a crime via politicsManager and issue a sentence via ISSUE_SENTENCE command
+    const crime = engine.politicsManager.reportCrime({
+      kind: 'tavern_brawl',
+      accusedUnitId: resident!.unitId,
+      accusedName: resident!.name,
+      tick: engine.getTick(),
+      alerts: [],
+    });
+    engine.handleCommand({
+      type: 'ISSUE_SENTENCE',
+      caseId: crime.id,
+      sentence: 'reprimand',
+    });
+    snap = engine.flushFrameDelta(true).snapshot!;
+    const resolvedCrime = snap.society!.crimes.find((c) => c.id === crime.id);
+    expect(resolvedCrime?.status).toBe('resolved');
+    expect(resolvedCrime?.sentence).toBe('reprimand');
+  });
+
+  it('round-trips society state through REQUEST_SAVE/LOAD_SAVE and hydrates legacy v1.5 PFSTATE2 saves', () => {
+    const engine = new SimEngine(909);
+    engine.initWorld(909, 'm0_diorama');
+    engine.handleCommand({ type: 'ASSIGN_OFFICE', officeId: 'broker', unitId: 3 });
+    engine.handleCommand({ type: 'STEP_TICKS', count: 30 });
+
+    const saveOut = engine.handleCommand({ type: 'REQUEST_SAVE', slotId: 'slot_1' });
+    const saveMsg = saveOut.find((m) => m.type === 'SAVE_EXPORT');
+    expect(saveMsg).toBeDefined();
+    if (!saveMsg || saveMsg.type !== 'SAVE_EXPORT') return;
+
+    // 1. Round-trip v2.0 save
+    const loadedEngine = new SimEngine(1);
+    loadedEngine.handleCommand({ type: 'LOAD_SAVE', buffer: saveMsg.compressedBuffer.slice(0) });
+    const loadedSnap = loadedEngine.flushFrameDelta(true).snapshot!;
+    expect(loadedSnap.society?.offices.find((o) => o.officeId === 'broker')?.unitId).toBe(3);
+
+    // 2. Simulate legacy v1.5 PFSTATE2 save (lacking meta.society and meta.social)
+    const decoded = decodeSimSave(saveMsg.compressedBuffer);
+    const legacyMeta = { ...decoded.meta };
+    delete legacyMeta.society;
+    delete legacyMeta.social;
+    const legacyBuffer = encodeSimSave(legacyMeta, engine.grid).buffer as ArrayBuffer;
+
+    const hydratedEngine = new SimEngine(1);
+    hydratedEngine.handleCommand({ type: 'LOAD_SAVE', buffer: legacyBuffer });
+    const hydratedSnap = hydratedEngine.flushFrameDelta(true).snapshot!;
+
+    expect(hydratedSnap.society).toBeDefined();
+    expect(hydratedSnap.society!.offices.find((o) => o.officeId === 'expedition_leader')?.unitId).not.toBeNull();
+    // Every settler should have 3 deterministic traits assigned
+    expect(hydratedEngine.socialManager.getTraits(1).length).toBe(3);
+  });
+});
+
+
 
 
 

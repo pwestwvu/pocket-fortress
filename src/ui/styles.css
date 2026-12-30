@@ -2043,4 +2043,58 @@ button:active {
   font-weight: 600;
 }
 
+/* v2.0 Society & Politics Modal */
+.society-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.society-tabs .docs-tab-btn {
+  min-height: 44px;
+  min-width: 44px;
+  flex: 1 1 auto;
+}
+
+.society-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.society-section-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--db-amber);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 6px;
+}
+
+.society-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.society-action-btn,
+.society-select,
+.zone-modal button,
+.zone-modal select {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.society-badge-ok {
+  color: var(--db-emerald);
+  font-weight: 600;
+}
+
+.society-badge-warn {
+  color: var(--db-coral);
+  font-weight: 600;
+}
+
+
 

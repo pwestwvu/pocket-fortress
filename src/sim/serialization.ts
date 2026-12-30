@@ -92,6 +92,11 @@ export interface SimSaveMetadata {
   military?: unknown;
   trade?: unknown;
   social?: unknown;
+  society?: {
+    social?: unknown;
+    visitors?: unknown;
+    politics?: unknown;
+  };
   breachedCavernLayers?: number[];
 }
 
