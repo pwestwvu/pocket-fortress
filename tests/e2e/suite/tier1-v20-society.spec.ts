@@ -83,10 +83,9 @@ test.describe('Tier 1 — v2.0 Living Society, Visitors, Politics & Justice', ()
     const optionsCount = await brokerSelect.locator('option').count();
     expect(optionsCount).toBeGreaterThan(1);
     const secondValue = await brokerSelect.locator('option').nth(1).getAttribute('value');
-    if (secondValue) {
-      await brokerSelect.selectOption(secondValue);
-      await expect(brokerSelect).toHaveValue(secondValue);
-    }
+    expect(secondValue).toBeTruthy();
+    await brokerSelect.selectOption(secondValue!);
+    await expect(brokerSelect).toHaveValue(secondValue!);
 
     // Switch to Petitions & Justice tab
     await tabPetitions.click();
@@ -160,6 +159,14 @@ test.describe('Tier 1 — v2.0 Living Society, Visitors, Politics & Justice', ()
     expect(modalText).toContain('Guardroom');
 
     // Verify furniture checklist and Open to Visitors toggle on community zones
+    const checklists = zoneModal.locator('[data-testid^="zone-checklist-"]');
+    const checklistCount = await checklists.count();
+    expect(checklistCount).toBeGreaterThanOrEqual(4); // Tavern, Temple, Office, Guardroom
+    for (let i = 0; i < checklistCount; i++) {
+      const checklistText = (await checklists.nth(i).textContent()) ?? '';
+      expect(checklistText).toMatch(/Missing furniture:|✓ Required furniture installed/);
+    }
+
     const visitorToggles = zoneModal.locator('[data-testid^="zone-visitor-toggle-"]');
     const toggleCount = await visitorToggles.count();
     expect(toggleCount).toBeGreaterThanOrEqual(2); // Tavern + Temple
@@ -178,9 +185,13 @@ test.describe('Tier 1 — v2.0 Living Society, Visitors, Politics & Justice', ()
     guards.assertNoErrors();
   });
 
-  test('InspectSheet displays settler personality Traits', async ({ page }) => {
+  test('InspectSheet displays settler personality Traits and social Bonds', async ({ page }) => {
+    test.setTimeout(45_000);
     const guards = attachErrorGuards(page);
     const canvas = await gotoFortress(page);
+
+    // Let sim advance >= 5 ticks at 1x speed so nearby off-shift settlers socialize and form bonds
+    await page.waitForTimeout(800);
 
     await page.getByTestId('pause-btn').click();
     await page.getByTestId('z-surface').click();
@@ -195,11 +206,12 @@ test.describe('Tier 1 — v2.0 Living Society, Visitors, Politics & Justice', ()
     const inspectSheet = page.getByTestId('inspect-sheet');
     const inspectLaborsBtn = page.getByTestId('inspect-labors-btn');
     const inspectCloseBtn = page.getByTestId('inspect-close');
+    const isLandscape = (page.viewportSize()?.width ?? 0) > (page.viewportSize()?.height ?? 0);
 
     const offsets: Array<[number, number]> = [];
-    for (let r = 0; r <= 96; r += 32) {
+    for (let r = 0; r <= 128; r += 32) {
       for (let dy = -64; dy <= 64; dy += 32) {
-        for (let dx = -96; dx <= 96; dx += 32) {
+        for (let dx = -128; dx <= 128; dx += 32) {
           if (Math.max(Math.abs(dx), Math.abs(dy)) === r) {
             offsets.push([dx, dy]);
           }
@@ -211,11 +223,17 @@ test.describe('Tier 1 — v2.0 Living Society, Visitors, Politics & Justice', ()
       if (await inspectSheet.evaluate((el) => el.classList.contains('open'))) {
         await inspectCloseBtn.click();
         await expect(inspectSheet).not.toHaveClass(/open/);
+        if (isLandscape && ox > 32) {
+          await page.waitForTimeout(220);
+        }
       }
       await page.mouse.click(cx + ox, cy + oy);
-      await page.waitForTimeout(40);
+      await page.waitForTimeout(60);
       if (await inspectLaborsBtn.isVisible().catch(() => false)) {
-        break;
+        const text = (await page.getByTestId('inspect-details').textContent()) ?? '';
+        if (text.includes('Bonds:')) {
+          break;
+        }
       }
     }
 
@@ -223,7 +241,8 @@ test.describe('Tier 1 — v2.0 Living Society, Visitors, Politics & Justice', ()
     await expect(inspectLaborsBtn).toBeVisible();
     const detailsText = (await page.getByTestId('inspect-details').textContent()) ?? '';
     expect(detailsText).toContain('Traits:');
-    await assertNoHorizontalOverflow(page, 'InspectSheet (Settler Traits)');
+    expect(detailsText).toContain('Bonds:');
+    await assertNoHorizontalOverflow(page, 'InspectSheet (Settler Traits & Bonds)');
 
     await inspectCloseBtn.click();
     await expect(inspectSheet).not.toHaveClass(/open/);
