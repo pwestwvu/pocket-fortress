@@ -477,16 +477,29 @@ export class PoliticsManager {
     });
 
     const broker = this.offices.get('broker');
-    const accusedId = offender?.unitId ?? broker?.unitId ?? 1;
-    const accusedName = offender?.unitName ?? broker?.unitName ?? 'Fortress Trade';
-    this.reportCrime({
-      kind: 'mandate_breach',
-      accusedUnitId: accusedId,
-      accusedName,
-      tick,
-      alerts,
-      onAutoPause,
-    });
+    const mayor = this.offices.get('mayor');
+    const leader = this.offices.get('expedition_leader');
+    const accountable =
+      offender ??
+      (broker?.unitId !== null && broker?.unitId !== undefined
+        ? { unitId: broker.unitId, unitName: broker.unitName ?? 'Trade Broker' }
+        : mayor?.unitId !== null && mayor?.unitId !== undefined
+          ? { unitId: mayor.unitId, unitName: mayor.unitName ?? 'Elected Mayor' }
+          : leader?.unitId !== null && leader?.unitId !== undefined
+            ? { unitId: leader.unitId, unitName: leader.unitName ?? 'Expedition Leader' }
+            : undefined);
+    if (accountable) {
+      this.reportCrime({
+        kind: 'mandate_breach',
+        accusedUnitId: accountable.unitId,
+        accusedName: accountable.unitName,
+        tick,
+        alerts,
+        onAutoPause,
+      });
+    } else {
+      this.pushChronicle(`Unattributed mandate breach (${m.label}) increased settlement unrest.`);
+    }
   }
 
   addPetition(
@@ -723,8 +736,14 @@ export class PoliticsManager {
           severity: 'warn',
           text: `Justice case for ${c.accusedName} cancelled (${reason}).`,
         });
-        if (captain && captain.task.startsWith('Enforcing')) {
+        if (
+          captain &&
+          (captain.task.startsWith('Arresting ') || captain.task.startsWith('Escorting '))
+        ) {
           captain.task = 'Idle';
+        }
+        if (accused && accused.task === 'Escorted to Stockade') {
+          accused.task = 'Idle';
         }
         continue;
       }

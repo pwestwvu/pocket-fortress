@@ -964,8 +964,7 @@ describe('v2.0 Task 4: Leadership, Nobles, Mandates, Mild Diplomacy & Player-Cho
     expect(pm.getCrimes().find((c) => c.id === c2.id)?.sentence).toBe('stockade');
     expect(pm.getCrimes().find((c) => c.id === c2.id)?.status).toBe('enforcing');
 
-    // Accused dies mid-arrest
-    settlers[4].hpPct = 0;
+    // Step 1 tick so Captain enters 'Arresting ...' state, then accused dies mid-arrest
     pm.stepPolitics({
       tick: 52,
       settlers,
@@ -977,7 +976,21 @@ describe('v2.0 Task 4: Leadership, Nobles, Mandates, Mild Diplomacy & Player-Cho
       rng,
       alerts,
     });
+    expect(settlers[1].task).toContain('Arresting');
+    settlers[4].hpPct = 0;
+    pm.stepPolitics({
+      tick: 53,
+      settlers,
+      createdWealthMk: 1000,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+    });
     expect(pm.getCrimes().find((c) => c.id === c2.id)?.status).toBe('cancelled');
+    expect(settlers[1].task).toBe('Idle');
 
     // Serialize / restore round-trip
     const saved = pm.serialize();
@@ -986,6 +999,192 @@ describe('v2.0 Task 4: Leadership, Nobles, Mandates, Mild Diplomacy & Player-Cho
     expect(restored.getCrimes()).toEqual(pm.getCrimes());
     expect(restored.getMandates()).toEqual(pm.getMandates());
     expect(restored.getDiplomacyModifier()).toEqual(pm.getDiplomacyModifier());
+  });
+
+  it('checks Mayor Bedroom/Dining Hall demands, reprimand sentencing, Captain death mid-arrest, resolvePetition, and export_ban expiration fulfillment', () => {
+    const grid = makeFlatGrid(10);
+    const rm = new RoomManager();
+    const sm = new SocialManager();
+    const vm = new VisitorManager();
+    const lm = new LaborManager();
+    const needs = new NeedsMoodManager();
+    const pm = new PoliticsManager();
+    const rng = new Mulberry32(4343);
+    const alerts: UiAlert[] = [];
+    const settlers = makeSettlers(20, 10);
+
+    pm.stepPolitics({
+      tick: 1,
+      settlers,
+      createdWealthMk: 2000,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+    });
+
+    const mayor = pm.getOfficeHolder('mayor')!;
+    expect(mayor.unitId).not.toBeNull();
+    pm.checkNobleDemands(rm, needs, 10);
+    expect(pm.getOfficeHolder('mayor')?.unmetDemands).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Office'),
+        expect.stringContaining('Bedroom'),
+        expect.stringContaining('Dining'),
+      ])
+    );
+
+    // Provide Mayor with qualifying Office (Tidy+), Bedroom (Tidy+), and Dining Hall (Modest+)
+    const makeOwnedRoom = (
+      kind: 'office' | 'bedroom' | 'dining_hall',
+      x0: number,
+      y0: number,
+      furnValue: number
+    ) => {
+      const z = rm.createZone(grid, kind, { x0, y0, x1: x0 + 5, y1: y0 + 5 }, 10)!;
+      const f = rm.placeFurnitureBlueprint(grid, 'statue', x0 + 1, y0 + 1, 10)!;
+      f.installed = true;
+      f.valueMk = furnValue;
+      rm.recomputeAllZones(grid, 10);
+      rm.assignOwner(z.id, mayor.unitId!, mayor.unitName!);
+    };
+    makeOwnedRoom('office', 10, 10, 500);
+    makeOwnedRoom('bedroom', 20, 10, 500);
+    makeOwnedRoom('dining_hall', 30, 10, 250);
+    pm.checkNobleDemands(rm, needs, 20);
+    expect(pm.getOfficeHolder('mayor')?.demandsMet).toBe(true);
+    expect(pm.getOfficeHolder('mayor')?.unmetDemands).toEqual([]);
+
+    // export_ban expiration fulfillment (surviving past deadlineTick without exporting)
+    const ban = pm.issueMandate({
+      kind: 'export_ban',
+      issuerOffice: 'mayor',
+      issuerName: mayor.unitName!,
+      label: 'Ban Gem Exports',
+      targetKind: 'gem',
+      requiredCount: 1,
+      deadlineTick: 50,
+    });
+    const dipBefore = pm.getDiplomacyModifier();
+    pm.stepPolitics({
+      tick: 50,
+      settlers,
+      createdWealthMk: 2000,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+    });
+    expect(pm.getMandates().find((m) => m.id === ban.id)?.status).toBe('fulfilled');
+    expect(pm.getDiplomacyModifier()).toBeGreaterThan(dipBefore);
+
+    // resolvePetition: defer, approve (with VisitorManager residency handoff), reject
+    const tavern = rm.createZone(grid, 'tavern', { x0: 40, y0: 40, x1: 43, y1: 43 }, 10)!;
+    rm.setZoneVisitorOpen(tavern.id, true);
+    let nextId = 700;
+    const visitorPetitions: Array<Omit<PetitionSummary, 'id' | 'status'>> = [];
+    for (let t = 51; t <= 250; t++) {
+      vm.stepVisitors({
+        tick: t,
+        roomManager: rm,
+        socialManager: sm,
+        rng,
+        nextUnitId: () => nextId++,
+        onPetition: (p) => visitorPetitions.push(p),
+      });
+    }
+    expect(visitorPetitions.length).toBeGreaterThanOrEqual(1);
+    const p1 = pm.addPetition(visitorPetitions[0], alerts);
+    expect(pm.resolvePetition(p1.id, 'defer')).toBe(true);
+    expect(pm.getPetitions().find((p) => p.id === p1.id)?.status).toBe('deferred');
+    expect(
+      pm.resolvePetition(p1.id, 'approve', { visitorManager: vm, laborManager: lm, alerts, tick: 251 })
+    ).toBe(true);
+    expect(pm.getPetitions().find((p) => p.id === p1.id)?.status).toBe('approved');
+    expect(vm.isResident(p1.proposerUnitId!)).toBe(true);
+
+    const p2 = pm.addPetition(
+      {
+        kind: 'build_temple',
+        proposerName: 'Settler 3',
+        proposerUnitId: 3,
+        title: 'Build a Temple',
+        detail: 'Citizens wish for a temple.',
+        arrivalTick: 252,
+      },
+      alerts
+    );
+    expect(pm.resolvePetition(p2.id, 'reject')).toBe(true);
+    expect(pm.getPetitions().find((p) => p.id === p2.id)?.status).toBe('rejected');
+
+    // Reprimand sentencing & Captain dying mid-arrest
+    pm.assignOffice('captain_of_guard', 2, settlers, vm);
+    settlers[1].x = 20;
+    settlers[5].x = 21; // adjacent to Captain
+    const repCase = pm.reportCrime({
+      kind: 'petty_theft',
+      accusedUnitId: 6,
+      accusedName: 'Settler 6',
+      tick: 260,
+      alerts,
+    });
+    expect(
+      pm.issueSentence(repCase.id, 'reprimand', {
+        tick: 261,
+        settlers,
+        roomManager: rm,
+        needsMoodManager: needs,
+        alerts,
+      })
+    ).toBe(true);
+    pm.stepPolitics({
+      tick: 262,
+      settlers,
+      createdWealthMk: 2000,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+    });
+    expect(pm.getCrimes().find((c) => c.id === repCase.id)?.status).toBe('resolved');
+    expect(pm.getCrimes().find((c) => c.id === repCase.id)?.sentence).toBe('reprimand');
+
+    // Captain dies mid-arrest
+    settlers[1].x = 5;
+    settlers[6].x = 50;
+    const capDeathCase = pm.reportCrime({
+      kind: 'tavern_brawl',
+      accusedUnitId: 7,
+      accusedName: 'Settler 7',
+      tick: 270,
+      alerts,
+    });
+    pm.issueSentence(capDeathCase.id, 'fine', {
+      tick: 271,
+      settlers,
+      roomManager: rm,
+      needsMoodManager: needs,
+      alerts,
+    });
+    settlers[1].hpPct = 0; // Captain dies
+    pm.stepPolitics({
+      tick: 272,
+      settlers,
+      createdWealthMk: 2000,
+      socialManager: sm,
+      visitorManager: vm,
+      roomManager: rm,
+      needsMoodManager: needs,
+      rng,
+      alerts,
+    });
+    expect(pm.getCrimes().find((c) => c.id === capDeathCase.id)?.status).toBe('cancelled');
   });
 });
 
